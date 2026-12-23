@@ -129,7 +129,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       }`}
     >
       <head>
-        <link rel="preload" as="image" href="/brand-logo.png?v=jiran" />
+        <link rel="preload" as="image" href="/brand-logo.png?v=jiran2" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )jiran_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('jiran_theme');}catch(e){}var v=function(x){return x==='dark'||x==='light'||x==='classic';};var t=v(c)?c:v(s)?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t){d.classList.toggle('dark',t==='dark');d.classList.toggle('classic',t==='classic');}var sa=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;var booted=false;try{booted=sessionStorage.getItem('jiran_pwa_booted')==='1';}catch(e){}if(sa&&!booted){d.setAttribute('data-pwa-launch','1');}}catch(e){}})();`,

@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     display_override: ['standalone', 'minimal-ui'],
     orientation: 'portrait',
     categories: ['finance', 'productivity'],
-    background_color: '#05764A',
-    theme_color: '#05764A',
+    background_color: '#025532',
+    theme_color: '#025532',
     icons: [
       {
         src: '/pwa-192x192.png',

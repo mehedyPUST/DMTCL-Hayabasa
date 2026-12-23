@@ -19,10 +19,10 @@ export function JiranLogo({
   className = '',
   decorative = false,
 }: JiranLogoProps) {
-  const src = variant === 'lockup' ? '/brand-lockup.png?v=jiran' : '/brand-logo.png?v=jiran';
+  const src = variant === 'lockup' ? '/brand-lockup.png?v=jiran2' : '/brand-logo.png?v=jiran2';
   return (
     <span
-      className={`inline-flex items-center justify-center overflow-hidden bg-[#05764A] shadow-xs shrink-0 select-none ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center overflow-hidden bg-[#025532] shadow-xs shrink-0 select-none ${SIZE_CLASSES[size]} ${className}`}
     >
       <img
         src={src}
