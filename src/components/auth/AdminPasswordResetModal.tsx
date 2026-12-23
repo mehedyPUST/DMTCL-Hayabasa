@@ -73,7 +73,7 @@ function generateClientTempPassword(): string {
     chars[i] = chars[j];
     chars[j] = tmp;
   }
-  return `Amn-${chars.join('')}`;
+  return `Jrn-${chars.join('')}`;
 }
 
 async function copyTextSafely(value: string): Promise<void> {

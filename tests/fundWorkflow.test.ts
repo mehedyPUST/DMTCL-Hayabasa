@@ -823,12 +823,12 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
       amount: 10000,
       channel: 'bank',
       providerName: 'Islami Bank Bangladesh PLC',
-      maskedReference: '••AMNA',
-      encryptedDetails: encryptSensitiveObject({ referenceId: 'AMNA-1', senderAccount: '2200' }),
+      maskedReference: '••JRNA',
+      encryptedDetails: encryptSensitiveObject({ referenceId: 'JRNA-1', senderAccount: '2200' }),
       status: 'approved',
       submittedAt: new Date().toISOString(),
       settlementChannel: 'central_account',
-      entryHash: 'h-amna-1',
+      entryHash: 'h-jrna-1',
     });
     // Mark Amina's earlier target loan repaid so she is eligible to submit a fresh Qard Hasan application
     mockState.qardHasans[0].status = 'repaid';

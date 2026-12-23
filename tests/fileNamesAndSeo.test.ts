@@ -9,7 +9,7 @@ import { buildAbsoluteUrl, resolveSiteUrl } from '../src/utils/siteUrl.ts';
 
 describe('semantic download filenames and header safety', () => {
   it('normalizes arbitrary text into lowercase kebab-case segments', () => {
-    expect(sanitizeFileSegment('AMN_001 / Rahim Uddin!!')).toBe('amn-001-rahim-uddin');
+    expect(sanitizeFileSegment('JRN_001 / Rahim Uddin!!')).toBe('jrn-001-rahim-uddin');
     expect(sanitizeFileSegment('../../../etc/passwd')).toBe('etc-passwd');
   });
 

@@ -824,7 +824,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     rendered.introBody,
     '',
     `Key Treasury Figures (${options.currency}):`,
-    `- Jiran Height (Total Raised): ${jiranHeightText}`,
+    `- Total Fund Raised: ${jiranHeightText}`,
     `- Current Treasury Balance: ${currentBalanceText}`,
     `- Active Qard Hasan Principal: ${activeQardHasanTotalText}`,
     `- Savings Collected (${options.monthKey}): ${monthlyCollectedText}`,
@@ -843,7 +843,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
       <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
       <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Jiran Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(jiranHeightText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Total Fund Raised</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(jiranHeightText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeQardHasanTotalText)}</td></tr>
         <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>

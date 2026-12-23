@@ -158,7 +158,7 @@ export const EMAIL_TEMPLATE_META: Record<EmailTemplateKey, EmailTemplateMeta> = 
     variables: [
       { key: 'memberName', token: '{{memberName}}', description: 'Member full name', sample: 'Tariq Mahmud' },
       { key: 'memberCode', token: '{{memberCode}}', description: 'Member code', sample: 'AC007' },
-      { key: 'tempPassword', token: '{{tempPassword}}', description: 'Generated temporary password', sample: 'Amn-7F4A92C1' },
+      { key: 'tempPassword', token: '{{tempPassword}}', description: 'Generated temporary password', sample: 'Jrn-7F4A92C1' },
       { key: 'adminName', token: '{{adminName}}', description: 'Issuing admin name', sample: 'Amina Rahman' },
       { key: 'fundName', token: '{{fundName}}', description: 'Cooperative fund name', sample: 'Jiran Housing Fund' },
     ],

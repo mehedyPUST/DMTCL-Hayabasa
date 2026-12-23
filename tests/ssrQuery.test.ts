@@ -116,7 +116,7 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
       email: 'admin@jiran.test',
       passwordHash: 'hashed',
       role: 'admin',
-      memberCode: 'AMN-001',
+      memberCode: 'JRN-001',
       status: 'active',
       joinedAt: '2027-01-01T00:00:00.000Z',
     });
@@ -129,7 +129,7 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
         pinned: true,
         authorId: 'user-ssr-1',
         authorName: 'Founding Admin',
-        authorCode: 'AMN-001',
+        authorCode: 'JRN-001',
         authorRole: 'admin',
         createdAt: '2027-01-02T00:00:00.000Z',
         updatedAt: '2027-01-02T00:00:00.000Z',

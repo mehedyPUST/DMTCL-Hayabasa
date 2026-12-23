@@ -94,7 +94,7 @@ function makeInput(
   return {
     applicantName: 'Mohammad Tariqul Islam',
     email: 'mohammad.tariqul.islam@gmail.com',
-    memberCode: 'AMN-0042',
+    memberCode: 'JRN-0042',
     status: 'pending_approval',
     submittedAt: '2026-12-15T10:30:00.000Z',
     fundName: 'Jiran Shariah Cooperative (VISION-36)',

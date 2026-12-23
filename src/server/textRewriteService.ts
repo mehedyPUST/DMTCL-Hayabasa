@@ -408,7 +408,7 @@ export async function rewriteCooperativeText(params: {
           `CRITICAL RULES:\n` +
           `1. Keep the SAME language as the user's input (if Bengali/বাংলা, rewrite in natural Bangla; if English, rewrite in natural English; if mixed, preserve key Bengali terms naturally).\n` +
           `2. Never invent numbers, dates, amounts, interest/riba terms, or fake facts.\n` +
-          `3. Preserve any @Name mentions, URLs, member codes (e.g. AMN-001), and emojis naturally.\n` +
+          `3. Preserve any @Name mentions, URLs, member codes (e.g. AC001), and emojis naturally.\n` +
           `4. Return a single JSON object with keys: "rewrittenTitle" (string, include if title was provided), "rewrittenText" (string with escaped \\n for line breaks), and "improvements" (array of 1-3 short strings).`,
       },
       {

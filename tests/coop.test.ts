@@ -1197,7 +1197,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
       {
         to: ['bilal@jirancoop.org'],
         subject: '[Jiran] Temporary Password Reset (AC-002)',
-        text: 'Assalamu Alaikum Bilal,\nTemporary Password: Amn-SECRET99\nSign in soon.',
+        text: 'Assalamu Alaikum Bilal,\nTemporary Password: Jrn-SECRET99\nSign in soon.',
         category: 'password_reset',
         attachments: [
           {
@@ -1218,7 +1218,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
 
     // Monitor view must redact temp password & omit heavy base64 payload while keeping filename
     const monitorView = sanitizeQueueItemForMonitor(item);
-    expect(monitorView.text).not.toContain('Amn-SECRET99');
+    expect(monitorView.text).not.toContain('Jrn-SECRET99');
     expect(monitorView.text).toContain('Temporary Password: ••••••••');
     expect(monitorView.attachmentFilenames).toEqual(['summary.pdf']);
     expect('attachments' in monitorView).toBe(false);

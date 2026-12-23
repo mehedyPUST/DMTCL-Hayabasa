@@ -82,12 +82,12 @@ function makeTestVaultState(): DatabaseState {
         email: 'tariqul@example.com',
         passwordHash: 'hashed-secret',
         role: 'member',
-        memberCode: 'AMN-0007',
+        memberCode: 'JRN-0007',
         status: 'active',
         joinedAt: '2026-11-22T10:00:00.000Z',
         encryptedRegistrationDetails: encryptSensitiveObject(activeReg),
         activationMeta: {
-          memberCode: 'AMN-0007',
+          memberCode: 'JRN-0007',
           issuedAt: '2026-11-22T10:45:00.000Z',
           issuedById: 'admin-1',
           issuedByName: 'Admin',
@@ -182,7 +182,7 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
     const reg = sampleRegistration();
     const payload = buildDigitalAgreementQrPayload({
       applicantName: 'Tariqul Islam',
-      memberCode: 'AMN-0007',
+      memberCode: 'JRN-0007',
       status: 'active',
       submittedAt: '2026-11-22T10:00:00.000Z',
       fundName: 'Jiran Cooperative',
@@ -200,7 +200,7 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
     const reg = sampleRegistration();
     const payload = buildDigitalAgreementQrPayload({
       applicantName: 'Tariqul Islam',
-      memberCode: 'AMN-0007',
+      memberCode: 'JRN-0007',
       status: 'active',
       registrationDetails: reg,
       origin: 'https://jiran.example.org',
@@ -250,14 +250,14 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
     const state = makeTestVaultState();
 
     const byAgreementId = verifyDigitalAgreementByToken(state, 'agr-20261122-ab12cd34');
-    const byMemberCode = verifyDigitalAgreementByToken(state, 'AMN-0007');
+    const byMemberCode = verifyDigitalAgreementByToken(state, 'JRN-0007');
 
     expect(byAgreementId).toEqual({
       found: true,
       projectHeading: 'Jiran Shariah Cooperative (VISION-36)',
       name: 'Tariqul Islam',
       nameBn: 'তারিকুল ইসলাম',
-      memberCode: 'AMN-0007',
+      memberCode: 'JRN-0007',
       agreementId: 'AGR-20261122-AB12CD34',
       joiningDate: '2026-11-22T10:00:00.000Z',
       approvalDate: '2026-11-22T10:45:00.000Z',

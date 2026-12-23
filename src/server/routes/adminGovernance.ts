@@ -2250,7 +2250,7 @@ function generateStrongTempPassword(): string {
     chars[i] = chars[j];
     chars[j] = tmp;
   }
-  return `Amn-${chars.join('')}`;
+  return `Jrn-${chars.join('')}`;
 }
 
 apiRouter.post(
