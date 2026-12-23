@@ -99,7 +99,7 @@ export function SignedQardHasanDossierModal({
   const normalizedDocData = useMemo<SignedQardHasanApplicationDocument | null>(() => {
     if (!rawDocData) return null;
     const round = rawDocData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
-    const requiredSigs = Math.max(5, rawDocData.shuraRequiredSignatures || 5);
+    const requiredSigs = Math.max(1, rawDocData.shuraRequiredSignatures || 5);
     return {
       ...rawDocData,
       fundName: rawDocData.fundName || fundName,
@@ -197,7 +197,7 @@ export function SignedQardHasanDossierModal({
     (r) => (r.round || 1) === activeRound
   );
   const roundApprovals = roundReviews.filter((r) => r.decision === 'approve').length;
-  const requiredSigs = Math.max(5, docData?.shuraRequiredSignatures || 5);
+  const requiredSigs = Math.max(1, docData?.shuraRequiredSignatures || 5);
 
   const handleDownloadPdf = async () => {
     if (!docData) return;

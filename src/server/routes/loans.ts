@@ -1,6 +1,6 @@
 import type { Router } from 'express';
 import {
-  SHURA_REQUIRED_SIGNATURES,
+  getShuraRequiredSignatures,
   allocateInstallmentAmountFifo,
   appendAuditLog,
   assertStepUpTotp,
@@ -301,7 +301,7 @@ apiRouter.post('/qard-hasan', requireAuth, async (req: AuthenticatedRequest, res
 
       const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
-      const shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
+      const shuraRequiredSignatures = getShuraRequiredSignatures(draft.fundConfig);
 
       const priorityScore = computeQardHasanPriorityScore(urgencyLevel, requestedAt);
 
@@ -662,15 +662,16 @@ apiRouter.post('/qard-hasan/:id/shura-review', requireAuth, async (req: Authenti
           },
         });
       } else {
+        const configuredShuraSeats = getShuraRequiredSignatures(draft.fundConfig);
         const requiredSignatures = Math.max(
-          SHURA_REQUIRED_SIGNATURES,
-          qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
+          1,
+          qardHasan.shuraRequiredSignatures || configuredShuraSeats
         );
         qardHasan.shuraRequiredSignatures = requiredSignatures;
         const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
 
         if (
-          access.shuraMembers.length >= SHURA_REQUIRED_SIGNATURES &&
+          access.shuraMembers.length >= requiredSignatures &&
           approveCount >= requiredSignatures &&
           !hasDecline
         ) {
@@ -1140,7 +1141,7 @@ apiRouter.post('/qard-hasan/:id/resubmit', requireAuth, async (req: Authenticate
       const nextRound = (qardHasan.shuraReviewRound || 1) + 1;
       const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
-      const shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
+      const shuraRequiredSignatures = getShuraRequiredSignatures(draft.fundConfig);
 
       const updatedEmergencyContext = resubmissionNote
         ? `${emergencyContext || purpose} [Applicant Revision Note: ${resubmissionNote}]`
@@ -1402,7 +1403,8 @@ apiRouter.post('/qard-hasan/:id/appeal', requireAuth, async (req: AuthenticatedR
 
       qardHasan.status = 'pending_shura_review';
       qardHasan.shuraReviewRound = nextRound;
-      qardHasan.shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
+      const shuraRequiredSignatures = getShuraRequiredSignatures(draft.fundConfig);
+      qardHasan.shuraRequiredSignatures = shuraRequiredSignatures;
       qardHasan.shuraAssignedMembers = shuraAssignedMembers;
       qardHasan.shuraReviews = [];
       qardHasan.shuraDeclineSummary = undefined;
@@ -1454,7 +1456,7 @@ apiRouter.post('/qard-hasan/:id/appeal', requireAuth, async (req: AuthenticatedR
           transactionType: 'Qard Hasan Shura Appeal',
           referenceId: appId,
           amount: qardHasan.amount,
-          statusLabel: `Pending Shura Reconsideration (0/${SHURA_REQUIRED_SIGNATURES})`,
+          statusLabel: `Pending Shura Reconsideration (0/${shuraRequiredSignatures})`,
           summaryText: `${viewer.name} (${viewer.memberCode}) appealed and resent application ${appId} for Shura Committee reconsideration. Appeal message: "${appealNote}".`,
           details: [
             { label: 'Application ID', value: appId },
@@ -3223,7 +3225,11 @@ apiRouter.post(
         }
         if (Array.isArray(qardHasan.shuraReviews) && qardHasan.shuraReviews.length > 0) {
           const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
-          if (hasDecline || approveCount < SHURA_REQUIRED_SIGNATURES) {
+          const requiredSigs = Math.max(
+            1,
+            qardHasan.shuraRequiredSignatures || getShuraRequiredSignatures(draft.fundConfig)
+          );
+          if (hasDecline || approveCount < requiredSigs) {
             throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
           }
         }
@@ -3521,7 +3527,11 @@ async function handleQardHasanDisbursementRequest(req: AuthenticatedRequest, res
       }
       if (Array.isArray(qardHasan.shuraReviews) && qardHasan.shuraReviews.length > 0) {
         const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
-        if (hasDecline || approveCount < SHURA_REQUIRED_SIGNATURES) {
+        const requiredSigs = Math.max(
+          1,
+          qardHasan.shuraRequiredSignatures || getShuraRequiredSignatures(draft.fundConfig)
+        );
+        if (hasDecline || approveCount < requiredSigs) {
           throw new Error('NOT_READY_FOR_DISBURSEMENT');
         }
       }

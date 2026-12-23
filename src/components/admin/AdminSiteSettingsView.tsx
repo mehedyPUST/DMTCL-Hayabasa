@@ -39,15 +39,19 @@ import {
   Upload,
   Vote,
 } from 'lucide-react';
-import type {
-  CentralAccountConfig,
-  DashboardOverview,
-  DashboardSectionId,
-  FundConfig,
-  HalalProject,
-  QardHasanRequest,
-  MonthlySavingRateEntry,
-  PublicUser,
+import {
+  getTotalCommitteeSeats,
+  MAX_COMMITTEE_SEAT_LIMIT,
+  MIN_COMMITTEE_SEAT_LIMIT,
+  resolveCommitteeSeatLimits,
+  type CentralAccountConfig,
+  type DashboardOverview,
+  type DashboardSectionId,
+  type FundConfig,
+  type HalalProject,
+  type QardHasanRequest,
+  type MonthlySavingRateEntry,
+  type PublicUser,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { subscribeRealtimeEvents } from '../../utils/realtimeClient.ts';
@@ -239,6 +243,10 @@ export function AdminSiteSettingsView({
   const [voteThresholdDenominator, setVoteThresholdDenominator] = useState(
     String(config?.voteThresholdDenominator ?? 4)
   );
+  const initialSeatLimits = resolveCommitteeSeatLimits(config);
+  const [shuraSeats, setShuraSeats] = useState(String(initialSeatLimits.shura));
+  const [accountsSeats, setAccountsSeats] = useState(String(initialSeatLimits.accounts));
+  const [bankHolderSeats, setBankHolderSeats] = useState(String(initialSeatLimits.bank_holders));
   const [monthlyReportAutoEmail, setMonthlyReportAutoEmail] = useState<boolean>(
     config?.monthlyReportAutoEmail ?? true
   );
@@ -302,6 +310,10 @@ export function AdminSiteSettingsView({
     setRegistrationFeeAmount(String(cfg.registrationFeeAmount ?? 200));
     setVoteThresholdNumerator(String(cfg.voteThresholdNumerator ?? 3));
     setVoteThresholdDenominator(String(cfg.voteThresholdDenominator ?? 4));
+    const nextSeatLimits = resolveCommitteeSeatLimits(cfg);
+    setShuraSeats(String(nextSeatLimits.shura));
+    setAccountsSeats(String(nextSeatLimits.accounts));
+    setBankHolderSeats(String(nextSeatLimits.bank_holders));
     setMonthlyReportAutoEmail(cfg.monthlyReportAutoEmail ?? true);
     setHalalThesis(cfg.halalInvestmentThesis);
     setCentralAccountDraft({
@@ -457,6 +469,14 @@ export function AdminSiteSettingsView({
       Number(registrationFeeAmount) !== (config.registrationFeeAmount ?? 200) ||
       Number(voteThresholdNumerator) !== (config.voteThresholdNumerator ?? 3) ||
       Number(voteThresholdDenominator) !== (config.voteThresholdDenominator ?? 4) ||
+      (() => {
+        const savedLimits = resolveCommitteeSeatLimits(config);
+        return (
+          Number(shuraSeats) !== savedLimits.shura ||
+          Number(accountsSeats) !== savedLimits.accounts ||
+          Number(bankHolderSeats) !== savedLimits.bank_holders
+        );
+      })() ||
       monthlyReportAutoEmail !== (config.monthlyReportAutoEmail ?? true) ||
       halalThesis.trim() !== (config.halalInvestmentThesis || '').trim() ||
       !areCentralAccountsEqual(centralAccountDraft, config.centralAccount)
@@ -481,6 +501,9 @@ export function AdminSiteSettingsView({
     registrationFeeAmount,
     voteThresholdNumerator,
     voteThresholdDenominator,
+    shuraSeats,
+    accountsSeats,
+    bankHolderSeats,
     monthlyReportAutoEmail,
     halalThesis,
     centralAccountDraft,
@@ -497,6 +520,23 @@ export function AdminSiteSettingsView({
     activeMembersCount > 0
       ? Math.max(1, Math.ceil((activeMembersCount * previewQuorumNum) / previewQuorumDen))
       : 1;
+  const previewShuraSeats = Math.max(
+    MIN_COMMITTEE_SEAT_LIMIT,
+    Math.min(MAX_COMMITTEE_SEAT_LIMIT, Math.floor(Number(shuraSeats) || 5))
+  );
+  const previewAccountsSeats = Math.max(
+    MIN_COMMITTEE_SEAT_LIMIT,
+    Math.min(MAX_COMMITTEE_SEAT_LIMIT, Math.floor(Number(accountsSeats) || 4))
+  );
+  const previewBankHolderSeats = Math.max(
+    MIN_COMMITTEE_SEAT_LIMIT,
+    Math.min(MAX_COMMITTEE_SEAT_LIMIT, Math.floor(Number(bankHolderSeats) || 3))
+  );
+  const previewTotalCommitteeSeats = getTotalCommitteeSeats({
+    shura: previewShuraSeats,
+    accounts: previewAccountsSeats,
+    bank_holders: previewBankHolderSeats,
+  });
 
   async function runConfirmedModal() {
     if (!modal || modal.mode !== 'confirm') return;
@@ -533,6 +573,27 @@ export function AdminSiteSettingsView({
         tone: 'red',
         title: t('invalidQuorumTitle'),
         description: t('invalidQuorumDesc'),
+      });
+      return;
+    }
+
+    const nextShuraSeats = Number(shuraSeats);
+    const nextAccountsSeats = Number(accountsSeats);
+    const nextBankHolderSeats = Number(bankHolderSeats);
+    const isValidSeat = (val: number) =>
+      Number.isInteger(val) &&
+      val >= MIN_COMMITTEE_SEAT_LIMIT &&
+      val <= MAX_COMMITTEE_SEAT_LIMIT;
+    if (
+      !isValidSeat(nextShuraSeats) ||
+      !isValidSeat(nextAccountsSeats) ||
+      !isValidSeat(nextBankHolderSeats)
+    ) {
+      setModal({
+        mode: 'notice',
+        tone: 'red',
+        title: t('invalidCommitteeSeatsTitle'),
+        description: t('invalidCommitteeSeatsDesc'),
       });
       return;
     }
@@ -619,6 +680,15 @@ export function AdminSiteSettingsView({
             total: Math.max(1, activeMembersCount),
           }),
         },
+        {
+          label: t('detailCommitteeSeats'),
+          value: t('committeeSeatsDetailValue', {
+            shura: nextShuraSeats,
+            accounts: nextAccountsSeats,
+            bank: nextBankHolderSeats,
+            total: nextShuraSeats + nextAccountsSeats + nextBankHolderSeats,
+          }),
+        },
         { label: t('detailProjectStartDate'), value: formatShortDate(projectStartDate) },
         {
           label: t('detailIntakeMaturity'),
@@ -654,6 +724,11 @@ export function AdminSiteSettingsView({
           maxInstallmentMonths: Number(maxInstallmentMonths),
           qardHasanSavingsCapPct: Number(qardHasanSavingsCapPct),
           maxMembersCap: Number(maxMembersCap),
+          committeeSeatLimits: {
+            shura: nextShuraSeats,
+            accounts: nextAccountsSeats,
+            bank_holders: nextBankHolderSeats,
+          },
           monthlyDueDay: Number(monthlyDueDay),
           registrationFeeAmount: Number(registrationFeeAmount),
           voteThresholdNumerator: quorumNum,
@@ -1265,6 +1340,14 @@ export function AdminSiteSettingsView({
                   </dt>
                   <dd className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white shrink-0">
                     {maxMembersCap}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-slate-500 dark:text-slate-400 truncate">
+                    {t('labelCommitteeSeatsShort')}
+                  </dt>
+                  <dd className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white shrink-0">
+                    {previewShuraSeats}/{previewAccountsSeats}/{previewBankHolderSeats}
                   </dd>
                 </div>
               </dl>
@@ -2098,6 +2181,63 @@ export function AdminSiteSettingsView({
                                     required: previewRequiredVotes,
                                   })}
                                 </span>
+                              </div>
+                            </div>
+
+                            <div className="pt-5 border-t border-slate-100 dark:border-[#123342]/70 space-y-3">
+                              <div className="space-y-0.5">
+                                <h4 className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                                  {t('committeeSeatsHeading')}
+                                </h4>
+                                <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                                  {t('committeeSeatsDesc')}
+                                </p>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                  <label className={labelCls}>{t('labelShuraSeats')}</label>
+                                  <input
+                                    type="number"
+                                    min={MIN_COMMITTEE_SEAT_LIMIT}
+                                    max={MAX_COMMITTEE_SEAT_LIMIT}
+                                    required
+                                    value={shuraSeats}
+                                    onChange={(e) => setShuraSeats(e.target.value)}
+                                    className={inputMonoCls}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={labelCls}>{t('labelAccountsSeats')}</label>
+                                  <input
+                                    type="number"
+                                    min={MIN_COMMITTEE_SEAT_LIMIT}
+                                    max={MAX_COMMITTEE_SEAT_LIMIT}
+                                    required
+                                    value={accountsSeats}
+                                    onChange={(e) => setAccountsSeats(e.target.value)}
+                                    className={inputMonoCls}
+                                  />
+                                </div>
+                                <div>
+                                  <label className={labelCls}>{t('labelBankHolderSeats')}</label>
+                                  <input
+                                    type="number"
+                                    min={MIN_COMMITTEE_SEAT_LIMIT}
+                                    max={MAX_COMMITTEE_SEAT_LIMIT}
+                                    required
+                                    value={bankHolderSeats}
+                                    onChange={(e) => setBankHolderSeats(e.target.value)}
+                                    className={inputMonoCls}
+                                  />
+                                </div>
+                              </div>
+                              <div className="px-3.5 py-2.5 rounded-xl bg-slate-50/90 dark:bg-[#01141C]/65 border border-slate-200/80 dark:border-[#123342] text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                                {t('committeeSeatsTotalSummary', {
+                                  total: previewTotalCommitteeSeats,
+                                  shura: previewShuraSeats,
+                                  accounts: previewAccountsSeats,
+                                  bank: previewBankHolderSeats,
+                                })}
                               </div>
                             </div>
                           </div>

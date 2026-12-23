@@ -1,6 +1,7 @@
 import {
   areAllCommitteeSeatsFilled,
-  COMMITTEE_SEAT_LIMITS,
+  getTotalCommitteeSeats,
+  resolveCommitteeSeatLimits,
   type ActiveBorrowerSummary,
   type AuditLogEntry,
   type CommitteeEligibleMember,
@@ -3287,7 +3288,7 @@ function resolveCommitteeSeats(
     throw new Error(`Invalid member list provided for ${key}.`);
   }
 
-  const limit = COMMITTEE_SEAT_LIMITS[key];
+  const limit = resolveCommitteeSeatLimits(state.fundConfig)[key];
   const cleanedIds = memberIdsRaw
     .map((id) => (typeof id === 'string' ? id.trim() : ''))
     .filter(Boolean);
@@ -3487,7 +3488,7 @@ export function buildCommitteesOverview(
       siteAdmins,
       generalMembersCount: eligibleMembers.length,
     },
-    seatLimits: { ...COMMITTEE_SEAT_LIMITS },
+    seatLimits: resolveCommitteeSeatLimits(state.fundConfig),
     termLengthYears: 1,
     isActiveTermExpired,
     daysRemaining,
@@ -3610,12 +3611,13 @@ export function createCommitteeTermInState(
   };
 
   state.committeeTerms.unshift(created);
+  const seatLimits = resolveCommitteeSeatLimits(state.fundConfig);
   appendAuditLog(state, {
     actor,
     action: 'COMMITTEE_TERM_CREATED',
     resourceType: 'committee',
     resourceId: created.id,
-    summary: `${actor.name} formed ${created.title} (${created.startDate} to ${created.endDate}): Shura ${shuraMembers.length}/5, Accounts ${accountsMembers.length}/4, Bank Holders ${bankHolderMembers.length}/3`,
+    summary: `${actor.name} formed ${created.title} (${created.startDate} to ${created.endDate}): Shura ${shuraMembers.length}/${seatLimits.shura}, Accounts ${accountsMembers.length}/${seatLimits.accounts}, Bank Holders ${bankHolderMembers.length}/${seatLimits.bank_holders}`,
     payload: {
       termNumber: created.termNumber,
       title: created.title,
@@ -3710,15 +3712,20 @@ export function updateCommitteeTermInState(
         )
       : target.bankHolderMembers;
 
-  const seatsAreFull = areAllCommitteeSeatsFilled({
-    shuraCount: nextShuraMembers.length,
-    accountsCount: nextAccountsMembers.length,
-    bankHolderCount: nextBankHolderRaw.length,
-  });
+  const seatLimits = resolveCommitteeSeatLimits(state.fundConfig);
+  const seatsAreFull = areAllCommitteeSeatsFilled(
+    {
+      shuraCount: nextShuraMembers.length,
+      accountsCount: nextAccountsMembers.length,
+      bankHolderCount: nextBankHolderRaw.length,
+    },
+    seatLimits
+  );
   const effectiveDatesChanged = nextStartDate !== target.startDate || nextEndDate !== target.endDate;
   if ((effectiveDatesChanged || input.endDateMode !== undefined) && !seatsAreFull) {
+    const totalSeats = getTotalCommitteeSeats(seatLimits);
     throw new Error(
-      'All 12 committee seats must be filled (Shura 5/5, Accounts 4/4, Bank Holders 3/3) before setting or updating the effective period.'
+      `All ${totalSeats} committee seats must be filled (Shura ${seatLimits.shura}/${seatLimits.shura}, Accounts ${seatLimits.accounts}/${seatLimits.accounts}, Bank Holders ${seatLimits.bank_holders}/${seatLimits.bank_holders}) before setting or updating the effective period.`
     );
   }
 
@@ -3768,7 +3775,7 @@ export function updateCommitteeTermInState(
     action: 'COMMITTEE_TERM_UPDATED',
     resourceType: 'committee',
     resourceId: target.id,
-    summary: `${actor.name} updated ${target.title} (${target.startDate} to ${target.endDate}): Shura ${target.shuraMembers.length}/5, Accounts ${target.accountsMembers.length}/4, Bank Holders ${target.bankHolderMembers.length}/3`,
+    summary: `${actor.name} updated ${target.title} (${target.startDate} to ${target.endDate}): Shura ${target.shuraMembers.length}/${seatLimits.shura}, Accounts ${target.accountsMembers.length}/${seatLimits.accounts}, Bank Holders ${target.bankHolderMembers.length}/${seatLimits.bank_holders}`,
     payload: {
       termNumber: target.termNumber,
       title: target.title,

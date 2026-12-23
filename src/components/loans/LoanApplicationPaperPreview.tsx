@@ -105,7 +105,7 @@ export function QardHasanApplicationPaperPreview({
   const fundName = docData.fundName || fundNameProp || 'Jiran Housing Fund';
   const ccy = docData.request.currency || 'BDT';
   const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
-  const requiredSigs = Math.max(5, docData.shuraRequiredSignatures || 5);
+  const requiredSigs = Math.max(1, docData.shuraRequiredSignatures || 5);
   const approveCount = useMemo(
     () =>
       new Set(

@@ -56,7 +56,7 @@ export function buildOfficialShuraSeatRows(
   qardHasan?: QardHasanRequest | null
 ): ShuraSeatMatrixRow[] {
   const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
-  const requiredSeats = Math.max(5, docData.shuraRequiredSignatures || 5);
+  const requiredSeats = Math.max(1, docData.shuraRequiredSignatures || 5);
   const effectiveStatus = qardHasan?.status || docData.status;
   const allReviews =
     docData.shuraReviews && docData.shuraReviews.length > 0
@@ -508,7 +508,7 @@ export async function buildQardHasanSignedDossierPdf(params: {
   pdf.rect(0, 0, pageWidth, 2.5, 'F');
 
   const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
-  const requiredSigs = Math.max(5, docData.shuraRequiredSignatures || 5);
+  const requiredSigs = Math.max(1, docData.shuraRequiredSignatures || 5);
   const approveCount = new Set(
     (docData.shuraReviews || [])
       .filter((r) => r.decision === 'approve' && (r.round || 1) === round)

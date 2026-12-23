@@ -1,20 +1,22 @@
 import bcrypt from 'bcryptjs';
-import type {
-  AccountsDisbursementRecord,
-  CommitteeMemberSeat,
-  CommitteeTerm,
-  FundSourceAllocationBreakdown,
-  FundSourceKey,
-  FundSourcePoolsSummary,
-  QardHasanApplicantSignature,
-  QardHasanRequest,
-  QardHasanSensitiveDetails,
-  QardHasanUrgencyLevel,
-  MonthlyLiquidityPlanSummary,
-  MonthlyPriorityQueueItem,
-  PublicUser,
-  SignedQardHasanApplicationDocument,
-  UserRegistrationDetails,
+import {
+  resolveCommitteeSeatLimits,
+  type AccountsDisbursementRecord,
+  type CommitteeMemberSeat,
+  type CommitteeTerm,
+  type FundConfig,
+  type FundSourceAllocationBreakdown,
+  type FundSourceKey,
+  type FundSourcePoolsSummary,
+  type QardHasanApplicantSignature,
+  type QardHasanRequest,
+  type QardHasanSensitiveDetails,
+  type QardHasanUrgencyLevel,
+  type MonthlyLiquidityPlanSummary,
+  type MonthlyPriorityQueueItem,
+  type PublicUser,
+  type SignedQardHasanApplicationDocument,
+  type UserRegistrationDetails,
 } from '../types/cooperative.ts';
 import { computeSha256Hash, decryptSensitiveObject } from './crypto.ts';
 import type { StoredUser, DatabaseState } from './database.ts';
@@ -792,6 +794,12 @@ export function buildApplicantSignatureRecord(params: {
 
 export const SHURA_REQUIRED_SIGNATURES = 5;
 
+export function getShuraRequiredSignatures(
+  config?: Pick<FundConfig, 'committeeSeatLimits'> | null
+): number {
+  return resolveCommitteeSeatLimits(config).shura;
+}
+
 export function countShuraApprovalsInRound(
   qardHasan: Pick<QardHasanRequest, 'shuraReviews' | 'shuraReviewRound'>
 ): { round: number; approveCount: number; hasDecline: boolean } {
@@ -829,7 +837,7 @@ export function isShuraRoundFinalApproved(
     'repaid',
   ];
   if (!postShuraStatuses.includes(qardHasan.status)) return false;
-  const required = Math.max(SHURA_REQUIRED_SIGNATURES, qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES);
+  const required = Math.max(1, qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES);
   const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
   return !hasDecline && approveCount >= required;
 }
@@ -1081,8 +1089,8 @@ export function buildSignedQardHasanApplicationJson(params: {
     ...(shuraAssignedMembers.length > 0 ? { shuraAssignedMembers } : {}),
     shuraReviews: [...(qardHasan.shuraReviews || [])],
     shuraRequiredSignatures: Math.max(
-      SHURA_REQUIRED_SIGNATURES,
-      qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
+      1,
+      qardHasan.shuraRequiredSignatures || getShuraRequiredSignatures(state.fundConfig)
     ),
     ...(qardHasan.shuraDeclineSummary ? { shuraDeclineSummary: qardHasan.shuraDeclineSummary } : {}),
     ...(qardHasan.shuraCompletedAt ? { shuraCompletedAt: qardHasan.shuraCompletedAt } : {}),

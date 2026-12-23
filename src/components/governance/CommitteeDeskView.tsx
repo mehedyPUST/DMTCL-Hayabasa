@@ -1072,7 +1072,7 @@ export function CommitteeDeskView({
     const signedCount = (qardHasan.shuraReviews || []).filter(
       (r) => r.decision === 'approve' && (r.round || 1) === round
     ).length;
-    const requiredCount = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
+    const requiredCount = Math.max(1, qardHasan.shuraRequiredSignatures || 5);
     if (decision === 'approve') {
       setModal({
         mode: 'confirm',
@@ -2432,7 +2432,7 @@ export function CommitteeDeskView({
                     (r) => r.decision === 'approve' && (r.round || 1) === round
                   );
                   const votesCastCount = qardHasan.shuraVotesCount ?? approvals.length;
-                  const requiredCount = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
+                  const requiredCount = Math.max(1, qardHasan.shuraRequiredSignatures || 5);
                   const alreadySigned =
                     Boolean(qardHasan.hasCurrentUserShuraReviewed) ||
                     (qardHasan.shuraReviews || []).some(

@@ -2676,6 +2676,39 @@ apiRouter.patch(
       const voteThresholdNumerator = Number(body.voteThresholdNumerator);
       const voteThresholdDenominator = Number(body.voteThresholdDenominator);
 
+      const hasCommitteeSeatLimitsField = Object.prototype.hasOwnProperty.call(
+        body,
+        'committeeSeatLimits'
+      );
+      let validatedCommitteeSeatLimits:
+        | { shura: number; accounts: number; bank_holders: number }
+        | undefined;
+      if (hasCommitteeSeatLimitsField && body.committeeSeatLimits !== undefined) {
+        if (!body.committeeSeatLimits || typeof body.committeeSeatLimits !== 'object') {
+          res.status(400).json({ error: 'Invalid committee seat limits configuration.' });
+          return;
+        }
+        const rawLimits = body.committeeSeatLimits as Record<string, unknown>;
+        const parseSeatLimit = (key: 'shura' | 'accounts' | 'bank_holders', label: string) => {
+          const v = Number(rawLimits[key]);
+          if (!Number.isInteger(v) || v < 1 || v > 50) {
+            throw new Error(`INVALID_SEAT_LIMIT:${label} seat limit must be an integer between 1 and 50.`);
+          }
+          return v;
+        };
+        try {
+          validatedCommitteeSeatLimits = {
+            shura: parseSeatLimit('shura', 'Shura Committee'),
+            accounts: parseSeatLimit('accounts', 'Accounts Committee'),
+            bank_holders: parseSeatLimit('bank_holders', 'Bank Account Holders'),
+          };
+        } catch (seatErr) {
+          const msg = seatErr instanceof Error ? seatErr.message : 'Invalid committee seat limit.';
+          res.status(400).json({ error: msg.replace(/^INVALID_SEAT_LIMIT:/, '') });
+          return;
+        }
+      }
+
       if (
         body.monthlySavingAmount !== undefined &&
         (!Number.isFinite(monthlySavingAmount) || monthlySavingAmount <= 0)
@@ -2998,6 +3031,45 @@ apiRouter.patch(
             cfg.maxMembersCap = nextVal;
           }
         }
+        if (validatedCommitteeSeatLimits) {
+          const activeTerm = (draft.committeeTerms || []).find((t) => t.status === 'active');
+          if (activeTerm) {
+            const currentShura = activeTerm.shuraMembers?.length || 0;
+            const currentAccounts = activeTerm.accountsMembers?.length || 0;
+            const currentBankHolders = activeTerm.bankHolderMembers?.length || 0;
+            if (validatedCommitteeSeatLimits.shura < currentShura) {
+              throw new Error(
+                `COMMITTEE_BELOW_ASSIGNED:Cannot reduce Shura Committee seats to ${validatedCommitteeSeatLimits.shura} because ${currentShura} members are currently assigned. Remove extra members first.`
+              );
+            }
+            if (validatedCommitteeSeatLimits.accounts < currentAccounts) {
+              throw new Error(
+                `COMMITTEE_BELOW_ASSIGNED:Cannot reduce Accounts Committee seats to ${validatedCommitteeSeatLimits.accounts} because ${currentAccounts} members are currently assigned. Remove extra members first.`
+              );
+            }
+            if (validatedCommitteeSeatLimits.bank_holders < currentBankHolders) {
+              throw new Error(
+                `COMMITTEE_BELOW_ASSIGNED:Cannot reduce Bank Account Holders seats to ${validatedCommitteeSeatLimits.bank_holders} because ${currentBankHolders} members are currently assigned. Remove extra members first.`
+              );
+            }
+          }
+          const prevLimits = cfg.committeeSeatLimits ?? {
+            shura: 5,
+            accounts: 4,
+            bank_holders: 3,
+          };
+          if (
+            prevLimits.shura !== validatedCommitteeSeatLimits.shura ||
+            prevLimits.accounts !== validatedCommitteeSeatLimits.accounts ||
+            prevLimits.bank_holders !== validatedCommitteeSeatLimits.bank_holders
+          ) {
+            changes.committeeSeatLimits = {
+              from: prevLimits,
+              to: validatedCommitteeSeatLimits,
+            };
+          }
+          cfg.committeeSeatLimits = validatedCommitteeSeatLimits;
+        }
         if (
           body.qardHasanSavingsCapPct !== undefined &&
           Number.isFinite(Number(body.qardHasanSavingsCapPct)) &&
@@ -3164,6 +3236,11 @@ apiRouter.patch(
         projectStartDate: nextState.fundConfig.projectStartDate,
         maturityDate: nextState.fundConfig.maturityDate,
       });
+      if (validatedCommitteeSeatLimits) {
+        broadcastRealtimeEvent('committee:updated', {
+          seatLimits: nextState.fundConfig.committeeSeatLimits,
+        });
+      }
       broadcastRealtimeEvent('audit:updated', {
         action: 'FUND_POLICY_UPDATED',
         resourceType: 'config',
@@ -3171,6 +3248,10 @@ apiRouter.patch(
       });
       res.json({ config: nextState.fundConfig });
     } catch (err) {
+      if (err instanceof Error && err.message.startsWith('COMMITTEE_BELOW_ASSIGNED:')) {
+        res.status(400).json({ error: err.message.replace(/^COMMITTEE_BELOW_ASSIGNED:/, '') });
+        return;
+      }
       console.error('Update config error:', err);
       res.status(500).json({ error: 'Failed to update fund configuration.' });
     }

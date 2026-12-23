@@ -371,6 +371,7 @@ export interface FundConfig {
   projectStartDate?: string; // YYYY-MM-DD — Starting date from which all cooperative calculations are performed
   maturityDate: string; // YYYY-MM-DD
   maxMembersCap?: number;
+  committeeSeatLimits?: Record<CommitteeKey, number>;
   membershipIntakeDeadline?: string; // YYYY-MM-DD
   qardHasanSavingsCapPct?: number;
   monthlyDueDay?: number;
@@ -1914,22 +1915,49 @@ export const COMMITTEE_SEAT_LIMITS: Record<CommitteeKey, number> = {
   bank_holders: 3,
 };
 
-export const TOTAL_COMMITTEE_SEATS =
-  COMMITTEE_SEAT_LIMITS.shura +
-  COMMITTEE_SEAT_LIMITS.accounts +
-  COMMITTEE_SEAT_LIMITS.bank_holders;
+export const MIN_COMMITTEE_SEAT_LIMIT = 1;
+export const MAX_COMMITTEE_SEAT_LIMIT = 50;
+
+export function resolveCommitteeSeatLimits(
+  config?: Pick<FundConfig, 'committeeSeatLimits'> | null
+): Record<CommitteeKey, number> {
+  const raw = config?.committeeSeatLimits;
+  const pick = (key: CommitteeKey): number => {
+    const val = Number(raw?.[key]);
+    if (Number.isInteger(val) && val >= MIN_COMMITTEE_SEAT_LIMIT && val <= MAX_COMMITTEE_SEAT_LIMIT) {
+      return val;
+    }
+    return COMMITTEE_SEAT_LIMITS[key];
+  };
+  return {
+    shura: pick('shura'),
+    accounts: pick('accounts'),
+    bank_holders: pick('bank_holders'),
+  };
+}
+
+export function getTotalCommitteeSeats(
+  limits: Record<CommitteeKey, number> = COMMITTEE_SEAT_LIMITS
+): number {
+  return limits.shura + limits.accounts + limits.bank_holders;
+}
+
+export const TOTAL_COMMITTEE_SEATS = getTotalCommitteeSeats(COMMITTEE_SEAT_LIMITS);
 
 export type CommitteeEndDateMode = 'auto' | 'custom';
 
-export function areAllCommitteeSeatsFilled(counts: {
-  shuraCount: number;
-  accountsCount: number;
-  bankHolderCount: number;
-}): boolean {
+export function areAllCommitteeSeatsFilled(
+  counts: {
+    shuraCount: number;
+    accountsCount: number;
+    bankHolderCount: number;
+  },
+  limits: Record<CommitteeKey, number> = COMMITTEE_SEAT_LIMITS
+): boolean {
   return (
-    counts.shuraCount >= COMMITTEE_SEAT_LIMITS.shura &&
-    counts.accountsCount >= COMMITTEE_SEAT_LIMITS.accounts &&
-    counts.bankHolderCount >= COMMITTEE_SEAT_LIMITS.bank_holders
+    counts.shuraCount >= limits.shura &&
+    counts.accountsCount >= limits.accounts &&
+    counts.bankHolderCount >= limits.bank_holders
   );
 }
 

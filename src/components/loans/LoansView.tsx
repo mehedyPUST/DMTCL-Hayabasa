@@ -1008,7 +1008,7 @@ export function QardHasansView({
     const approvalsSoFar = (qardHasan.shuraReviews || []).filter(
       (r) => r.decision === 'approve' && r.round === (qardHasan.shuraReviewRound || 1)
     ).length;
-    const reqSigs = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
+    const reqSigs = Math.max(1, qardHasan.shuraRequiredSignatures || 5);
 
     setModal({
       mode: 'confirm',
@@ -1362,7 +1362,7 @@ export function QardHasansView({
   if (myActiveOrPendingQardHasan) {
     if (myActiveOrPendingQardHasan.status === 'pending_shura_review') {
       const round = myActiveOrPendingQardHasan.shuraReviewRound || 1;
-      const reqSigs = Math.max(5, myActiveOrPendingQardHasan.shuraRequiredSignatures || 5);
+      const reqSigs = Math.max(1, myActiveOrPendingQardHasan.shuraRequiredSignatures || 5);
       const sigs =
         myActiveOrPendingQardHasan.shuraVotesCount ??
         (myActiveOrPendingQardHasan.shuraReviews || []).filter(
@@ -1937,7 +1937,7 @@ export function QardHasansView({
             {shuraPendingQardHasans.map((qardHasan) => {
               const appId = qardHasan.applicationId || qardHasan.id;
               const round = qardHasan.shuraReviewRound || 1;
-              const reqSigs = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
+              const reqSigs = Math.max(1, qardHasan.shuraRequiredSignatures || 5);
               const roundReviews = (qardHasan.shuraReviews || []).filter((r) => (r.round || 1) === round);
               const votesCastCount =
                 qardHasan.shuraVotesCount ?? roundReviews.filter((r) => r.decision === 'approve').length;

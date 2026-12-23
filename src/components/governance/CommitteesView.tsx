@@ -40,7 +40,7 @@ import type {
 import {
   areAllCommitteeSeatsFilled,
   COMMITTEE_SEAT_LIMITS,
-  TOTAL_COMMITTEE_SEATS,
+  getTotalCommitteeSeats,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { formatDateTime, formatShortDate, getDhakaTodayYmd } from '../../utils/format.ts';
@@ -182,6 +182,7 @@ export function CommitteesView({
     window.addEventListener('jiran:refresh', handleRefresh);
     const unsubscribe = subscribeRealtimeEvents({
       'committee:updated': handleRefresh,
+      'config:updated': handleRefresh,
       'members:updated': handleRefresh,
     });
     return () => {
@@ -280,9 +281,12 @@ export function CommitteesView({
     else setBankHolderIds(next);
   }
 
+  const seatLimits = data?.seatLimits ?? COMMITTEE_SEAT_LIMITS;
+  const totalCommitteeSeats = getTotalCommitteeSeats(seatLimits);
+
   function toggleMemberForCommittee(key: CommitteeKey, memberId: string) {
     const current = getSelectedIds(key);
-    const limit = COMMITTEE_SEAT_LIMITS[key];
+    const limit = seatLimits[key];
     if (current.includes(memberId)) {
       triggerHaptic('selection');
       setSelectedIds(
@@ -309,14 +313,22 @@ export function CommitteesView({
     const active = data?.activeTerm;
     if (!active) return;
     const eligibleSet = new Set((data?.eligibleMembers || []).map((m) => m.id));
-    setShuraIds(active.shuraMembers.map((m) => m.memberId).filter((id) => eligibleSet.has(id)).slice(0, 5));
+    setShuraIds(
+      active.shuraMembers
+        .map((m) => m.memberId)
+        .filter((id) => eligibleSet.has(id))
+        .slice(0, seatLimits.shura)
+    );
     setAccountsIds(
-      active.accountsMembers.map((m) => m.memberId).filter((id) => eligibleSet.has(id)).slice(0, 4)
+      active.accountsMembers
+        .map((m) => m.memberId)
+        .filter((id) => eligibleSet.has(id))
+        .slice(0, seatLimits.accounts)
     );
     const copiedBankIds = active.bankHolderMembers
       .map((m) => m.memberId)
       .filter((id) => eligibleSet.has(id))
-      .slice(0, 3);
+      .slice(0, seatLimits.bank_holders);
     setBankHolderIds(copiedBankIds);
     const prevSmsId =
       active.smsReceiverMemberId ||
@@ -342,11 +354,14 @@ export function CommitteesView({
     try {
       const normalizedSmsId =
         smsReceiverId && bankHolderIds.includes(smsReceiverId) ? smsReceiverId : null;
-      const modalSeatsFull = areAllCommitteeSeatsFilled({
-        shuraCount: shuraIds.length,
-        accountsCount: accountsIds.length,
-        bankHolderCount: bankHolderIds.length,
-      });
+      const modalSeatsFull = areAllCommitteeSeatsFilled(
+        {
+          shuraCount: shuraIds.length,
+          accountsCount: accountsIds.length,
+          bankHolderCount: bankHolderIds.length,
+        },
+        seatLimits
+      );
       const resolvedEndDate =
         modalSeatsFull && !endDateManual
           ? addOneYearMinusOneDayClient(startDateInput)
@@ -493,15 +508,18 @@ export function CommitteesView({
     const accountsCount = activeTerm.accountsMembers.length;
     const bankHolderCount = activeTerm.bankHolderMembers.length;
     const filledTotal = shuraCount + accountsCount + bankHolderCount;
-    const isFull = areAllCommitteeSeatsFilled({
-      shuraCount,
-      accountsCount,
-      bankHolderCount,
-    });
+    const isFull = areAllCommitteeSeatsFilled(
+      {
+        shuraCount,
+        accountsCount,
+        bankHolderCount,
+      },
+      seatLimits
+    );
     const firstOpenKey: CommitteeKey =
-      shuraCount < COMMITTEE_SEAT_LIMITS.shura
+      shuraCount < seatLimits.shura
         ? 'shura'
-        : accountsCount < COMMITTEE_SEAT_LIMITS.accounts
+        : accountsCount < seatLimits.accounts
           ? 'accounts'
           : 'bank_holders';
     return {
@@ -509,7 +527,7 @@ export function CommitteesView({
       isFull,
       firstOpenKey,
     };
-  }, [activeTerm]);
+  }, [activeTerm, seatLimits]);
 
   function handleInlineStartDateChange(nextStart: string) {
     setInlineStartDate(nextStart);
@@ -896,7 +914,7 @@ export function CommitteesView({
                         <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
                           · {t('seatsFilledBadge', {
                             filled: activeSeatStatus.filledTotal,
-                            total: TOTAL_COMMITTEE_SEATS,
+                            total: totalCommitteeSeats,
                           })}
                         </span>
                       </div>
@@ -1018,7 +1036,7 @@ export function CommitteesView({
                       <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                         {t('effectivePeriodLockedTitle', {
                           filled: activeSeatStatus.filledTotal,
-                          total: TOTAL_COMMITTEE_SEATS,
+                          total: totalCommitteeSeats,
                         })}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1038,12 +1056,12 @@ export function CommitteesView({
               )
             )}
 
-            {/* 3 Committee Panels: Shura (5), Accounts (4), Bank Account Holders (3) */}
+            {/* 3 Committee Panels: dynamic limits from Site Settings */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
               {COMMITTEE_KEYS.map((key) => {
-                const limit = COMMITTEE_SEAT_LIMITS[key];
+                const limit = seatLimits[key];
                 const seats = seatsForTerm(activeTerm, key);
-                const fillPct = Math.min(100, Math.round((seats.length / limit) * 100));
+                const fillPct = Math.min(100, Math.round((seats.length / Math.max(1, limit)) * 100));
                 const committeeCardClass =
                   key === 'shura'
                     ? 'jiran-card-emerald'
@@ -1337,7 +1355,7 @@ export function CommitteesView({
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                       {COMMITTEE_KEYS.map((key) => {
                         const seats = seatsForTerm(term, key);
-                        const limit = COMMITTEE_SEAT_LIMITS[key];
+                        const limit = Math.max(seatLimits[key], seats.length);
                         return (
                           <div
                             key={`${term.id}-${key}`}
@@ -1415,6 +1433,7 @@ export function CommitteesView({
         saving={saving}
         formError={formError}
         activeTerm={activeTerm}
+        seatLimits={seatLimits}
         editorCommitteeTab={editorCommitteeTab}
         onChangeCommitteeTab={setEditorCommitteeTab}
         termTitleInput={termTitleInput}
@@ -1501,6 +1520,7 @@ interface CommitteeEditorModalProps {
   saving: boolean;
   formError: string | null;
   activeTerm: CommitteeTerm | null;
+  seatLimits: Record<CommitteeKey, number>;
   editorCommitteeTab: CommitteeKey;
   onChangeCommitteeTab: (tab: CommitteeKey) => void;
   termTitleInput: string;
@@ -1534,6 +1554,7 @@ function CommitteeEditorModal({
   saving,
   formError,
   activeTerm,
+  seatLimits,
   editorCommitteeTab,
   onChangeCommitteeTab,
   termTitleInput,
@@ -1601,7 +1622,8 @@ function CommitteeEditorModal({
       : editorCommitteeTab === 'accounts'
         ? accountsIds
         : bankHolderIds;
-  const activeTabLimit = COMMITTEE_SEAT_LIMITS[editorCommitteeTab];
+  const activeTabLimit = seatLimits[editorCommitteeTab];
+  const totalCommitteeSeats = getTotalCommitteeSeats(seatLimits);
 
   const modalHeading =
     mode === 'renew'
@@ -1720,19 +1742,19 @@ function CommitteeEditorModal({
                         key: 'shura' as const,
                         label: t('committees.shura.shortTitle'),
                         count: shuraIds.length,
-                        limit: 5,
+                        limit: seatLimits.shura,
                       },
                       {
                         key: 'accounts' as const,
                         label: t('committees.accounts.shortTitle'),
                         count: accountsIds.length,
-                        limit: 4,
+                        limit: seatLimits.accounts,
                       },
                       {
                         key: 'bank_holders' as const,
                         label: t('committees.bankHolders.shortTitle'),
                         count: bankHolderIds.length,
-                        limit: 3,
+                        limit: seatLimits.bank_holders,
                       },
                     ] as const
                   ).map((item) => {
@@ -1916,15 +1938,18 @@ function CommitteeEditorModal({
                 </div>
               </div>
 
-              {/* Committee Effective Period: unlocked when all 12 seats are filled */}
+              {/* Committee Effective Period: unlocked when all configured seats are filled */}
               {(() => {
                 const totalSelectedSeats =
                   shuraIds.length + accountsIds.length + bankHolderIds.length;
-                const allSeatsFilled = areAllCommitteeSeatsFilled({
-                  shuraCount: shuraIds.length,
-                  accountsCount: accountsIds.length,
-                  bankHolderCount: bankHolderIds.length,
-                });
+                const allSeatsFilled = areAllCommitteeSeatsFilled(
+                  {
+                    shuraCount: shuraIds.length,
+                    accountsCount: accountsIds.length,
+                    bankHolderCount: bankHolderIds.length,
+                  },
+                  seatLimits
+                );
                 const displayedEndDate = !endDateManual && /^\d{4}-\d{2}-\d{2}$/.test(startDateInput)
                   ? addOneYearMinusOneDayClient(startDateInput)
                   : endDateInput;
@@ -1961,7 +1986,7 @@ function CommitteeEditorModal({
                       >
                         {t('seatsFilledBadge', {
                           filled: totalSelectedSeats,
-                          total: TOTAL_COMMITTEE_SEATS,
+                          total: totalCommitteeSeats,
                         })}
                       </span>
                     </div>
@@ -1977,7 +2002,7 @@ function CommitteeEditorModal({
                         ? t('modal.effectivePeriodUnlockedNote')
                         : t('modal.effectivePeriodLockedNote', {
                             filled: totalSelectedSeats,
-                            total: TOTAL_COMMITTEE_SEATS,
+                            total: totalCommitteeSeats,
                           })}
                     </p>
 
