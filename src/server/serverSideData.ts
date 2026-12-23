@@ -43,6 +43,7 @@ import {
 } from './database.ts';
 import {
   buildAdminOnlyIdSets,
+  isAdminOnlyIdCode,
   redactAdminCodeForViewer,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
@@ -216,19 +217,24 @@ export async function prefetchHomePageState(): Promise<DehydratedState> {
                 if (pinDiff !== 0) return pinDiff;
                 return b.createdAt.localeCompare(a.createdAt);
               })
-              .map((n) =>
-                viewerIsAdmin
-                  ? n
-                  : {
-                      ...n,
-                      authorCode: redactAdminCodeForViewer(
-                        n.authorCode,
-                        n.authorId,
-                        adminSets!,
-                        false
-                      ),
-                    }
-              );
+              .map((n) => {
+                if (viewerIsAdmin) return n;
+                const isHiddenAdminAuthor =
+                  adminSets!.userIds.has(n.authorId) || isAdminOnlyIdCode(n.authorCode);
+                return {
+                  ...n,
+                  ...(isHiddenAdminAuthor
+                    ? { authorId: 'admin', authorName: 'Administration', authorCode: '' }
+                    : {
+                        authorCode: redactAdminCodeForViewer(
+                          n.authorCode,
+                          n.authorId,
+                          adminSets!,
+                          false
+                        ),
+                      }),
+                };
+              });
           })()
         : null;
 

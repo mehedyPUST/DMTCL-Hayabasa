@@ -337,12 +337,11 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       expect(membersRow?.[1]).toBe(3);
     });
 
-    it('hides admin-only memberCode from non-admin viewers and zeroes financials in profile', () => {
+    it('completely hides admin-only users from non-admin viewers and zeroes financials in profile', () => {
       const state = buildTestVaultState();
 
       const memberViewList = buildMemberSummaries(state, true, false);
-      const adminOnlyAsMember = memberViewList.find((m) => m.id === 'adm-only');
-      expect(adminOnlyAsMember?.memberCode).toBe('');
+      expect(memberViewList.find((m) => m.id === 'adm-only')).toBeUndefined();
       expect(memberViewList.find((m) => m.id === 'mem-2')?.memberCode).toBe('AC002');
       expect(memberViewList.find((m) => m.id === 'adm-dual')?.memberCode).toBe('AC001');
 
@@ -350,8 +349,7 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       expect(adminViewList.find((m) => m.id === 'adm-only')?.memberCode).toBe('AD01');
 
       const profileAsMember = buildMemberPublicProfile(state, 'adm-only', state.users[2]);
-      expect(profileAsMember?.memberCode).toBe('');
-      expect(profileAsMember?.fundSummary.totalSaved).toBe(0);
+      expect(profileAsMember).toBeNull();
 
       const profileAsAdmin = buildMemberPublicProfile(state, 'adm-only', state.users[0]);
       expect(profileAsAdmin?.memberCode).toBe('AD01');
@@ -359,8 +357,8 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
 
       const committeesAsMember = buildCommitteesOverview(state, new Date('2026-01-15'), false);
       expect(
-        committeesAsMember.orgSummary.siteAdmins.find((a) => a.id === 'adm-only')?.memberCode
-      ).toBe('');
+        committeesAsMember.orgSummary.siteAdmins.find((a) => a.id === 'adm-only')
+      ).toBeUndefined();
       expect(
         committeesAsMember.orgSummary.siteAdmins.find((a) => a.id === 'adm-dual')?.memberCode
       ).toBe('AC001');
@@ -557,17 +555,18 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       expect(rSeat.status).toBe(409);
     });
 
-    it('redacts AD01 from all member-facing endpoints while keeping it visible to admins', async () => {
+    it('completely hides admin-only users from all member-facing endpoints while keeping them visible to admins', async () => {
       const adminToken = signAuthToken(mockState.users[0], 'admin');
       const memberToken = signAuthToken(mockState.users[2], 'member');
 
-      // Active members
+      // Active members: admin-only user completely omitted for general member
       const mActive = await (
         await fetch(`${baseUrl}/api/members/active`, {
           headers: { 'x-jiran-session': memberToken },
         })
       ).json();
-      expect(mActive.members.find((m: { id: string }) => m.id === 'adm-only')?.memberCode).toBe('');
+      expect(mActive.members.find((m: { id: string }) => m.id === 'adm-only')).toBeUndefined();
+      expect(mActive.members.find((m: { id: string }) => m.id === 'adm-dual')?.memberCode).toBe('AC001');
 
       const aActive = await (
         await fetch(`${baseUrl}/api/members/active`, {
@@ -576,13 +575,11 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       ).json();
       expect(aActive.members.find((m: { id: string }) => m.id === 'adm-only')?.memberCode).toBe('AD01');
 
-      // Public profile
-      const mProfile = await (
-        await fetch(`${baseUrl}/api/members/adm-only/profile`, {
-          headers: { 'x-jiran-session': memberToken },
-        })
-      ).json();
-      expect(mProfile.profile.memberCode).toBe('');
+      // Public profile: 404 for general member, 200 with AD01 for admin
+      const mProfileRes = await fetch(`${baseUrl}/api/members/adm-only/profile`, {
+        headers: { 'x-jiran-session': memberToken },
+      });
+      expect(mProfileRes.status).toBe(404);
 
       const aProfile = await (
         await fetch(`${baseUrl}/api/members/adm-only/profile`, {
@@ -591,7 +588,19 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       ).json();
       expect(aProfile.profile.memberCode).toBe('AD01');
 
-      // Committees
+      // KYC dossier: 404 for general member, 200 with AD01 for admin
+      const mKycRes = await fetch(`${baseUrl}/api/members/adm-only/kyc`, {
+        headers: { 'x-jiran-session': memberToken },
+      });
+      expect(mKycRes.status).toBe(404);
+
+      const aKycRes = await fetch(`${baseUrl}/api/members/adm-only/kyc`, {
+        headers: { 'x-jiran-session': adminToken },
+      });
+      expect(aKycRes.status).toBe(200);
+      expect((await aKycRes.json()).kyc.memberCode).toBe('AD01');
+
+      // Committees: admin-only omitted from siteAdmins for general member
       const mCommittees = await (
         await fetch(`${baseUrl}/api/committees`, {
           headers: { 'x-jiran-session': memberToken },
@@ -599,15 +608,16 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       ).json();
       expect(
         mCommittees.committees.orgSummary.siteAdmins.find((s: { id: string }) => s.id === 'adm-only')
-          ?.memberCode
-      ).toBe('');
+      ).toBeUndefined();
 
-      // Notices
+      // Notices: announcement remains visible, author identity masked as Administration
       const mNotices = await (
         await fetch(`${baseUrl}/api/notices`, {
           headers: { 'x-jiran-session': memberToken },
         })
       ).json();
+      expect(mNotices.notices[0].authorId).toBe('admin');
+      expect(mNotices.notices[0].authorName).toBe('Administration');
       expect(mNotices.notices[0].authorCode).toBe('');
 
       const aNotices = await (
@@ -615,21 +625,25 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
           headers: { 'x-jiran-session': adminToken },
         })
       ).json();
+      expect(aNotices.notices[0].authorName).toBe('Pure Admin');
       expect(aNotices.notices[0].authorCode).toBe('AD01');
 
-      // Meetings
+      // Meetings: admin-only omitted from RSVPs; creator and minutes author masked
       const mMeetings = await (
         await fetch(`${baseUrl}/api/meetings`, {
           headers: { 'x-jiran-session': memberToken },
         })
       ).json();
+      expect(mMeetings.meetings[0].createdById).toBe('admin');
+      expect(mMeetings.meetings[0].createdByName).toBe('Administration');
       expect(
         mMeetings.meetings[0].rsvps.find((r: { memberId: string }) => r.memberId === 'adm-only')
-          ?.memberCode
-      ).toBe('');
+      ).toBeUndefined();
+      expect(mMeetings.meetings[0].minutesEntries[0].authorId).toBe('admin');
+      expect(mMeetings.meetings[0].minutesEntries[0].authorName).toBe('Administration');
       expect(mMeetings.meetings[0].minutesEntries[0].authorCode).toBe('');
 
-      // Audit logs: plain member forbidden (403); non-admin Shura committee member gets redacted logs
+      // Audit logs: plain member forbidden (403); non-admin Shura committee member gets masked actor & redacted summary
       const plainMemberLogsRes = await fetch(`${baseUrl}/api/audit-logs`, {
         headers: { 'x-jiran-session': memberToken },
       });
@@ -664,6 +678,9 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
       });
       expect(shuraLogsRes.status).toBe(200);
       const mLogs = await shuraLogsRes.json();
+      expect(mLogs.logs[0].actorId).toBe('admin');
+      expect(mLogs.logs[0].actorName).toBe('Administration');
+      expect(mLogs.logs[0].summary).not.toContain('Pure Admin');
       expect(mLogs.logs[0].summary).not.toContain('AD01');
       expect(mLogs.logs[0].decryptedPayload?.memberCode).toBe('');
       expect(mLogs.logs[0].decryptedPayload?.changes?.memberCode?.to).toBe('');
@@ -673,6 +690,7 @@ describe('Admin-Only Role (AD01/AD02 ID Pool, Financial Exclusion & ID Privacy)'
           headers: { 'x-jiran-session': adminToken },
         })
       ).json();
+      expect(aLogs.logs[0].actorName).toBe('Pure Admin');
       expect(aLogs.logs[0].summary).toContain('AD01');
     });
   });

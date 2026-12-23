@@ -872,9 +872,28 @@ export function hydrateP2pAssignmentForViewer(
 ): P2pPaymentAssignment {
   const viewerIsAdmin = viewer.role === 'admin';
   const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
-  const redactedAssignedByCode = viewerIsAdmin
-    ? assignment.assignedByCode
-    : redactAdminCodeForViewer(assignment.assignedByCode, assignment.assignedById, adminSets!, false);
+  const assignerIsHiddenAdmin =
+    !viewerIsAdmin &&
+    Boolean(
+      (assignment.assignedById && adminSets!.userIds.has(assignment.assignedById)) ||
+        (assignment.assignedByCode && isAdminOnlyIdCode(assignment.assignedByCode))
+    );
+  const redactedAssignedBy = assignerIsHiddenAdmin
+    ? {
+        assignedById: 'admin',
+        assignedByName: 'Administration',
+        assignedByCode: '',
+      }
+    : {
+        assignedByCode: viewerIsAdmin
+          ? assignment.assignedByCode
+          : redactAdminCodeForViewer(
+              assignment.assignedByCode,
+              assignment.assignedById,
+              adminSets!,
+              false
+            ),
+      };
   const canViewFull =
     assignment.payerUserId === viewer.id ||
     assignment.recipientUserId === viewer.id ||
@@ -882,7 +901,7 @@ export function hydrateP2pAssignmentForViewer(
   if (!canViewFull) {
     return {
       ...assignment,
-      assignedByCode: redactedAssignedByCode,
+      ...redactedAssignedBy,
       recipientAccountFull: undefined,
       assigneePaymentDetails: undefined,
     };
@@ -891,7 +910,7 @@ export function hydrateP2pAssignmentForViewer(
   const payout = targetQardHasan ? resolveQardHasanPayoutInfo(state, targetQardHasan) : null;
   return {
     ...assignment,
-    assignedByCode: redactedAssignedByCode,
+    ...redactedAssignedBy,
     recipientProvider: assignment.recipientProvider || payout?.provider,
     recipientChannel: assignment.recipientChannel || payout?.payoutChannel,
     recipientAccountMasked: assignment.recipientAccountMasked || payout?.accountMasked,

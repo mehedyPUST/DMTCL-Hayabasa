@@ -1213,7 +1213,11 @@ export function buildDashboardOverview(
       isBankHolderMember: committeeAccess.isBankHolderMember,
       isSmsReceiver: committeeAccess.isSmsReceiver,
       hasDesignatedSmsReceiver: committeeAccess.hasDesignatedSmsReceiver,
-      ...(committeeAccess.smsReceiverSeat
+      ...(committeeAccess.smsReceiverSeat &&
+      (currentUser.role === 'admin' ||
+        !buildAdminOnlyIdSets(state.users).userIds.has(
+          committeeAccess.smsReceiverSeat.memberId
+        ))
         ? {
             smsReceiverMemberName: committeeAccess.smsReceiverSeat.memberName,
             smsReceiverMemberCode:
@@ -1673,7 +1677,10 @@ export function buildMemberSummaries(
         return map;
       }, new Map<string, FcmDeviceTokenRecord[]>())
     : null;
-  return state.users.map((u) => {
+  const visibleUsers = viewerIsAdmin
+    ? state.users
+    : state.users.filter((u) => !isAdminOnlyUser(u));
+  return visibleUsers.map((u) => {
     const approvedSavings = state.savings.filter(
       (c) =>
         c.userId === u.id &&
@@ -1785,6 +1792,7 @@ export function buildMemberPublicProfile(
   const target = state.users.find((u) => u.id === targetUserId);
   if (!target) return null;
   if (target.status !== 'active' && viewer.role !== 'admin') return null;
+  if (isAdminOnlyUser(target) && viewer.role !== 'admin') return null;
 
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const projectStartYm = projectStartDate.slice(0, 7);
@@ -3419,14 +3427,16 @@ export function buildCommitteesOverview(
     ...seat,
     memberCode: redactCode(seat.memberCode, seat.memberId),
   });
+  const isVisibleSeat = (seat: CommitteeMemberSeat): boolean =>
+    viewerIsAdmin || !adminSets!.userIds.has(seat.memberId);
   const redactTerm = (term: CommitteeTerm): CommitteeTerm =>
     viewerIsAdmin
       ? term
       : {
           ...term,
-          shuraMembers: (term.shuraMembers || []).map(redactSeat),
-          accountsMembers: (term.accountsMembers || []).map(redactSeat),
-          bankHolderMembers: (term.bankHolderMembers || []).map(redactSeat),
+          shuraMembers: (term.shuraMembers || []).filter(isVisibleSeat).map(redactSeat),
+          accountsMembers: (term.accountsMembers || []).filter(isVisibleSeat).map(redactSeat),
+          bankHolderMembers: (term.bankHolderMembers || []).filter(isVisibleSeat).map(redactSeat),
         };
 
   const activeUsers = (state.users || [])
@@ -3438,7 +3448,7 @@ export function buildCommitteesOverview(
     .map(toCommitteeEligibleMember);
 
   const siteAdmins = activeUsers
-    .filter((u) => userHasRole(u, 'admin'))
+    .filter((u) => userHasRole(u, 'admin') && (viewerIsAdmin || !isAdminOnlyUser(u)))
     .map((u) => {
       const entry = toCommitteeEligibleMember(u);
       return viewerIsAdmin

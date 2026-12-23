@@ -869,9 +869,25 @@ apiRouter.get(
             chainLinkVerified,
           };
         }
+        const isHiddenAdminActor = !viewerIsAdmin && adminSets!.userIds.has(entry.actorId);
+        let safeSummary = viewerIsAdmin
+          ? entry.summary
+          : redactTextAdminCodes(entry.summary, adminSets!);
+        if (!viewerIsAdmin && adminSets!.userIds.size > 0) {
+          for (const u of state.users) {
+            if (!adminSets!.userIds.has(u.id)) continue;
+            const trimmedName = (u.name || '').trim();
+            if (trimmedName.length >= 2) {
+              safeSummary = safeSummary.split(trimmedName).join('Administration');
+            }
+          }
+        }
         return {
           ...entry,
-          summary: viewerIsAdmin ? entry.summary : redactTextAdminCodes(entry.summary, adminSets!),
+          ...(isHiddenAdminActor
+            ? { actorId: 'admin', actorName: 'Administration' }
+            : {}),
+          summary: safeSummary,
           decryptedPayload: redactPayload(decryptedPayload),
           hashVerified,
           chainLinkVerified,

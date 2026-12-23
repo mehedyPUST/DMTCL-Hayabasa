@@ -18,6 +18,7 @@ import {
   getMeetingAudienceLabel,
   getMemberCommitteeAccess,
   hydrateDecisionPollForViewer,
+  isAdminOnlyIdCode,
   isAdminOnlyUser,
   isImageKitUrl,
   isMeetingAudienceAllowed,
@@ -495,44 +496,55 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
       })
       .map((m) => {
         if (viewerIsAdmin || !adminSets) return m;
+        const creatorHidden = Boolean(m.createdById && adminSets.userIds.has(m.createdById));
         return {
           ...m,
+          ...(creatorHidden
+            ? { createdById: 'admin', createdByName: 'Administration' }
+            : {}),
           ...(m.rsvps
             ? {
-                rsvps: m.rsvps.map((r) => ({
-                  ...r,
-                  memberCode: redactAdminCodeForViewer(r.memberCode, r.memberId, adminSets, false),
-                })),
+                rsvps: m.rsvps.filter(
+                  (r) => !adminSets.userIds.has(r.memberId) && !isAdminOnlyIdCode(r.memberCode)
+                ),
               }
             : {}),
           ...(m.rescheduleRequests
             ? {
-                rescheduleRequests: m.rescheduleRequests.map((rq) => ({
-                  ...rq,
-                  requesterCode: redactAdminCodeForViewer(
-                    rq.requesterCode,
-                    rq.requesterId,
-                    adminSets,
-                    false
-                  ),
-                })),
+                rescheduleRequests: m.rescheduleRequests.filter(
+                  (rq) =>
+                    !adminSets.userIds.has(rq.requesterId) &&
+                    !isAdminOnlyIdCode(rq.requesterCode)
+                ),
               }
             : {}),
           ...(m.minutesEntries
             ? {
-                minutesEntries: m.minutesEntries.map((me) => ({
-                  ...me,
-                  ...(me.authorCode
+                minutesEntries: m.minutesEntries.map((me) => {
+                  const authorHidden =
+                    adminSets.userIds.has(me.authorId) ||
+                    Boolean(me.authorCode && isAdminOnlyIdCode(me.authorCode));
+                  return authorHidden
                     ? {
-                        authorCode: redactAdminCodeForViewer(
-                          me.authorCode,
-                          me.authorId,
-                          adminSets,
-                          false
-                        ),
+                        ...me,
+                        authorId: 'admin',
+                        authorName: 'Administration',
+                        ...(me.authorCode ? { authorCode: '' } : {}),
                       }
-                    : {}),
-                })),
+                    : {
+                        ...me,
+                        ...(me.authorCode
+                          ? {
+                              authorCode: redactAdminCodeForViewer(
+                                me.authorCode,
+                                me.authorId,
+                                adminSets,
+                                false
+                              ),
+                            }
+                          : {}),
+                      };
+                }),
               }
             : {}),
         };

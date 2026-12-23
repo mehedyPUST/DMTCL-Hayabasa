@@ -206,7 +206,11 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
 
     const state = await loadDatabaseState();
     const target = state.users.find((u) => u.id === memberId);
-    if (!target || (target.status !== 'active' && req.authUser?.role !== 'admin')) {
+    const viewerIsAdmin = req.authUser?.role === 'admin';
+    if (
+      !target ||
+      (!viewerIsAdmin && (target.status !== 'active' || isAdminOnlyUser(target)))
+    ) {
       res.status(404).json({ error: 'Verified member KYC record not found.' });
       return;
     }
@@ -222,7 +226,6 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
       }
     }
 
-    const viewerIsAdmin = req.authUser?.role === 'admin';
     const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
     const safeMemberCode = viewerIsAdmin
       ? target.memberCode

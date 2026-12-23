@@ -15,6 +15,7 @@ import {
   getSmtpAuthCooldownStatus,
   hasAccountsCommitteeAccess,
   hasGovernanceCommitteeAccess,
+  isAdminOnlyIdCode,
   isAdminOnlyUser,
   isMonthlyPdfScheduleDue,
   isSmtpConfigured,
@@ -83,6 +84,13 @@ apiRouter.get(
       });
       const viewerIsAdmin = viewer.role === 'admin';
       const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
+      const issuerIsHiddenAdmin =
+        !viewerIsAdmin &&
+        Boolean(
+          report.issuedMeta &&
+            (adminSets!.userIds.has(report.issuedMeta.issuedById) ||
+              isAdminOnlyIdCode(report.issuedMeta.issuedByCode))
+        );
       const safeReport =
         viewerIsAdmin || !report.issuedMeta
           ? report
@@ -90,12 +98,20 @@ apiRouter.get(
               ...report,
               issuedMeta: {
                 ...report.issuedMeta,
-                issuedByCode: redactAdminCodeForViewer(
-                  report.issuedMeta.issuedByCode,
-                  report.issuedMeta.issuedById,
-                  adminSets!,
-                  false
-                ),
+                ...(issuerIsHiddenAdmin
+                  ? {
+                      issuedById: 'admin',
+                      issuedByName: 'Administration',
+                      issuedByCode: '',
+                    }
+                  : {
+                      issuedByCode: redactAdminCodeForViewer(
+                        report.issuedMeta.issuedByCode,
+                        report.issuedMeta.issuedById,
+                        adminSets!,
+                        false
+                      ),
+                    }),
                 ...(report.issuedMeta.updatedByCode
                   ? {
                       updatedByCode: redactAdminCodeForViewer(
