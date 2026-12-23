@@ -39,9 +39,12 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
           const safePhotoHref = toSafeHref(nominee.photoUrl);
           const safeIdFrontHref = toSafeHref(nominee.identityFrontUrl);
           const safeIdBackHref = toSafeHref(nominee.identityBackUrl);
-          const hasPhoto = Boolean(safePhotoHref) && !brokenImages[`photo-${idx}`];
-          const hasIdFront = Boolean(safeIdFrontHref) && !brokenImages[`idfront-${idx}`];
-          const hasIdBack = Boolean(safeIdBackHref) && !brokenImages[`idback-${idx}`];
+          const photoKey = `photo-${idx}-${safePhotoHref}`;
+          const idFrontKey = `idfront-${idx}-${safeIdFrontHref}`;
+          const idBackKey = `idback-${idx}-${safeIdBackHref}`;
+          const hasPhoto = Boolean(safePhotoHref) && !brokenImages[photoKey];
+          const hasIdFront = Boolean(safeIdFrontHref) && !brokenImages[idFrontKey];
+          const hasIdBack = Boolean(safeIdBackHref) && !brokenImages[idBackKey];
           const isBirthReg = nominee.identityDocType === 'birth_reg';
           const docTypeLabel = isBirthReg ? t('docTypeBirthReg') : t('docTypeNid');
 
@@ -133,7 +136,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                         alt={`${nominee.name}`}
                         referrerPolicy="no-referrer"
                         onError={() =>
-                          setBrokenImages((prev) => ({ ...prev, [`photo-${idx}`]: true }))
+                          setBrokenImages((prev) => ({ ...prev, [photoKey]: true }))
                         }
                         className="w-8 h-8 rounded object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
@@ -169,7 +172,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                             alt={`${nominee.name} ${t('identityFront')}`}
                             referrerPolicy="no-referrer"
                             onError={() =>
-                              setBrokenImages((prev) => ({ ...prev, [`idfront-${idx}`]: true }))
+                              setBrokenImages((prev) => ({ ...prev, [idFrontKey]: true }))
                             }
                             className="w-8 h-6 rounded object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                           />
@@ -199,7 +202,7 @@ export function NomineeDetailsList({ nominees, compact = false }: NomineeDetails
                             alt={`${nominee.name} ${t('identityBack')}`}
                             referrerPolicy="no-referrer"
                             onError={() =>
-                              setBrokenImages((prev) => ({ ...prev, [`idback-${idx}`]: true }))
+                              setBrokenImages((prev) => ({ ...prev, [idBackKey]: true }))
                             }
                             className="w-8 h-6 rounded object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                           />

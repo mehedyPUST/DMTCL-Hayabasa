@@ -234,7 +234,16 @@ export function formatProfileChangeEntries(
       const list = raw as NomineeInfo[];
       if (list.length === 0) continue;
       const summary = list
-        .map((n) => `${n.name} (${n.relation})`)
+        .map((n) => {
+          const docTag =
+            n.identityDocType === 'birth_reg' ? 'Birth Reg' : n.identityFrontUrl || n.identityBackUrl ? 'NID' : '';
+          const mediaParts = [
+            n.identityFrontUrl ? `${docTag || 'ID'} Front` : '',
+            n.identityBackUrl ? `${docTag || 'ID'} Back` : '',
+            n.photoUrl ? 'Photo' : '',
+          ].filter(Boolean);
+          return `${n.name} (${n.relation})${mediaParts.length > 0 ? ` [${mediaParts.join(', ')}]` : ''}`;
+        })
         .join('; ');
       entries.push({
         key,
@@ -420,7 +429,22 @@ export function buildProfileDiffEntries(
       const prevList = Array.isArray(prev.nominees) ? prev.nominees : [];
       const summarize = (list: NomineeInfo[]) =>
         list.length > 0
-          ? list.map((n) => `${n.name} (${n.relation})`).join('; ')
+          ? list
+              .map((n) => {
+                const docTag =
+                  n.identityDocType === 'birth_reg'
+                    ? 'Birth Reg'
+                    : n.identityFrontUrl || n.identityBackUrl
+                      ? 'NID'
+                      : '';
+                const mediaParts = [
+                  n.identityFrontUrl ? `${docTag || 'ID'} Front` : '',
+                  n.identityBackUrl ? `${docTag || 'ID'} Back` : '',
+                  n.photoUrl ? 'Photo' : '',
+                ].filter(Boolean);
+                return `${n.name} (${n.relation})${mediaParts.length > 0 ? ` [${mediaParts.join(', ')}]` : ''}`;
+              })
+              .join('; ')
           : 'No nominees';
       entries.push({
         key,

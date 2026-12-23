@@ -754,17 +754,41 @@ export function validateAndDecodeUpload(params: {
     throw new Error('File payload is required.');
   }
 
-  let mimeType = (params.fallbackMimeType || 'image/jpeg').toLowerCase();
+  const inferMimeFromName = (name?: string): string | undefined => {
+    const lower = String(name || '').trim().toLowerCase();
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return undefined;
+  };
+
+  let mimeType = (params.fallbackMimeType || inferMimeFromName(params.rawName) || 'image/jpeg').toLowerCase();
   if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
   let base64Payload = trimmed;
 
   const dataUrlMatch = trimmed.match(
     /^data:(application\/pdf|image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i
   );
+  const genericDataUrlMatch = !dataUrlMatch
+    ? trimmed.match(/^data:(application\/octet-stream)?;base64,(.+)$/i)
+    : null;
+
   if (dataUrlMatch) {
     mimeType = dataUrlMatch[1].toLowerCase();
     if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
     base64Payload = dataUrlMatch[2];
+  } else if (genericDataUrlMatch) {
+    const inferred =
+      (params.fallbackMimeType && MIME_TO_EXT[params.fallbackMimeType.toLowerCase()]
+        ? params.fallbackMimeType.toLowerCase()
+        : undefined) || inferMimeFromName(params.rawName);
+    if (!inferred) {
+      throw new Error('Only PDF documents and PNG/JPG/WEBP/GIF images are allowed.');
+    }
+    mimeType = inferred === 'image/jpg' ? 'image/jpeg' : inferred;
+    base64Payload = genericDataUrlMatch[2];
   } else if (trimmed.startsWith('data:')) {
     throw new Error('Only PDF documents and PNG/JPG/WEBP/GIF images are allowed.');
   }

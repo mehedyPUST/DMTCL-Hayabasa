@@ -210,6 +210,31 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
   const [bankResetTrigger, setBankResetTrigger] = useState(0);
   const [photoBroken, setPhotoBroken] = useState(false);
   const [agreementBroken, setAgreementBroken] = useState(false);
+  const [brokenDocUrls, setBrokenDocUrls] = useState<Record<string, boolean>>({});
+  const [slotUploadErrors, setSlotUploadErrors] = useState<Record<string, string>>({});
+  const markDocUrlBroken = useCallback((url?: string) => {
+    const safe = toSafeHref(url);
+    if (!safe) return;
+    setBrokenDocUrls((prev) => (prev[safe] ? prev : { ...prev, [safe]: true }));
+  }, []);
+  const isDocUrlBroken = useCallback(
+    (url?: string) => {
+      const safe = toSafeHref(url);
+      return Boolean(safe && brokenDocUrls[safe]);
+    },
+    [brokenDocUrls]
+  );
+  const setSlotError = useCallback((slot: string, message: string | null) => {
+    setSlotUploadErrors((prev) => {
+      if (!message) {
+        if (!(slot in prev)) return prev;
+        const next = { ...prev };
+        delete next[slot];
+        return next;
+      }
+      return { ...prev, [slot]: message };
+    });
+  }, []);
   const contactSectionRef = useRef<HTMLElement | null>(null);
   const credErrorBottomRef = useRef<HTMLDivElement | null>(null);
   const [expandedTopics, setExpandedTopics] = useState<{
@@ -227,8 +252,10 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     totp: false,
     alerts: false,
   });
-  const credentialsOpenRef = useRef(false);
-  credentialsOpenRef.current = expandedTopics.credentials;
+  const editFormOpenRef = useRef(false);
+  editFormOpenRef.current = expandedTopics.contact;
+  const mediaBusyRef = useRef(false);
+  const nomineesRef = useRef<NomineeDraft[]>([]);
 
   const toggleTopic = useCallback(
     (topic: 'credentials' | 'contact' | 'password' | 'mobilePin' | 'totp' | 'alerts') => {
@@ -411,6 +438,17 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
   const anyNomineeIdentityUploading = nominees.some(
     (n) => n.identityFrontUploading || n.identityBackUploading
   );
+  nomineesRef.current = nominees;
+  mediaBusyRef.current = Boolean(
+    photoUploading ||
+      nidFrontUploading ||
+      nidBackUploading ||
+      signatureUploading ||
+      anyNomineePhotoUploading ||
+      anyNomineeIdentityUploading ||
+      pendingSignature ||
+      pendingIdentityDocOptimize
+  );
 
   const populateForm = useCallback((loaded: PublicUser) => {
     const reg = loaded.registrationDetails;
@@ -494,6 +532,8 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     setBankResetTrigger((prev) => prev + 1);
     setPhotoBroken(false);
     setAgreementBroken(false);
+    setBrokenDocUrls({});
+    setSlotUploadErrors({});
   }, []);
 
   const reportCredError = useCallback((message: string) => {
@@ -546,11 +586,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     void loadProfile(false);
 
     const handleBackgroundSync = async () => {
-      if (!credentialsOpenRef.current) {
+      if (!editFormOpenRef.current && !mediaBusyRef.current) {
         await loadProfile(true);
         return;
       }
-      // Keep active form inputs untouched while still syncing approval status & reference options
+      // Keep active KYC edit form inputs & uploaded documents untouched while still syncing status & reference options
       try {
         const [res, reqRes, refRes] = await Promise.all([
           api.getProfile(),
@@ -671,17 +711,23 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
   async function handlePhotoUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setCredError(tSignUp('errInvalidImage'));
+      const msg = tSignUp('errInvalidImage');
+      setSlotError('applicant-photo', msg);
+      setCredError(msg);
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setCredError(tSignUp('errFileTooLarge'));
+      const msg = tSignUp('errFileTooLarge');
+      setSlotError('applicant-photo', msg);
+      setCredError(msg);
       return;
     }
 
     setCredError(null);
+    setSlotError('applicant-photo', null);
     setPhotoUploading(true);
 
     try {
@@ -692,7 +738,9 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       });
       setPhotoUrl(res.url);
     } catch (err) {
-      setCredError(err instanceof Error ? err.message : tSignUp('errUploadFailed'));
+      const msg = err instanceof Error ? err.message : tSignUp('errUploadFailed');
+      setSlotError('applicant-photo', msg);
+      setCredError(msg);
     } finally {
       setPhotoUploading(false);
     }
@@ -701,6 +749,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
   async function uploadSignatureFile(file: File) {
     setSignatureUploading(true);
     setCredError(null);
+    setSlotError('signature', null);
     try {
       const res = await api.uploadFile(file, {
         name: file.name,
@@ -710,7 +759,9 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       setSignatureUrl(res.url);
       setPendingSignature(null);
     } catch (err) {
-      setCredError(err instanceof Error ? err.message : tSignUp('errSignatureUploadFailed'));
+      const msg = err instanceof Error ? err.message : tSignUp('errSignatureUploadFailed');
+      setSlotError('signature', msg);
+      setCredError(msg);
     } finally {
       setSignatureUploading(false);
     }
@@ -722,15 +773,20 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setCredError(tSignUp('errInvalidSignature'));
+      const msg = tSignUp('errInvalidSignature');
+      setSlotError('signature', msg);
+      setCredError(msg);
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setCredError(tSignUp('errSignatureSize'));
+      const msg = tSignUp('errSignatureSize');
+      setSlotError('signature', msg);
+      setCredError(msg);
       return;
     }
 
     setCredError(null);
+    setSlotError('signature', null);
     const previewUrl = URL.createObjectURL(file);
     const img = new window.Image();
     img.onload = () => {
@@ -805,23 +861,30 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
   async function handleNomineePhotoUpload(index: number, e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    const slotKey = `nominee-${index}-photo`;
     if (!file.type.startsWith('image/')) {
-      setCredError(tSignUp('errNomineeImage'));
+      const msg = tSignUp('errNomineeImage');
+      setSlotError(slotKey, msg);
+      setCredError(msg);
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setCredError(tSignUp('errNomineeSize'));
+      const msg = tSignUp('errNomineeSize');
+      setSlotError(slotKey, msg);
+      setCredError(msg);
       return;
     }
 
     setCredError(null);
+    setSlotError(slotKey, null);
     setNominees((prev) =>
       prev.map((item, i) => (i === index ? { ...item, photoUploading: true } : item))
     );
 
     try {
-      const nomineeName = nominees[index]?.name.trim();
+      const nomineeName = nomineesRef.current[index]?.name.trim();
       const res = await api.uploadFile(file, {
         name: file.name,
         category: 'nominee-kyc-photo',
@@ -833,7 +896,9 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
         )
       );
     } catch (err) {
-      setCredError(err instanceof Error ? err.message : tSignUp('errNomineeUploadFailed'));
+      const msg = err instanceof Error ? err.message : tSignUp('errNomineeUploadFailed');
+      setSlotError(slotKey, msg);
+      setCredError(msg);
       setNominees((prev) =>
         prev.map((item, i) => (i === index ? { ...item, photoUploading: false } : item))
       );
@@ -845,7 +910,9 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     file: File,
     rethrowOnError = false
   ) {
+    const slotKey = `applicant-${side}`;
     setCredError(null);
+    setSlotError(slotKey, null);
     if (side === 'front') {
       setNidFrontUploading(true);
     } else {
@@ -865,6 +932,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : tSignUp('errUploadFailed');
+      setSlotError(slotKey, msg);
       setCredError(msg);
       if (rethrowOnError) {
         throw new Error(msg);
@@ -885,13 +953,17 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const slotKey = `applicant-${side}`;
 
     if (!isValidIdentityImageFile(file)) {
-      setCredError(tSignUp('errIdentityImageType'));
+      const msg = tSignUp('errIdentityImageType');
+      setSlotError(slotKey, msg);
+      setCredError(msg);
       return;
     }
     if (file.size > MAX_IDENTITY_DOC_BYTES) {
       setCredError(null);
+      setSlotError(slotKey, null);
       setPendingIdentityDocOptimize({
         file,
         documentLabel: side === 'front' ? tSignUp('nidFrontLabel') : tSignUp('nidBackLabel'),
@@ -912,7 +984,9 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     file: File,
     rethrowOnError = false
   ) {
+    const slotKey = `nominee-${index}-${side}`;
     setCredError(null);
+    setSlotError(slotKey, null);
     const uploadingField =
       side === 'front' ? 'identityFrontUploading' : 'identityBackUploading';
     const urlField = side === 'front' ? 'identityFrontUrl' : 'identityBackUrl';
@@ -922,7 +996,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     );
 
     try {
-      const nomineeName = nominees[index]?.name.trim();
+      const nomineeName = nomineesRef.current[index]?.name.trim();
       const res = await api.uploadFile(file, {
         name: file.name,
         category: side === 'front' ? 'nominee-identity-front' : 'nominee-identity-back',
@@ -935,6 +1009,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : tSignUp('errUploadFailed');
+      setSlotError(slotKey, msg);
       setCredError(msg);
       setNominees((prev) =>
         prev.map((item, i) => (i === index ? { ...item, [uploadingField]: false } : item))
@@ -953,14 +1028,18 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const slotKey = `nominee-${index}-${side}`;
 
     if (!isValidIdentityImageFile(file)) {
-      setCredError(tSignUp('errIdentityImageType'));
+      const msg = tSignUp('errIdentityImageType');
+      setSlotError(slotKey, msg);
+      setCredError(msg);
       return;
     }
     if (file.size > MAX_IDENTITY_DOC_BYTES) {
       setCredError(null);
-      const isBirthReg = nominees[index]?.identityDocType === 'birth_reg';
+      setSlotError(slotKey, null);
+      const isBirthReg = nomineesRef.current[index]?.identityDocType === 'birth_reg';
       const docLabel = isBirthReg
         ? side === 'front'
           ? tSignUp('birthRegFrontLabel')
@@ -2362,12 +2441,19 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                   <span>{tCommon('nominees.applicantNidFront')}</span>
                                   <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
                                 </div>
-                                <img
-                                  src={reg.nidFrontUrl}
-                                  alt={tCommon('nominees.applicantNidFront')}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-32 rounded object-cover border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
-                                />
+                                {!isDocUrlBroken(reg.nidFrontUrl) ? (
+                                  <img
+                                    src={reg.nidFrontUrl}
+                                    alt={tCommon('nominees.applicantNidFront')}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => markDocUrlBroken(reg.nidFrontUrl)}
+                                    className="w-full h-32 rounded object-cover border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
+                                  />
+                                ) : (
+                                  <div className="w-full h-32 rounded border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+                                    Preview unavailable
+                                  </div>
+                                )}
                               </a>
                             )}
                             {toSafeHref(reg.nidBackUrl) && (
@@ -2381,12 +2467,19 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                   <span>{tCommon('nominees.applicantNidBack')}</span>
                                   <ExternalLink className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
                                 </div>
-                                <img
-                                  src={reg.nidBackUrl}
-                                  alt={tCommon('nominees.applicantNidBack')}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-32 rounded object-cover border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
-                                />
+                                {!isDocUrlBroken(reg.nidBackUrl) ? (
+                                  <img
+                                    src={reg.nidBackUrl}
+                                    alt={tCommon('nominees.applicantNidBack')}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => markDocUrlBroken(reg.nidBackUrl)}
+                                    className="w-full h-32 rounded object-cover border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
+                                  />
+                                ) : (
+                                  <div className="w-full h-32 rounded border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
+                                    Preview unavailable
+                                  </div>
+                                )}
                               </a>
                             )}
                           </div>
@@ -3559,15 +3652,31 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                     {tSignUp('femalePhotoExempt')}
                                   </div>
                                 ) : nominee.photoUrl ? (
-                                  <div className="flex items-center gap-3">
-                                    <img
-                                      src={nominee.photoUrl}
-                                      alt={`Nominee ${idx + 1} portrait`}
-                                      referrerPolicy="no-referrer"
-                                      className="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                                    />
-                                    <div className="flex flex-col gap-1">
-                                      <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
+                                      {!isDocUrlBroken(nominee.photoUrl) ? (
+                                        <img
+                                          src={nominee.photoUrl}
+                                          alt={`Nominee ${idx + 1} portrait`}
+                                          referrerPolicy="no-referrer"
+                                          onError={() => markDocUrlBroken(nominee.photoUrl)}
+                                          className={`w-full h-full object-cover ${nominee.photoUploading ? 'opacity-40' : ''}`}
+                                        />
+                                      ) : (
+                                        <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                                      )}
+                                      {nominee.photoUploading && (
+                                        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                                          <Loader2 className="w-4 h-4 text-white animate-spin" aria-hidden="true" />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="flex flex-col gap-1 min-w-0">
+                                      <label
+                                        className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                          nominee.photoUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                        }`}
+                                      >
                                         <span>
                                           {nominee.photoUploading ? tSignUp('uploading') : tSignUp('replacePhoto')}
                                         </span>
@@ -3579,17 +3688,38 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                           className="sr-only"
                                         />
                                       </label>
-                                      <button
-                                        type="button"
-                                        onClick={() => updateNomineeField(idx, 'photoUrl', '')}
-                                        className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                      >
-                                        {tCommon('remove')}
-                                      </button>
+                                      <div className="flex items-center gap-3">
+                                        {toSafeHref(nominee.photoUrl) && (
+                                          <a
+                                            href={toSafeHref(nominee.photoUrl)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline"
+                                          >
+                                            <span>Open</span>
+                                            <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                          </a>
+                                        )}
+                                        <button
+                                          type="button"
+                                          disabled={nominee.photoUploading}
+                                          onClick={() => {
+                                            setSlotError(`nominee-${idx}-photo`, null);
+                                            updateNomineeField(idx, 'photoUrl', '');
+                                          }}
+                                          className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                          {tCommon('remove')}
+                                        </button>
+                                      </div>
                                     </div>
                                   </div>
                                 ) : (
-                                  <label className="flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                                  <label
+                                    className={`flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                      nominee.photoUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                                    }`}
+                                  >
                                     {nominee.photoUploading ? (
                                       <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                                     ) : (
@@ -3608,6 +3738,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                       className="sr-only"
                                     />
                                   </label>
+                                )}
+                                {slotUploadErrors[`nominee-${idx}-photo`] && (
+                                  <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                    {slotUploadErrors[`nominee-${idx}-photo`]}
+                                  </p>
                                 )}
                               </div>
                             </div>
@@ -3704,14 +3839,30 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
                                   {nominee.identityFrontUrl ? (
                                     <div className="flex items-center gap-3 min-w-0">
-                                      <img
-                                        src={nominee.identityFrontUrl}
-                                        alt={`Nominee ${idx + 1} identity front`}
-                                        referrerPolicy="no-referrer"
-                                        className="w-16 h-12 rounded-md object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                                      />
+                                      <div className="relative w-16 h-12 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
+                                        {!isDocUrlBroken(nominee.identityFrontUrl) ? (
+                                          <img
+                                            src={nominee.identityFrontUrl}
+                                            alt={`Nominee ${idx + 1} identity front`}
+                                            referrerPolicy="no-referrer"
+                                            onError={() => markDocUrlBroken(nominee.identityFrontUrl)}
+                                            className={`w-full h-full object-cover ${nominee.identityFrontUploading ? 'opacity-40' : ''}`}
+                                          />
+                                        ) : (
+                                          <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                                        )}
+                                        {nominee.identityFrontUploading && (
+                                          <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                                            <Loader2 className="w-4 h-4 text-white animate-spin" aria-hidden="true" />
+                                          </div>
+                                        )}
+                                      </div>
                                       <div className="flex flex-col gap-1 min-w-0">
-                                        <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                        <label
+                                          className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                            nominee.identityFrontUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                          }`}
+                                        >
                                           <span>
                                             {nominee.identityFrontUploading
                                               ? tSignUp('uploading')
@@ -3727,19 +3878,38 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                             className="sr-only"
                                           />
                                         </label>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            updateNomineeField(idx, 'identityFrontUrl', '')
-                                          }
-                                          className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                        >
-                                          {tCommon('remove')}
-                                        </button>
+                                        <div className="flex items-center gap-3">
+                                          {toSafeHref(nominee.identityFrontUrl) && (
+                                            <a
+                                              href={toSafeHref(nominee.identityFrontUrl)}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline"
+                                            >
+                                              <span>Open</span>
+                                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                            </a>
+                                          )}
+                                          <button
+                                            type="button"
+                                            disabled={nominee.identityFrontUploading}
+                                            onClick={() => {
+                                              setSlotError(`nominee-${idx}-front`, null);
+                                              updateNomineeField(idx, 'identityFrontUrl', '');
+                                            }}
+                                            className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                          >
+                                            {tCommon('remove')}
+                                          </button>
+                                        </div>
                                       </div>
                                     </div>
                                   ) : (
-                                    <label className="flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                                    <label
+                                      className={`flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                        nominee.identityFrontUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                                      }`}
+                                    >
                                       {nominee.identityFrontUploading ? (
                                         <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                                       ) : (
@@ -3763,6 +3933,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                         className="sr-only"
                                       />
                                     </label>
+                                  )}
+                                  {slotUploadErrors[`nominee-${idx}-front`] && (
+                                    <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                      {slotUploadErrors[`nominee-${idx}-front`]}
+                                    </p>
                                   )}
                                 </div>
 
@@ -3790,14 +3965,30 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
                                   {nominee.identityBackUrl ? (
                                     <div className="flex items-center gap-3 min-w-0">
-                                      <img
-                                        src={nominee.identityBackUrl}
-                                        alt={`Nominee ${idx + 1} identity back`}
-                                        referrerPolicy="no-referrer"
-                                        className="w-16 h-12 rounded-md object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                                      />
+                                      <div className="relative w-16 h-12 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
+                                        {!isDocUrlBroken(nominee.identityBackUrl) ? (
+                                          <img
+                                            src={nominee.identityBackUrl}
+                                            alt={`Nominee ${idx + 1} identity back`}
+                                            referrerPolicy="no-referrer"
+                                            onError={() => markDocUrlBroken(nominee.identityBackUrl)}
+                                            className={`w-full h-full object-cover ${nominee.identityBackUploading ? 'opacity-40' : ''}`}
+                                          />
+                                        ) : (
+                                          <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                                        )}
+                                        {nominee.identityBackUploading && (
+                                          <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                                            <Loader2 className="w-4 h-4 text-white animate-spin" aria-hidden="true" />
+                                          </div>
+                                        )}
+                                      </div>
                                       <div className="flex flex-col gap-1 min-w-0">
-                                        <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                        <label
+                                          className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                            nominee.identityBackUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                          }`}
+                                        >
                                           <span>
                                             {nominee.identityBackUploading
                                               ? tSignUp('uploading')
@@ -3813,19 +4004,38 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                             className="sr-only"
                                           />
                                         </label>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            updateNomineeField(idx, 'identityBackUrl', '')
-                                          }
-                                          className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                        >
-                                          {tCommon('remove')}
-                                        </button>
+                                        <div className="flex items-center gap-3">
+                                          {toSafeHref(nominee.identityBackUrl) && (
+                                            <a
+                                              href={toSafeHref(nominee.identityBackUrl)}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline"
+                                            >
+                                              <span>Open</span>
+                                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                            </a>
+                                          )}
+                                          <button
+                                            type="button"
+                                            disabled={nominee.identityBackUploading}
+                                            onClick={() => {
+                                              setSlotError(`nominee-${idx}-back`, null);
+                                              updateNomineeField(idx, 'identityBackUrl', '');
+                                            }}
+                                            className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                          >
+                                            {tCommon('remove')}
+                                          </button>
+                                        </div>
                                       </div>
                                     </div>
                                   ) : (
-                                    <label className="flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                                    <label
+                                      className={`flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                        nominee.identityBackUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                                      }`}
+                                    >
                                       {nominee.identityBackUploading ? (
                                         <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                                       ) : (
@@ -3849,6 +4059,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                         className="sr-only"
                                       />
                                     </label>
+                                  )}
+                                  {slotUploadErrors[`nominee-${idx}-back`] && (
+                                    <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                      {slotUploadErrors[`nominee-${idx}-back`]}
+                                    </p>
                                   )}
                                 </div>
                               </div>
@@ -3892,14 +4107,30 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
                               {nidFrontUrl ? (
                                 <div className="flex items-center gap-3 min-w-0">
-                                  <img
-                                    src={nidFrontUrl}
-                                    alt={tSignUp('nidFrontLabel')}
-                                    referrerPolicy="no-referrer"
-                                    className="w-20 h-14 rounded-md object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                                  />
+                                  <div className="relative w-20 h-14 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
+                                    {!isDocUrlBroken(nidFrontUrl) ? (
+                                      <img
+                                        src={nidFrontUrl}
+                                        alt={tSignUp('nidFrontLabel')}
+                                        referrerPolicy="no-referrer"
+                                        onError={() => markDocUrlBroken(nidFrontUrl)}
+                                        className={`w-full h-full object-cover ${nidFrontUploading ? 'opacity-40' : ''}`}
+                                      />
+                                    ) : (
+                                      <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                                    )}
+                                    {nidFrontUploading && (
+                                      <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                                        <Loader2 className="w-4 h-4 text-white animate-spin" aria-hidden="true" />
+                                      </div>
+                                    )}
+                                  </div>
                                   <div className="flex flex-col gap-1 min-w-0">
-                                    <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                    <label
+                                      className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                        nidFrontUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                      }`}
+                                    >
                                       <span>
                                         {nidFrontUploading ? tSignUp('uploading') : tSignUp('replaceDoc')}
                                       </span>
@@ -3911,17 +4142,38 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                         className="sr-only"
                                       />
                                     </label>
-                                    <button
-                                      type="button"
-                                      onClick={() => setNidFrontUrl('')}
-                                      className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                    >
-                                      {tCommon('remove')}
-                                    </button>
+                                    <div className="flex items-center gap-3">
+                                      {toSafeHref(nidFrontUrl) && (
+                                        <a
+                                          href={toSafeHref(nidFrontUrl)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline"
+                                        >
+                                          <span>Open</span>
+                                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                        </a>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={nidFrontUploading}
+                                        onClick={() => {
+                                          setSlotError('applicant-front', null);
+                                          setNidFrontUrl('');
+                                        }}
+                                        className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        {tCommon('remove')}
+                                      </button>
+                                    </div>
                                   </div>
                                 </div>
                               ) : (
-                                <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                                <label
+                                  className={`flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                    nidFrontUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                                  }`}
+                                >
                                   {nidFrontUploading ? (
                                     <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                                   ) : (
@@ -3944,6 +4196,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                   />
                                 </label>
                               )}
+                              {slotUploadErrors['applicant-front'] && (
+                                <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                  {slotUploadErrors['applicant-front']}
+                                </p>
+                              )}
                             </div>
 
                             {/* NID Back */}
@@ -3962,14 +4219,30 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
 
                               {nidBackUrl ? (
                                 <div className="flex items-center gap-3 min-w-0">
-                                  <img
-                                    src={nidBackUrl}
-                                    alt={tSignUp('nidBackLabel')}
-                                    referrerPolicy="no-referrer"
-                                    className="w-20 h-14 rounded-md object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                                  />
+                                  <div className="relative w-20 h-14 rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
+                                    {!isDocUrlBroken(nidBackUrl) ? (
+                                      <img
+                                        src={nidBackUrl}
+                                        alt={tSignUp('nidBackLabel')}
+                                        referrerPolicy="no-referrer"
+                                        onError={() => markDocUrlBroken(nidBackUrl)}
+                                        className={`w-full h-full object-cover ${nidBackUploading ? 'opacity-40' : ''}`}
+                                      />
+                                    ) : (
+                                      <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                                    )}
+                                    {nidBackUploading && (
+                                      <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                                        <Loader2 className="w-4 h-4 text-white animate-spin" aria-hidden="true" />
+                                      </div>
+                                    )}
+                                  </div>
                                   <div className="flex flex-col gap-1 min-w-0">
-                                    <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                    <label
+                                      className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                        nidBackUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                      }`}
+                                    >
                                       <span>
                                         {nidBackUploading ? tSignUp('uploading') : tSignUp('replaceDoc')}
                                       </span>
@@ -3981,17 +4254,38 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                         className="sr-only"
                                       />
                                     </label>
-                                    <button
-                                      type="button"
-                                      onClick={() => setNidBackUrl('')}
-                                      className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                                    >
-                                      {tCommon('remove')}
-                                    </button>
+                                    <div className="flex items-center gap-3">
+                                      {toSafeHref(nidBackUrl) && (
+                                        <a
+                                          href={toSafeHref(nidBackUrl)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline"
+                                        >
+                                          <span>Open</span>
+                                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                        </a>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={nidBackUploading}
+                                        onClick={() => {
+                                          setSlotError('applicant-back', null);
+                                          setNidBackUrl('');
+                                        }}
+                                        className="text-left text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                      >
+                                        {tCommon('remove')}
+                                      </button>
+                                    </div>
                                   </div>
                                 </div>
                               ) : (
-                                <label className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                                <label
+                                  className={`flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                    nidBackUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                                  }`}
+                                >
                                   {nidBackUploading ? (
                                     <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
                                   ) : (
@@ -4013,6 +4307,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                     className="sr-only"
                                   />
                                 </label>
+                              )}
+                              {slotUploadErrors['applicant-back'] && (
+                                <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                  {slotUploadErrors['applicant-back']}
+                                </p>
                               )}
                             </div>
                           </div>
@@ -4044,26 +4343,59 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                               {tSignUp('femaleMemberPhotoExempt')}
                             </div>
                           ) : photoUrl ? (
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={photoUrl}
-                                alt={tSignUp('memberPhoto')}
-                                referrerPolicy="no-referrer"
-                                className="w-14 h-14 rounded-lg object-cover border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
-                              />
-                              <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
-                                <span>{photoUploading ? tSignUp('uploading') : tSignUp('replacePhoto')}</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  disabled={photoUploading}
-                                  onChange={(e) => void handlePhotoUpload(e)}
-                                  className="sr-only"
-                                />
-                              </label>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-center">
+                                {!isDocUrlBroken(photoUrl) ? (
+                                  <img
+                                    src={photoUrl}
+                                    alt={tSignUp('memberPhoto')}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => markDocUrlBroken(photoUrl)}
+                                    className={`w-full h-full object-cover ${photoUploading ? 'opacity-40' : ''}`}
+                                  />
+                                ) : (
+                                  <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                                )}
+                                {photoUploading && (
+                                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25">
+                                    <Loader2 className="w-4 h-4 text-white animate-spin" aria-hidden="true" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex flex-col gap-1 min-w-0">
+                                <label
+                                  className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                    photoUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                  }`}
+                                >
+                                  <span>{photoUploading ? tSignUp('uploading') : tSignUp('replacePhoto')}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    disabled={photoUploading}
+                                    onChange={(e) => void handlePhotoUpload(e)}
+                                    className="sr-only"
+                                  />
+                                </label>
+                                {toSafeHref(photoUrl) && (
+                                  <a
+                                    href={toSafeHref(photoUrl)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline"
+                                  >
+                                    <span>Open</span>
+                                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                  </a>
+                                )}
+                              </div>
                             </div>
                           ) : (
-                            <label className="flex flex-col items-center justify-center gap-1.5 py-4 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                            <label
+                              className={`flex flex-col items-center justify-center gap-1.5 py-4 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                photoUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                              }`}
+                            >
                               {photoUploading ? (
                                 <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />
                               ) : (
@@ -4080,6 +4412,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                 className="sr-only"
                               />
                             </label>
+                          )}
+                          {slotUploadErrors['applicant-photo'] && (
+                            <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {slotUploadErrors['applicant-photo']}
+                            </p>
                           )}
                         </div>
 
@@ -4153,16 +4490,30 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                             </div>
                           ) : signatureUrl ? (
                             <div className="flex flex-col gap-2.5">
-                              <div className="w-[300px] max-w-full h-[80px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white flex items-center justify-center overflow-hidden">
-                                <img
-                                  src={signatureUrl}
-                                  alt={tSignUp('signatureLabel')}
-                                  referrerPolicy="no-referrer"
-                                  className="w-full h-full object-contain"
-                                />
+                              <div className="relative w-[300px] max-w-full h-[80px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white flex items-center justify-center overflow-hidden">
+                                {!isDocUrlBroken(signatureUrl) ? (
+                                  <img
+                                    src={signatureUrl}
+                                    alt={tSignUp('signatureLabel')}
+                                    referrerPolicy="no-referrer"
+                                    onError={() => markDocUrlBroken(signatureUrl)}
+                                    className={`w-full h-full object-contain ${signatureUploading ? 'opacity-40' : ''}`}
+                                  />
+                                ) : (
+                                  <span className="text-xs text-amber-600">Preview unavailable</span>
+                                )}
+                                {signatureUploading && (
+                                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950/20">
+                                    <Loader2 className="w-5 h-5 text-white animate-spin" aria-hidden="true" />
+                                  </div>
+                                )}
                               </div>
                               <div className="flex items-center gap-3">
-                                <label className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                <label
+                                  className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                    signatureUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
+                                  }`}
+                                >
                                   <span>{signatureUploading ? tSignUp('uploading') : tSignUp('replaceSignature')}</span>
                                   <input
                                     type="file"
@@ -4174,15 +4525,23 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                 </label>
                                 <button
                                   type="button"
-                                  onClick={() => setSignatureUrl('')}
-                                  className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                                  disabled={signatureUploading}
+                                  onClick={() => {
+                                    setSlotError('signature', null);
+                                    setSignatureUrl('');
+                                  }}
+                                  className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                   {tCommon('remove')}
                                 </button>
                               </div>
                             </div>
                           ) : (
-                            <label className="flex flex-col items-center justify-center gap-2 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 cursor-pointer text-center transition-colors">
+                            <label
+                              className={`flex flex-col items-center justify-center gap-2 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                signatureUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
+                              }`}
+                            >
                               <div className="w-[150px] h-[36px] rounded border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 flex items-center justify-center gap-1.5 text-xs font-mono text-slate-400">
                                 {signatureUploading ? (
                                   <Loader2 className="w-4 h-4 text-emerald-600 animate-spin" />
@@ -4204,6 +4563,11 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                 className="sr-only"
                               />
                             </label>
+                          )}
+                          {slotUploadErrors['signature'] && (
+                            <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                              {slotUploadErrors['signature']}
+                            </p>
                           )}
                         </div>
                       </div>
