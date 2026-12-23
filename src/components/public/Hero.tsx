@@ -10,8 +10,7 @@ import { JiranLogo } from '../layout/JiranLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { MotionCard } from '../layout/MotionCard.tsx';
 
-const HERO_BANNER_IMAGE_URL =
-  'https://i.ibb.co.com/cc8kRKR3/Qard-Hasan-Banking-can-be-an-alternative.png';
+const HERO_BANNER_IMAGE_URL = '/images/jiran-dmtcl-hero-banner.jpg';
 const LIFECYCLE_IMAGE_URL =
   'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg';
 
@@ -214,10 +213,11 @@ export function Hero({
                   <img
                     src={HERO_BANNER_IMAGE_URL}
                     alt={tHero('fallbackTitle')}
+                    referrerPolicy="no-referrer"
                     onError={() => setHeroImgFailed(true)}
-                    className="w-full h-full object-cover object-center"
+                    className="w-full h-full object-cover object-[66%_center]"
                   />
-                  <div className="absolute inset-x-0 bottom-0 px-4 py-3.5 sm:px-5 sm:py-4 bg-gradient-to-t from-slate-950/92 via-slate-950/55 to-transparent">
+                  <div className="absolute inset-x-0 bottom-0 pt-8 pb-3 px-4 sm:px-5 sm:pb-3.5 bg-gradient-to-t from-slate-950/88 via-slate-950/38 to-transparent">
                     <div className="space-y-1">
                       <div className="text-xs font-mono tabular-nums text-emerald-300/95">
                         {tHero('kickerCharter')} · {tHero('terms.quorumValue')}
