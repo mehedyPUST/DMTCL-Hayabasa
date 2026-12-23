@@ -593,15 +593,17 @@ export function CommitteesView({
   }
 
   function committeeTitle(key: CommitteeKey): string {
-    if (key === 'shura') return t('committees.shura.title');
-    if (key === 'accounts') return t('committees.accounts.title');
-    return t('committees.bankHolders.title');
+    const count = seatLimits[key];
+    if (key === 'shura') return t('committees.shura.title', { count });
+    if (key === 'accounts') return t('committees.accounts.title', { count });
+    return t('committees.bankHolders.title', { count });
   }
 
   function committeeSubtitle(key: CommitteeKey): string {
-    if (key === 'shura') return t('committees.shura.subtitle');
-    if (key === 'accounts') return t('committees.accounts.subtitle');
-    return t('committees.bankHolders.subtitle');
+    const count = seatLimits[key];
+    if (key === 'shura') return t('committees.shura.subtitle', { count });
+    if (key === 'accounts') return t('committees.accounts.subtitle', { count });
+    return t('committees.bankHolders.subtitle', { count });
   }
 
   function seatsForTerm(term: CommitteeTerm, key: CommitteeKey): CommitteeMemberSeat[] {
@@ -742,39 +744,45 @@ export function CommitteesView({
             </div>
           </div>
 
-          {/* Shura Committee (5) */}
+          {/* Shura Committee */}
           <div className="p-3 rounded-xl border border-emerald-200/90 dark:border-emerald-800/50 bg-emerald-50/85 dark:bg-emerald-950/25">
             <div className="text-xs font-medium text-emerald-800 dark:text-emerald-300 truncate">
               {t('committees.shura.shortTitle')}
             </div>
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
-              {activeTerm ? `${activeTerm.shuraMembers.length} / 5` : '0 / 5'}
+              {activeTerm
+                ? `${activeTerm.shuraMembers.length} / ${seatLimits.shura}`
+                : `0 / ${seatLimits.shura}`}
             </div>
             <div className="mt-0.5 text-xs text-emerald-700/90 dark:text-emerald-400 truncate">
               {t('tiers.alsoGeneralMember')}
             </div>
           </div>
 
-          {/* Accounts Committee (4) */}
+          {/* Accounts Committee */}
           <div className="p-3 rounded-xl border border-teal-200/90 dark:border-teal-800/50 bg-teal-50/85 dark:bg-teal-950/25">
             <div className="text-xs font-medium text-teal-800 dark:text-teal-300 truncate">
               {t('committees.accounts.shortTitle')}
             </div>
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
-              {activeTerm ? `${activeTerm.accountsMembers.length} / 4` : '0 / 4'}
+              {activeTerm
+                ? `${activeTerm.accountsMembers.length} / ${seatLimits.accounts}`
+                : `0 / ${seatLimits.accounts}`}
             </div>
             <div className="mt-0.5 text-xs text-teal-700/90 dark:text-teal-400 truncate">
               {t('tiers.alsoGeneralMember')}
             </div>
           </div>
 
-          {/* Bank Account Holders (3) */}
+          {/* Bank Account Holders */}
           <div className="p-3 rounded-xl border border-sky-200/90 dark:border-sky-800/50 bg-sky-50/85 dark:bg-sky-950/25">
             <div className="text-xs font-medium text-sky-800 dark:text-sky-300 truncate">
               {t('committees.bankHolders.shortTitle')}
             </div>
             <div className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900 dark:text-white">
-              {activeTerm ? `${activeTerm.bankHolderMembers.length} / 3` : '0 / 3'}
+              {activeTerm
+                ? `${activeTerm.bankHolderMembers.length} / ${seatLimits.bank_holders}`
+                : `0 / ${seatLimits.bank_holders}`}
             </div>
             <div className="mt-0.5 text-xs text-sky-700/90 dark:text-sky-400 truncate">
               {t('tiers.alsoGeneralMember')}
@@ -919,7 +927,7 @@ export function CommitteesView({
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 dark:text-slate-300">
-                        {t('effectivePeriodReadyHint')}
+                        {t('effectivePeriodReadyHint', { total: totalCommitteeSeats })}
                       </p>
                     </div>
                   </div>
@@ -1040,7 +1048,11 @@ export function CommitteesView({
                         })}
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t('effectivePeriodLockedHint')}
+                        {t('effectivePeriodLockedHint', {
+                          shura: seatLimits.shura,
+                          accounts: seatLimits.accounts,
+                          bank: seatLimits.bank_holders,
+                        })}
                       </p>
                     </div>
                   </div>
@@ -1259,7 +1271,11 @@ export function CommitteesView({
               {t('emptyActiveTitle')}
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-              {t('emptyActiveDesc')}
+              {t('emptyActiveDesc', {
+                shura: seatLimits.shura,
+                accounts: seatLimits.accounts,
+                bank: seatLimits.bank_holders,
+              })}
             </p>
             {isAdmin && (
               <div className="pt-2">
@@ -1335,8 +1351,11 @@ export function CommitteesView({
                     <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {t('historyTermSummaryCounts', {
                         shura: term.shuraMembers.length,
+                        shuraLimit: Math.max(seatLimits.shura, term.shuraMembers.length),
                         accounts: term.accountsMembers.length,
+                        accountsLimit: Math.max(seatLimits.accounts, term.accountsMembers.length),
                         bank: term.bankHolderMembers.length,
+                        bankLimit: Math.max(seatLimits.bank_holders, term.bankHolderMembers.length),
                       })}
                     </div>
                     {expanded ? (
@@ -1669,7 +1688,11 @@ function CommitteeEditorModal({
                   {modalHeading}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {t('modal.subtitle')}
+                  {t('modal.subtitle', {
+                    shura: seatLimits.shura,
+                    accounts: seatLimits.accounts,
+                    bank: seatLimits.bank_holders,
+                  })}
                 </p>
               </div>
               <button
@@ -1999,7 +2022,7 @@ function CommitteeEditorModal({
                       }`}
                     >
                       {allSeatsFilled
-                        ? t('modal.effectivePeriodUnlockedNote')
+                        ? t('modal.effectivePeriodUnlockedNote', { total: totalCommitteeSeats })
                         : t('modal.effectivePeriodLockedNote', {
                             filled: totalSelectedSeats,
                             total: totalCommitteeSeats,

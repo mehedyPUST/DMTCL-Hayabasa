@@ -6601,11 +6601,11 @@
     "removeDetailCommittee": "কমিটি",
     "removeConfirmBtn": "সদস্য অপসারণ করুন",
     "emptyActiveTitle": "এখনও ১ বছর মেয়াদী কমিটি গঠিত হয়নি",
-    "emptyActiveDesc": "শূরা কমিটি (৫ জন), হিসাব কমিটি (৪ জন) এবং ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার (৩ জন)-এর তালিকা প্রকাশ করতে প্রথম মেয়াদ গঠন করুন।",
+    "emptyActiveDesc": "শূরা কমিটি ({shura} জন), হিসাব কমিটি ({accounts} জন) এবং ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার ({bank} জন)-এর তালিকা প্রকাশ করতে প্রথম মেয়াদ গঠন করুন।",
     "emptyHistoryTitle": "এখনও কোনো পূর্ববর্তী কমিটির হিস্টরি নেই",
     "emptyHistoryDesc": "১ বছর মেয়াদ শেষে নতুন কমিটি গঠন করলে বিদায়ী কমিটির পূর্ণ তালিকা স্থায়ীভাবে এখানে সংরক্ষিত থাকবে।",
     "archivedOnBy": "সংরক্ষিত: {date} · {name}",
-    "historyTermSummaryCounts": "শূরা {shura}/৫ · হিসাব {accounts}/৪ · ব্যাঙ্ক {bank}/৩",
+    "historyTermSummaryCounts": "শূরা {shura}/{shuraLimit} · হিসাব {accounts}/{accountsLimit} · ব্যাঙ্ক {bank}/{bankLimit}",
     "noMembersRecorded": "এই কমিটিতে কোনো সদস্য তালিকাভুক্ত ছিল না।",
     "loadFailed": "সাংগঠনিক কমিটির তথ্য লোড করা যায়নি।",
     "saveFailed": "কমিটির তথ্য সংরক্ষণ করা যায়নি।",
@@ -6620,9 +6620,9 @@
     "toastRenewedTitle": "নতুন ১ বছর মেয়াদী কমিটি চালু হয়েছে",
     "toastRenewedDesc": "পূর্ববর্তী কমিটির তালিকা হিস্টরিতে সংরক্ষিত রাখা হয়েছে।",
     "effectivePeriodTitle": "কমিটির কার্যকর মেয়াদকাল",
-    "effectivePeriodReadyHint": "কমিটির ১২টি আসনই পূর্ণ হয়েছে। এখন এই কমিটি কবে থেকে কবে পর্যন্ত কার্যকর থাকবে তা নির্ধারণ করুন।",
+    "effectivePeriodReadyHint": "কমিটির {total}টি আসনই পূর্ণ হয়েছে। এখন এই কমিটি কবে থেকে কবে পর্যন্ত কার্যকর থাকবে তা নির্ধারণ করুন।",
     "effectivePeriodLockedTitle": "কার্যকর মেয়াদকাল লক ({filled}/{total}টি আসন পূর্ণ)",
-    "effectivePeriodLockedHint": "কার্যকর শুরু ও শেষের তারিখ নির্ধারণ করতে শূরা (৫/৫), হিসাব (৪/৪) ও ব্যাঙ্ক হোল্ডার (৩/৩)-এর বাকি আসনগুলো পূর্ণ করুন।",
+    "effectivePeriodLockedHint": "কার্যকর শুরু ও শেষের তারিখ নির্ধারণ করতে শূরা ({shura}/{shura}), হিসাব ({accounts}/{accounts}) ও ব্যাঙ্ক হোল্ডার ({bank}/{bank})-এর বাকি আসনগুলো পূর্ণ করুন।",
     "assignOpenSeatsBtn": "খালি আসন পূরণ করুন",
     "seatsFilledBadge": "{filled}/{total} আসন পূর্ণ",
     "effectiveFromLabel": "কার্যকর শুরু",
@@ -6636,26 +6636,26 @@
     "toastEffectivePeriodDesc": "কমিটি {start} থেকে {end} পর্যন্ত কার্যকর নির্ধারণ করা হয়েছে।",
     "committees": {
       "shura": {
-        "title": "শূরা কমিটি (৫ জন)",
+        "title": "শূরা কমিটি ({count} জন)",
         "shortTitle": "শূরা কমিটি",
-        "subtitle": "৫ জন সাধারণ সদস্য · ১ বছর মেয়াদ"
+        "subtitle": "{count} জন সাধারণ সদস্য · ১ বছর মেয়াদ"
       },
       "accounts": {
-        "title": "হিসাব কমিটি (৪ জন)",
+        "title": "হিসাব কমিটি ({count} জন)",
         "shortTitle": "হিসাব কমিটি",
-        "subtitle": "৪ জন সাধারণ সদস্য · ১ বছর মেয়াদ"
+        "subtitle": "{count} জন সাধারণ সদস্য · ১ বছর মেয়াদ"
       },
       "bankHolders": {
-        "title": "ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার (৩ জন)",
+        "title": "ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার ({count} জন)",
         "shortTitle": "ব্যাঙ্ক হোল্ডার",
-        "subtitle": "৩ জন সাধারণ সদস্য · ১ বছর মেয়াদ"
+        "subtitle": "{count} জন সাধারণ সদস্য · ১ বছর মেয়াদ"
       }
     },
     "modal": {
       "createTitle": "প্রথম ১ বছর মেয়াদী কমিটি গঠন",
       "editTitle": "চলমান কমিটির তালিকা সম্পাদনা",
       "renewTitle": "হিস্টরিতে রেখে নতুন ১ বছর মেয়াদী কমিটি গঠন",
-      "subtitle": "শুধুমাত্র সক্রিয় সাধারণ সদস্যদের নির্বাচন করা যাবে। আসন সংখ্যা: শূরা ৫, হিসাব ৪, ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার ৩।",
+      "subtitle": "শুধুমাত্র সক্রিয় সাধারণ সদস্যদের নির্বাচন করা যাবে। আসন সংখ্যা: শূরা {shura}, হিসাব {accounts}, ব্যাঙ্ক অ্যাকাউন্ট হোল্ডার {bank}।",
       "createSubmitBtn": "১ বছর মেয়াদী কমিটি গঠন করুন",
       "editSubmitBtn": "তালিকা সংরক্ষণ করুন",
       "renewSubmitBtn": "হিস্টরিতে রেখে নতুন কমিটি চালু করুন",
@@ -6667,8 +6667,8 @@
       "startDateLabel": "কার্যকর শুরু",
       "endDateLabel": "কার্যকর শেষ",
       "effectivePeriodSectionTitle": "কমিটির কার্যকর মেয়াদকাল",
-      "effectivePeriodUnlockedNote": "১২টি আসনই পূর্ণ হয়েছে — কার্যকর শুরু ও শেষের তারিখ (স্বয়ংক্রিয় ১ বছর বা কাস্টম) নির্ধারণ করুন।",
-      "effectivePeriodLockedNote": "কার্যকর শুরুর ও শেষের তারিখ আনলক করতে ১২টি আসনই পূর্ণ করুন ({filled}/{total}টি পূর্ণ)।",
+      "effectivePeriodUnlockedNote": "{total}টি আসনই পূর্ণ হয়েছে — কার্যকর শুরু ও শেষের তারিখ (স্বয়ংক্রিয় ১ বছর বা কাস্টম) নির্ধারণ করুন।",
+      "effectivePeriodLockedNote": "কার্যকর শুরুর ও শেষের তারিখ আনলক করতে {total}টি আসনই পূর্ণ করুন ({filled}/{total}টি পূর্ণ)।",
       "notesLabel": "মন্তব্য (ঐচ্ছিক)",
       "notesPlaceholder": "বার্ষিক হস্তান্তর বা সভার সংক্ষিপ্ত নোট",
       "selectedSeatsLabel": "নির্বাচিত সাধারণ সদস্যবৃন্দ",

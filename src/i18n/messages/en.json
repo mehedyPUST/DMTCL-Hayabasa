@@ -6601,11 +6601,11 @@
     "removeDetailCommittee": "Committee",
     "removeConfirmBtn": "Remove Member",
     "emptyActiveTitle": "No Active 1-Year Committee Formed Yet",
-    "emptyActiveDesc": "Form the first 1-year committee term to publish the Shura Committee (5), Accounts Committee (4), and Bank Account Holders (3) rosters.",
+    "emptyActiveDesc": "Form the first 1-year committee term to publish the Shura Committee ({shura}), Accounts Committee ({accounts}), and Bank Account Holders ({bank}) rosters.",
     "emptyHistoryTitle": "No Archived Committee History Yet",
     "emptyHistoryDesc": "After a 1-year committee completes its term and a new committee is formed, previous rosters remain permanently preserved here.",
     "archivedOnBy": "Archived {date} by {name}",
-    "historyTermSummaryCounts": "Shura {shura}/5 · Accounts {accounts}/4 · Bank {bank}/3",
+    "historyTermSummaryCounts": "Shura {shura}/{shuraLimit} · Accounts {accounts}/{accountsLimit} · Bank {bank}/{bankLimit}",
     "noMembersRecorded": "No members were recorded in this committee.",
     "loadFailed": "Failed to load organizational committee records.",
     "saveFailed": "Could not save committee changes.",
@@ -6620,9 +6620,9 @@
     "toastRenewedTitle": "New 1-Year Committee Activated",
     "toastRenewedDesc": "Previous committee roster was archived into History.",
     "effectivePeriodTitle": "Committee Effective Period",
-    "effectivePeriodReadyHint": "All 12 committee seats are filled. Set when this committee is effective from and to.",
+    "effectivePeriodReadyHint": "All {total} committee seats are filled. Set when this committee is effective from and to.",
     "effectivePeriodLockedTitle": "Effective Period Locked ({filled}/{total} seats filled)",
-    "effectivePeriodLockedHint": "Fill all remaining seats across Shura (5/5), Accounts (4/4), and Bank Account Holders (3/3) to set Effective From and Effective To dates.",
+    "effectivePeriodLockedHint": "Fill all remaining seats across Shura ({shura}/{shura}), Accounts ({accounts}/{accounts}), and Bank Account Holders ({bank}/{bank}) to set Effective From and Effective To dates.",
     "assignOpenSeatsBtn": "Fill Open Seats",
     "seatsFilledBadge": "{filled}/{total} Seats Filled",
     "effectiveFromLabel": "Effective From",
@@ -6636,26 +6636,26 @@
     "toastEffectivePeriodDesc": "Committee effective period set from {start} to {end}.",
     "committees": {
       "shura": {
-        "title": "Shura Committee (5)",
+        "title": "Shura Committee ({count})",
         "shortTitle": "Shura Committee",
-        "subtitle": "5 General Members · 1-year term"
+        "subtitle": "{count} General Members · 1-year term"
       },
       "accounts": {
-        "title": "Accounts Committee (4)",
+        "title": "Accounts Committee ({count})",
         "shortTitle": "Accounts Committee",
-        "subtitle": "4 General Members · 1-year term"
+        "subtitle": "{count} General Members · 1-year term"
       },
       "bankHolders": {
-        "title": "Bank Account Holders (3)",
+        "title": "Bank Account Holders ({count})",
         "shortTitle": "Bank Holders",
-        "subtitle": "3 General Members · 1-year term"
+        "subtitle": "{count} General Members · 1-year term"
       }
     },
     "modal": {
       "createTitle": "Form Year 1 Committee",
       "editTitle": "Edit Active Committee Roster",
       "renewTitle": "Archive & Form New 1-Year Committee",
-      "subtitle": "Only active General Members can be assigned. Seat limits: Shura 5, Accounts 4, Bank Account Holders 3.",
+      "subtitle": "Only active General Members can be assigned. Seat limits: Shura {shura}, Accounts {accounts}, Bank Account Holders {bank}.",
       "createSubmitBtn": "Create 1-Year Committee",
       "editSubmitBtn": "Save Committee Roster",
       "renewSubmitBtn": "Archive Old & Activate New",
@@ -6667,8 +6667,8 @@
       "startDateLabel": "Effective From",
       "endDateLabel": "Effective To",
       "effectivePeriodSectionTitle": "Committee Effective Period",
-      "effectivePeriodUnlockedNote": "All 12 seats filled — set Effective From and Effective To (1-year automatic or custom).",
-      "effectivePeriodLockedNote": "Fill all 12 seats ({filled}/{total} filled) to set Effective From and Effective To dates.",
+      "effectivePeriodUnlockedNote": "All {total} seats filled — set Effective From and Effective To (1-year automatic or custom).",
+      "effectivePeriodLockedNote": "Fill all {total} seats ({filled}/{total} filled) to set Effective From and Effective To dates.",
       "notesLabel": "Notes (Optional)",
       "notesPlaceholder": "Optional annual handover or assembly note",
       "selectedSeatsLabel": "Assigned General Members",
