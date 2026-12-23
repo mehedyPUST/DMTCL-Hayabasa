@@ -43,7 +43,6 @@ interface VotingViewProps {
   qardHasans: QardHasanRequest[];
   projects: HalalProject[];
   polls?: DecisionPoll[];
-  availableLiquidity?: number;
   config: FundConfig | null;
   user: PublicUser;
   loading: boolean;
@@ -102,7 +101,6 @@ export function VotingView({
   qardHasans,
   projects,
   polls = [],
-  availableLiquidity,
   config,
   user,
   loading,
@@ -621,54 +619,6 @@ export function VotingView({
     });
   }
 
-  function handleDisburse(qardHasanId: string) {
-    const qardHasan = qardHasans.find((l) => l.id === qardHasanId);
-    setModal({
-      mode: 'confirm',
-      tone: 'emerald',
-      title: t('disburseTitle'),
-      description: t('disburseDesc'),
-      details: [
-        { label: t('detailQardHasanId'), value: qardHasanId },
-        ...(qardHasan
-          ? [
-              { label: t('detailBorrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
-              { label: t('detailPrincipal'), value: formatMoney(qardHasan.amount, ccy) },
-            ]
-          : []),
-      ],
-      confirmLabel: t('confirmDisburseBtn'),
-      inputLabel: t('disburseTxLabel'),
-      inputPlaceholder: t('disburseTxPlaceholder'),
-      inputRequired: false,
-      run: async (txInput) => {
-        setBusyId(qardHasanId);
-        try {
-          await api.disburseQardHasan(
-            qardHasanId,
-            txInput.trim() ? { transactionNumber: txInput.trim() } : undefined
-          );
-          await onRefresh();
-          setModal({
-            mode: 'notice',
-            tone: 'emerald',
-            title: t('disbursedTitle'),
-            description: t('disbursedDesc', { qardHasanId }),
-          });
-        } catch (err) {
-          setModal({
-            mode: 'notice',
-            tone: 'red',
-            title: t('disburseFailedTitle'),
-            description: err instanceof Error ? err.message : t('disburseFailedDesc'),
-          });
-        } finally {
-          setBusyId(null);
-        }
-      },
-    });
-  }
-
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const {
@@ -695,9 +645,7 @@ export function VotingView({
     };
 
     const openQardHasansRaw = canSeeQardHasanSection
-      ? qardHasans.filter(
-          (l) => l.status === 'pending_vote' || l.status === 'approved_pending_disbursement'
-        )
+      ? qardHasans.filter((l) => l.status === 'pending_vote')
       : [];
     const openPollsRaw = polls.filter((p) => p.status === 'open');
     const openProjectsRaw = projects.filter((p) => p.votingStatus === 'open');
@@ -706,8 +654,7 @@ export function VotingView({
       ? qardHasans.filter(
           (l) =>
             l.status !== 'pending_vote' &&
-            l.status !== 'approved_pending_disbursement' &&
-            l.status !== 'pending_manager_review'
+            Boolean(l.voteResultRevealed || l.votes.length > 0 || (l.totalVotesCast ?? 0) > 0)
         )
       : [];
     const closedPollsRaw = polls.filter((p) => p.status !== 'open');
@@ -1384,7 +1331,7 @@ export function VotingView({
                             className={`${
                               votingOpen
                                 ? 'jiran-card-amber'
-                                : isRevealed || qardHasan.status === 'approved_pending_disbursement'
+                                : isRevealed
                                   ? 'jiran-card-emerald'
                                   : 'jiran-card-slate'
                             } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200`}
@@ -1735,43 +1682,6 @@ export function VotingView({
                                 </div>
                               )}
 
-                            {/* Disbursement Footer */}
-                            {qardHasan.status === 'approved_pending_disbursement' && (
-                              <div className="pt-4 border-t border-slate-100 dark:border-[#123342]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1.5">
-                                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                                  <span>
-                                    {t('approvedForDisbursementMsg', {
-                                      approve: approveCount,
-                                      total: qardHasan.totalEligibleVoters,
-                                      amount: formatMoney(qardHasan.amount, ccy),
-                                      name: qardHasan.borrowerName,
-                                    })}
-                                  </span>
-                                </div>
-                                {isStaff &&
-                                  (isAdmin || qardHasan.borrowerId !== user.id ? (
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        busyId === qardHasan.id ||
-                                        (typeof availableLiquidity === 'number' &&
-                                          qardHasan.amount > availableLiquidity)
-                                      }
-                                      onClick={() => handleDisburse(qardHasan.id)}
-                                      className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
-                                    >
-                                      {busyId === qardHasan.id
-                                        ? t('disbursing')
-                                        : t('confirmDeductFromFund')}
-                                    </button>
-                                  ) : (
-                                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap">
-                                      {t('peerAdminDisburseRequired')}
-                                    </span>
-                                  ))}
-                              </div>
-                            )}
                           </article>
                         );
                       })}

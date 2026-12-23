@@ -3862,7 +3862,6 @@ export function DashboardShell() {
                     qardHasans={qardHasans}
                     projects={halalProjects}
                     polls={polls}
-                    availableLiquidity={overview?.treasury.availableLiquidity || 0}
                     config={overview?.config || null}
                     user={user}
                     isCommitteeStaff={isGovernanceCommittee}
