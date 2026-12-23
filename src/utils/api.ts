@@ -819,7 +819,42 @@ export const api = {
     const opts = typeof options === 'string' ? { name: options } : options || {};
     const DIRECT_IMAGEKIT_THRESHOLD_BYTES = 2.5 * 1024 * 1024;
 
+    const readFileAsDataUrlWithTimeout = (target: File, timeoutMs = 15_000) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        let settled = false;
+        const finish = (cb: () => void) => {
+          if (settled) return;
+          settled = true;
+          globalThis.clearTimeout(timer);
+          reader.onload = null;
+          reader.onerror = null;
+          reader.onabort = null;
+          cb();
+        };
+        const timer = globalThis.setTimeout(() => {
+          try {
+            reader.abort();
+          } catch {
+            // ignore abort error
+          }
+          finish(() => reject(new Error('Timed out while reading the selected file. Please try again.')));
+        }, timeoutMs);
+        reader.onload = () => finish(() => resolve(String(reader.result || '')));
+        reader.onerror = () => finish(() => reject(new Error('Failed to read selected file.')));
+        reader.onabort = () => finish(() => reject(new Error('File read was interrupted. Please try again.')));
+        try {
+          reader.readAsDataURL(target);
+        } catch {
+          finish(() => reject(new Error('Failed to read selected file.')));
+        }
+      });
+
+    let directUploadAttempted = false;
+    let directUploadLastError: Error | null = null;
+
     const tryDirectImageKitUpload = async (throwOnError = false) => {
+      directUploadAttempted = true;
       const auth = await apiRequest<{
         available: boolean;
         uploadUrl?: string;
@@ -864,15 +899,38 @@ export const api = {
       form.append('signature', auth.signature);
       form.append('useUniqueFileName', 'false');
 
-      const ikRes = await fetch(auth.uploadUrl, {
-        method: 'POST',
-        body: form,
-      });
+      let ikRes: Response;
+      try {
+        const { promise } = fetchWithTimeout(
+          auth.uploadUrl,
+          {
+            method: 'POST',
+            body: form,
+          },
+          25_000
+        );
+        ikRes = await promise;
+      } catch (err) {
+        const msg =
+          err instanceof Error && err.name === 'AbortError'
+            ? 'Image upload timed out. Please check your connection and try again.'
+            : err instanceof Error
+              ? err.message
+              : 'Direct cloud upload failed.';
+        directUploadLastError = new Error(msg);
+        if (throwOnError) {
+          throw directUploadLastError;
+        }
+        return null;
+      }
 
       if (!ikRes.ok) {
         const ikText = await ikRes.text().catch(() => '');
+        directUploadLastError = new Error(
+          `ImageKit.io direct upload failed (${ikRes.status}): ${ikText.slice(0, 160)}`
+        );
         if (throwOnError) {
-          throw new Error(`ImageKit.io direct upload failed (${ikRes.status}): ${ikText.slice(0, 160)}`);
+          throw directUploadLastError;
         }
         return null;
       }
@@ -884,8 +942,9 @@ export const api = {
         filePath?: string;
       };
       if (!ikJson.url) {
+        directUploadLastError = new Error('ImageKit.io direct upload did not return a file URL.');
         if (throwOnError) {
-          throw new Error('ImageKit.io direct upload did not return a file URL.');
+          throw directUploadLastError;
         }
         return null;
       }
@@ -905,17 +964,13 @@ export const api = {
       try {
         const direct = await tryDirectImageKitUpload(false);
         if (direct) return direct;
-      } catch {
+      } catch (err) {
+        directUploadLastError = err instanceof Error ? err : new Error('Direct upload failed.');
         // Fall through to standard server proxy upload
       }
     }
 
-    const fileBase64 = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Failed to read selected file.'));
-      reader.readAsDataURL(file);
-    });
+    const fileBase64 = await readFileAsDataUrlWithTimeout(file);
 
     try {
       return await apiRequest<{
@@ -926,21 +981,30 @@ export const api = {
         filename?: string;
         originalName?: string;
         category?: UploadDocumentCategory;
-      }>('/api/upload', {
-        method: 'POST',
-        body: JSON.stringify({
-          fileBase64,
-          name: opts.name || file.name,
-          category: opts.category,
-          subject: opts.subject,
-          folderOwner: opts.folderOwner,
-          mimeType: file.type || undefined,
-        }),
-      });
+      }>(
+        '/api/upload',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            fileBase64,
+            name: opts.name || file.name,
+            category: opts.category,
+            subject: opts.subject,
+            folderOwner: opts.folderOwner,
+            mimeType: file.type || undefined,
+          }),
+        },
+        false,
+        30_000
+      );
     } catch (err) {
       if ((err as { status?: number })?.status === 413) {
-        const direct = await tryDirectImageKitUpload(true);
-        if (direct) return direct;
+        if (!directUploadAttempted) {
+          const direct = await tryDirectImageKitUpload(true);
+          if (direct) return direct;
+        } else if (directUploadLastError) {
+          throw directUploadLastError;
+        }
       }
       throw err;
     }

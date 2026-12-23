@@ -42,6 +42,13 @@ export function IdentityDocOptimizerModal({
   onConfirm,
 }: IdentityDocOptimizerModalProps) {
   const t = useTranslations('Auth.signUpPage.docOptimizer');
+  const tRef = useRef(t);
+  tRef.current = t;
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const onConfirmRef = useRef(onConfirm);
+  onConfirmRef.current = onConfirm;
+
   const [mounted, setMounted] = useState(false);
   const [decoding, setDecoding] = useState(false);
   const [rendering, setRendering] = useState(false);
@@ -63,6 +70,7 @@ export function IdentityDocOptimizerModal({
   const previewUrlRef = useRef<string | null>(null);
   const renderSeqRef = useRef(0);
   const debounceTimerRef = useRef<number | null>(null);
+  const activeAbortRef = useRef<AbortController | null>(null);
   const modalTokenRef = useRef<symbol | null>(null);
   if (!modalTokenRef.current) {
     modalTokenRef.current = Symbol('IdentityDocOptimizerModal');
@@ -77,8 +85,8 @@ export function IdentityDocOptimizerModal({
 
   const handleClose = useCallback(() => {
     if (uploading) return;
-    onCancel();
-  }, [onCancel, uploading]);
+    onCancelRef.current();
+  }, [uploading]);
 
   useEffect(() => {
     if (!isActive || typeof window === 'undefined' || !modalTokenRef.current) return;
@@ -112,13 +120,21 @@ export function IdentityDocOptimizerModal({
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
+    }
     if (!isActive || !file) {
+      renderSeqRef.current += 1;
       if (loadedImgRef.current) {
         URL.revokeObjectURL(loadedImgRef.current.objectUrl);
         loadedImgRef.current = null;
       }
       replaceOptimizedPreview(null);
       setSourceDims(null);
+      setDecoding(false);
+      setRendering(false);
+      setUploading(false);
       setError(null);
       setZoomed(false);
       return;
@@ -126,15 +142,19 @@ export function IdentityDocOptimizerModal({
 
     let cancelled = false;
     const seq = ++renderSeqRef.current;
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
     setDecoding(true);
+    setRendering(false);
+    setUploading(false);
     setError(null);
     setZoomed(false);
     setEnhanceClarity(false);
 
     void (async () => {
       try {
-        const loaded = await loadImageElementFromFile(file);
-        if (cancelled || seq !== renderSeqRef.current) {
+        const loaded = await loadImageElementFromFile(file, { signal: controller.signal });
+        if (cancelled || controller.signal.aborted || seq !== renderSeqRef.current) {
           URL.revokeObjectURL(loaded.objectUrl);
           return;
         }
@@ -153,20 +173,26 @@ export function IdentityDocOptimizerModal({
           originalName: file.name,
           maxBytes,
           enhanceClarity: false,
+          signal: controller.signal,
         });
-        if (cancelled || seq !== renderSeqRef.current) {
+        if (cancelled || controller.signal.aborted || seq !== renderSeqRef.current) {
           URL.revokeObjectURL(fitted.result.previewUrl);
           return;
         }
         setMaxDimension(fitted.maxDimension);
         setQuality(fitted.quality);
         replaceOptimizedPreview(fitted.result);
-      } catch {
-        if (!cancelled) {
-          setError(t('decodeError'));
+      } catch (err) {
+        const isAbort =
+          controller.signal.aborted || (err instanceof Error && err.name === 'AbortError');
+        if (!cancelled && !isAbort && seq === renderSeqRef.current) {
+          setError(tRef.current('decodeError'));
         }
       } finally {
-        if (!cancelled) {
+        if (activeAbortRef.current === controller) {
+          activeAbortRef.current = null;
+        }
+        if (!cancelled && seq === renderSeqRef.current) {
           setDecoding(false);
         }
       }
@@ -174,16 +200,24 @@ export function IdentityDocOptimizerModal({
 
     return () => {
       cancelled = true;
+      controller.abort();
+      if (activeAbortRef.current === controller) {
+        activeAbortRef.current = null;
+      }
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
     };
-  }, [file, isActive, maxBytes, replaceOptimizedPreview, t]);
+  }, [file, isActive, maxBytes, replaceOptimizedPreview]);
 
-  // Cleanup preview/source URLs and timers on unmount
+  // Cleanup preview/source URLs, active abort controller, and timers on unmount
   useEffect(() => {
     return () => {
+      if (activeAbortRef.current) {
+        activeAbortRef.current.abort();
+        activeAbortRef.current = null;
+      }
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
@@ -207,11 +241,18 @@ export function IdentityDocOptimizerModal({
         window.clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
+      if (activeAbortRef.current) {
+        activeAbortRef.current.abort();
+        activeAbortRef.current = null;
+      }
       const seq = ++renderSeqRef.current;
       setRendering(true);
+      setError(null);
       debounceTimerRef.current = window.setTimeout(async () => {
         debounceTimerRef.current = null;
         if (seq !== renderSeqRef.current) return;
+        const controller = new AbortController();
+        activeAbortRef.current = controller;
         try {
           const result = await renderOptimizedIdentityImage({
             img: loaded.img,
@@ -219,24 +260,30 @@ export function IdentityDocOptimizerModal({
             maxDimension: nextDim,
             quality: nextQuality,
             enhanceClarity: nextEnhance,
+            signal: controller.signal,
           });
-          if (seq !== renderSeqRef.current) {
+          if (controller.signal.aborted || seq !== renderSeqRef.current) {
             URL.revokeObjectURL(result.previewUrl);
             return;
           }
           replaceOptimizedPreview(result);
-        } catch {
-          if (seq === renderSeqRef.current) {
-            setError(t('decodeError'));
+        } catch (err) {
+          const isAbort =
+            controller.signal.aborted || (err instanceof Error && err.name === 'AbortError');
+          if (!isAbort && seq === renderSeqRef.current) {
+            setError(tRef.current('decodeError'));
           }
         } finally {
+          if (activeAbortRef.current === controller) {
+            activeAbortRef.current = null;
+          }
           if (seq === renderSeqRef.current) {
             setRendering(false);
           }
         }
       }, 90);
     },
-    [replaceOptimizedPreview, t]
+    [replaceOptimizedPreview]
   );
 
   const handleAutoFit = useCallback(async () => {
@@ -246,32 +293,45 @@ export function IdentityDocOptimizerModal({
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
+    }
     const seq = ++renderSeqRef.current;
+    const controller = new AbortController();
+    activeAbortRef.current = controller;
     setRendering(true);
+    setError(null);
     try {
       const fitted = await autoFitIdentityDocument({
         img: loaded.img,
         originalName: loaded.fileName,
         maxBytes,
         enhanceClarity,
+        signal: controller.signal,
       });
-      if (seq !== renderSeqRef.current) {
+      if (controller.signal.aborted || seq !== renderSeqRef.current) {
         URL.revokeObjectURL(fitted.result.previewUrl);
         return;
       }
       setMaxDimension(fitted.maxDimension);
       setQuality(fitted.quality);
       replaceOptimizedPreview(fitted.result);
-    } catch {
-      if (seq === renderSeqRef.current) {
-        setError(t('decodeError'));
+    } catch (err) {
+      const isAbort =
+        controller.signal.aborted || (err instanceof Error && err.name === 'AbortError');
+      if (!isAbort && seq === renderSeqRef.current) {
+        setError(tRef.current('decodeError'));
       }
     } finally {
+      if (activeAbortRef.current === controller) {
+        activeAbortRef.current = null;
+      }
       if (seq === renderSeqRef.current) {
         setRendering(false);
       }
     }
-  }, [decoding, enhanceClarity, maxBytes, replaceOptimizedPreview, t, uploading]);
+  }, [decoding, enhanceClarity, maxBytes, replaceOptimizedPreview, uploading]);
 
   const maxSourceDim = useMemo(() => {
     if (!sourceDims) return 2200;
@@ -307,9 +367,9 @@ export function IdentityDocOptimizerModal({
     setUploading(true);
     setError(null);
     try {
-      await onConfirm(optimized.file);
+      await onConfirmRef.current(optimized.file);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('decodeError'));
+      setError(err instanceof Error ? err.message : tRef.current('decodeError'));
     } finally {
       setUploading(false);
     }
@@ -479,15 +539,20 @@ export function IdentityDocOptimizerModal({
                 }`}
                 onClick={() => optimized && setZoomed((z) => !z)}
               >
-                {decoding || !optimized ? (
+                {decoding ? (
                   <div className="flex flex-col items-center justify-center gap-2 py-12 text-xs text-slate-500 dark:text-slate-400">
                     <Loader2 className="w-5 h-5 animate-spin text-emerald-600" aria-hidden="true" />
                     <span>{t('calculating')}</span>
+                  </div>
+                ) : !optimized ? (
+                  <div className="flex flex-col items-center justify-center gap-2 py-12 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                    <span>{error || t('decodeError')}</span>
                   </div>
                 ) : (
                   <img
                     src={optimized.previewUrl}
                     alt={documentLabel}
+                    onError={() => setError(tRef.current('decodeError'))}
                     className={
                       zoomed
                         ? 'max-w-none rounded-md shadow-sm'

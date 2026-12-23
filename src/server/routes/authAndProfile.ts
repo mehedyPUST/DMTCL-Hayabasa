@@ -982,6 +982,7 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formBody.toString(),
+          signal: AbortSignal.timeout(20_000),
         });
 
         const imgbbJson = (await imgbbRes.json()) as {

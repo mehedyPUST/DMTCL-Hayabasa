@@ -116,6 +116,19 @@ function isValidIdentityImageFile(file: File): boolean {
   return /\.(png|jpe?g|webp)$/i.test(file.name);
 }
 
+function isValidRasterImageFile(file: File): boolean {
+  const mime = (file.type || '').toLowerCase();
+  if (mime.startsWith('image/')) return true;
+  return /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+}
+
+function isValidSignatureImageFile(file: File): boolean {
+  const mime = (file.type || '').toLowerCase();
+  if (mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/jpg') return true;
+  if (mime.startsWith('image/')) return true;
+  return /\.(png|jpe?g|webp)$/i.test(file.name);
+}
+
 function AgreementQrThumbnail({
   applicantName,
   memberCode,
@@ -396,6 +409,19 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     documentLabel: string;
     onApply: (optimizedFile: File) => Promise<void>;
   } | null>(null);
+  const pendingIdentityDocOptimizeRef = useRef(pendingIdentityDocOptimize);
+  pendingIdentityDocOptimizeRef.current = pendingIdentityDocOptimize;
+
+  const handleOptimizerCancel = useCallback(() => {
+    setPendingIdentityDocOptimize(null);
+  }, []);
+
+  const handleOptimizerConfirm = useCallback(async (optimizedFile: File) => {
+    const active = pendingIdentityDocOptimizeRef.current;
+    if (active) {
+      await active.onApply(optimizedFile);
+    }
+  }, []);
 
   // Notification & sound preferences
   const [prefs, setPrefs] = useState<NotificationPreferences>(
@@ -713,7 +739,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isValidRasterImageFile(file)) {
       const msg = tSignUp('errInvalidImage');
       setSlotError('applicant-photo', msg);
       setCredError(msg);
@@ -736,6 +762,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
         category: 'member-kyc-photo',
         subject: name.trim() || email.trim() || profile.memberCode,
       });
+      setPhotoBroken(false);
       setPhotoUrl(res.url);
     } catch (err) {
       const msg = err instanceof Error ? err.message : tSignUp('errUploadFailed');
@@ -772,7 +799,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
+    if (!isValidSignatureImageFile(file)) {
       const msg = tSignUp('errInvalidSignature');
       setSlotError('signature', msg);
       setCredError(msg);
@@ -789,9 +816,40 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     setSlotError('signature', null);
     const previewUrl = URL.createObjectURL(file);
     const img = new window.Image();
+    img.decoding = 'async';
+    let settled = false;
+
+    const cleanup = () => {
+      window.clearTimeout(timeoutId);
+      img.onload = null;
+      img.onerror = null;
+    };
+
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      URL.revokeObjectURL(previewUrl);
+      const msg = tSignUp('errInvalidSignature');
+      setSlotError('signature', msg);
+      setCredError(msg);
+    };
+
+    const timeoutId = window.setTimeout(fail, 12_000);
+
     img.onload = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       const width = img.naturalWidth;
       const height = img.naturalHeight;
+      if (!width || !height) {
+        URL.revokeObjectURL(previewUrl);
+        const msg = tSignUp('errInvalidSignature');
+        setSlotError('signature', msg);
+        setCredError(msg);
+        return;
+      }
       if (width === 300 && height === 80) {
         URL.revokeObjectURL(previewUrl);
         void uploadSignatureFile(file);
@@ -799,10 +857,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
         setPendingSignature({ file, previewUrl, width, height });
       }
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(previewUrl);
-      setCredError(tSignUp('errInvalidSignature'));
-    };
+    img.onerror = fail;
     img.src = previewUrl;
   }
 
@@ -810,17 +865,55 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     if (!pendingSignature) return;
     setSignatureUploading(true);
     setCredError(null);
+    setSlotError('signature', null);
 
     try {
       const resizedFile = await new Promise<File>((resolve, reject) => {
         const img = new window.Image();
+        img.decoding = 'async';
+        let settled = false;
+        let canvas: HTMLCanvasElement | null = null;
+        let blobTimeoutId: number | null = null;
+
+        const finish = (err?: Error, fileOut?: File) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(loadTimeoutId);
+          if (blobTimeoutId !== null) {
+            window.clearTimeout(blobTimeoutId);
+            blobTimeoutId = null;
+          }
+          img.onload = null;
+          img.onerror = null;
+          if (canvas) {
+            canvas.width = 0;
+            canvas.height = 0;
+            canvas = null;
+          }
+          if (err) {
+            reject(err);
+          } else if (fileOut) {
+            resolve(fileOut);
+          }
+        };
+
+        const loadTimeoutId = window.setTimeout(() => {
+          finish(new Error('Signature image decode timed out.'));
+        }, 12_000);
+
         img.onload = () => {
-          const canvas = document.createElement('canvas');
+          if (settled) return;
+          window.clearTimeout(loadTimeoutId);
+          if (!img.naturalWidth || !img.naturalHeight) {
+            finish(new Error('Invalid signature image dimensions.'));
+            return;
+          }
+          canvas = document.createElement('canvas');
           canvas.width = 300;
           canvas.height = 80;
           const ctx = canvas.getContext('2d');
           if (!ctx) {
-            reject(new Error('Canvas context unavailable'));
+            finish(new Error('Canvas context unavailable'));
             return;
           }
           ctx.fillStyle = '#ffffff';
@@ -840,21 +933,33 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, dx, dy, drawW, drawH);
 
-          canvas.toBlob((blob) => {
-            if (!blob) {
-              reject(new Error('Failed to generate 300×80 signature image.'));
-              return;
-            }
-            resolve(new File([blob], 'signature-300x80.png', { type: 'image/png' }));
-          }, 'image/png');
+          blobTimeoutId = window.setTimeout(() => {
+            finish(new Error('Signature image encoding timed out.'));
+          }, 12_000);
+
+          try {
+            canvas.toBlob((blob) => {
+              if (!blob) {
+                finish(new Error('Failed to generate 300×80 signature image.'));
+                return;
+              }
+              finish(undefined, new File([blob], 'signature-300x80.png', { type: 'image/png' }));
+            }, 'image/png');
+          } catch (err) {
+            finish(
+              err instanceof Error ? err : new Error('Failed to generate 300×80 signature image.')
+            );
+          }
         };
-        img.onerror = () => reject(new Error('Failed to load signature preview.'));
+        img.onerror = () => finish(new Error('Failed to load signature preview.'));
         img.src = pendingSignature.previewUrl;
       });
 
       await uploadSignatureFile(resizedFile);
     } catch (err) {
-      setCredError(err instanceof Error ? err.message : tSignUp('errSignatureUploadFailed'));
+      const msg = err instanceof Error ? err.message : tSignUp('errSignatureUploadFailed');
+      setSlotError('signature', msg);
+      setCredError(msg);
       setSignatureUploading(false);
     }
   }
@@ -864,7 +969,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     e.target.value = '';
     if (!file) return;
     const slotKey = `nominee-${index}-photo`;
-    if (!file.type.startsWith('image/')) {
+    if (!isValidRasterImageFile(file)) {
       const msg = tSignUp('errNomineeImage');
       setSlotError(slotKey, msg);
       setCredError(msg);
@@ -5257,12 +5362,8 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
         file={pendingIdentityDocOptimize?.file ?? null}
         documentLabel={pendingIdentityDocOptimize?.documentLabel}
         maxBytes={MAX_IDENTITY_DOC_BYTES}
-        onCancel={() => setPendingIdentityDocOptimize(null)}
-        onConfirm={async (optimizedFile) => {
-          if (pendingIdentityDocOptimize) {
-            await pendingIdentityDocOptimize.onApply(optimizedFile);
-          }
-        }}
+        onCancel={handleOptimizerCancel}
+        onConfirm={handleOptimizerConfirm}
       />
     </motion.div>
   );
