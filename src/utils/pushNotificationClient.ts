@@ -150,13 +150,16 @@ async function getReadyMessaging(
 
 async function ensureServiceWorkerRegistration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration('/');
-  if (existing) {
+  if (!existing) {
+    await navigator.serviceWorker.register('/sw.js', {
+      scope: '/',
+      updateViaCache: 'none',
+    });
+  } else if (!existing.active) {
+    return navigator.serviceWorker.ready;
+  } else {
     return existing;
   }
-  await navigator.serviceWorker.register('/sw.js', {
-    scope: '/',
-    updateViaCache: 'none',
-  });
   return navigator.serviceWorker.ready;
 }
 
