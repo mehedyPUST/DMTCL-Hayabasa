@@ -805,6 +805,7 @@ export const api = {
           name?: string;
           category?: UploadDocumentCategory;
           subject?: string;
+          folderOwner?: string;
         }
   ): Promise<{
     url: string;
@@ -835,6 +836,7 @@ export const api = {
           name: opts.name || file.name,
           category: opts.category,
           subject: opts.subject,
+          folderOwner: opts.folderOwner,
           mimeType: file.type || undefined,
         }),
       });
@@ -931,6 +933,7 @@ export const api = {
           name: opts.name || file.name,
           category: opts.category,
           subject: opts.subject,
+          folderOwner: opts.folderOwner,
           mimeType: file.type || undefined,
         }),
       });

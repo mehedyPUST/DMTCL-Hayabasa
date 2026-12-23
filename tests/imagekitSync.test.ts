@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isSafeUploadedUrl } from '../src/server/cooperativeService.ts';
 import {
   buildImageKitAuthHeader,
+  buildImageKitTargetFolder,
   checkImageKitHealth,
   createImageKitClientUploadAuth,
   deleteImageKitFile,
@@ -11,6 +12,7 @@ import {
   getImageKitConfig,
   getImageKitEnvDiagnostics,
   isImageKitUrl,
+  listImageKitFilesInFolder,
   normalizeImageKitUrlEndpoint,
 } from '../src/server/mediaStorageService.ts';
 
@@ -209,5 +211,82 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
     expect(isSafeUploadedUrl('https://user:pass@ik.imagekit.io/test.jpg')).toBe(false);
     expect(isSafeUploadedUrl('javascript:alert(1)')).toBe(false);
     expect(isSafeUploadedUrl('/api/uploads/../../etc/passwd')).toBe(false);
+  });
+
+  it('creates per-user subfolders only under /kyc/ and lists nested KYC folders recursively', async () => {
+    expect(buildImageKitTargetFolder('/jiran', 'member-kyc-photo', 'AC001-Rahim Uddin')).toBe(
+      '/jiran/kyc/ac001-rahim-uddin'
+    );
+    expect(buildImageKitTargetFolder('/jiran', 'nominee-identity-front', 'AC001-Rahim Uddin')).toBe(
+      '/jiran/kyc/ac001-rahim-uddin'
+    );
+    expect(buildImageKitTargetFolder('/jiran', 'member-kyc-photo')).toBe('/jiran/kyc');
+    expect(buildImageKitTargetFolder('/jiran', 'saving-receipt', 'AC001-Rahim Uddin')).toBe(
+      '/jiran/receipts'
+    );
+    expect(buildImageKitTargetFolder('/jiran', 'meeting-agenda', 'AC001-Rahim Uddin')).toBe(
+      '/jiran/meetings'
+    );
+    expect(buildImageKitTargetFolder('/jiran', 'member-kyc-photo', '../../etc/passwd')).toBe(
+      '/jiran/kyc/etc-passwd'
+    );
+
+    const auth = createImageKitClientUploadAuth({
+      category: 'nominee-kyc-photo',
+      subject: 'Fatema',
+      folderOwner: 'AC001-Rahim Uddin',
+      rawName: 'nominee.jpg',
+      ext: 'jpg',
+      isPdf: false,
+      config: {
+        privateKey: 'private_secret',
+        publicKey: 'public_key',
+        urlEndpoint: 'https://ik.imagekit.io/demo',
+        folder: '/jiran',
+      },
+    });
+    expect(auth.folder).toBe('/jiran/kyc/ac001-rahim-uddin');
+    expect(auth.fileName).toMatch(/^nominee-kyc-photo-fatema-/);
+
+    const requestedPaths: string[] = [];
+    const files = await listImageKitFilesInFolder({
+      folder: '/jiran',
+      config: { privateKey: 'private_list_1', folder: '/jiran' },
+      fetchImpl: async (input) => {
+        const parsed = new URL(String(input));
+        const p = parsed.searchParams.get('path') || '';
+        requestedPaths.push(p);
+        if (p === '/jiran') {
+          return new Response(
+            JSON.stringify([{ type: 'folder', folderPath: '/jiran/kyc' }]),
+            { status: 200 }
+          );
+        }
+        if (p === '/jiran/kyc') {
+          return new Response(
+            JSON.stringify([{ type: 'folder', folderPath: '/jiran/kyc/ac001-rahim-uddin' }]),
+            { status: 200 }
+          );
+        }
+        if (p === '/jiran/kyc/ac001-rahim-uddin') {
+          return new Response(
+            JSON.stringify([
+              {
+                fileId: 'ik_user_kyc_1',
+                name: 'member-kyc-photo-rahim.jpg',
+                filePath: '/jiran/kyc/ac001-rahim-uddin/member-kyc-photo-rahim.jpg',
+                url: 'https://ik.imagekit.io/demo/jiran/kyc/ac001-rahim-uddin/member-kyc-photo-rahim.jpg',
+              },
+            ]),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+      },
+    });
+
+    expect(requestedPaths).toEqual(['/jiran', '/jiran/kyc', '/jiran/kyc/ac001-rahim-uddin']);
+    expect(files).toHaveLength(1);
+    expect(files[0]?.fileId).toBe('ik_user_kyc_1');
   });
 });

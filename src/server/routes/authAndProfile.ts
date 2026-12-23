@@ -914,9 +914,13 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
     }
 
     const explicitSubject = String(req.body?.subject || '').trim();
+    const explicitFolderOwner = String(req.body?.folderOwner || '').trim();
     const subject =
       explicitSubject ||
       (optionalUser ? `${optionalUser.memberCode}-${optionalUser.name}` : undefined);
+    const folderOwner = optionalUser
+      ? `${optionalUser.memberCode}-${optionalUser.name}`
+      : explicitFolderOwner || explicitSubject || undefined;
 
     let decoded: ReturnType<typeof validateAndDecodeUpload>;
     try {
@@ -949,6 +953,7 @@ async function handleFileUpload(req: AuthenticatedRequest, res: Response) {
         base64Payload: decoded.base64Payload,
         mimeType: decoded.mimeType,
         category: decoded.category,
+        folderOwner,
         config: imagekitConfig,
       });
       res.json({
@@ -1075,9 +1080,13 @@ apiRouter.post('/upload/imagekit-auth', uploadRateLimiter, async (req: Authentic
     const rawMime = String(req.body?.mimeType || '').trim().toLowerCase();
     const rawName = String(req.body?.name || 'member-upload').replace(/[^a-zA-Z0-9._-]/g, '_');
     const explicitSubject = String(req.body?.subject || '').trim();
+    const explicitFolderOwner = String(req.body?.folderOwner || '').trim();
     const subject =
       explicitSubject ||
       (optionalUser ? `${optionalUser.memberCode}-${optionalUser.name}` : undefined);
+    const folderOwner = optionalUser
+      ? `${optionalUser.memberCode}-${optionalUser.name}`
+      : explicitFolderOwner || explicitSubject || undefined;
 
     const extFromMime: Record<string, string> = {
       'application/pdf': 'pdf',
@@ -1117,6 +1126,7 @@ apiRouter.post('/upload/imagekit-auth', uploadRateLimiter, async (req: Authentic
     const auth = createImageKitClientUploadAuth({
       category,
       subject,
+      folderOwner,
       rawName,
       ext,
       isPdf,

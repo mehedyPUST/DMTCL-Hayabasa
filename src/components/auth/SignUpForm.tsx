@@ -747,10 +747,13 @@ export function SignUpForm() {
     setPhotoUploading(true);
 
     try {
+      const applicantFolderOwner =
+        [name.trim(), email.trim(), mobile.trim()].find((v) => /[a-zA-Z0-9]/.test(v)) || 'applicant';
       const res = await api.uploadFile(file, {
         name: file.name,
         category: 'member-kyc-photo',
         subject: name.trim() || email.trim() || 'applicant',
+        folderOwner: applicantFolderOwner,
       });
       setPhotoUrl(res.url);
     } catch (err) {
@@ -764,10 +767,13 @@ export function SignUpForm() {
     setSignatureUploading(true);
     setError(null);
     try {
+      const applicantFolderOwner =
+        [name.trim(), email.trim(), mobile.trim()].find((v) => /[a-zA-Z0-9]/.test(v)) || 'applicant';
       const res = await api.uploadFile(file, {
         name: file.name,
         category: 'member-signature',
         subject: name.trim() || email.trim() || 'applicant',
+        folderOwner: applicantFolderOwner,
       });
       setSignatureUrl(res.url);
       setPendingSignature(null);
@@ -885,10 +891,13 @@ export function SignUpForm() {
 
     try {
       const nomineeName = nominees[index]?.name.trim();
+      const applicantFolderOwner =
+        [name.trim(), email.trim(), mobile.trim()].find((v) => /[a-zA-Z0-9]/.test(v)) || 'applicant';
       const res = await api.uploadFile(file, {
         name: file.name,
         category: 'nominee-kyc-photo',
         subject: nomineeName || name.trim() || `nominee-${index + 1}`,
+        folderOwner: applicantFolderOwner,
       });
       setNominees((prev) =>
         prev.map((item, i) =>
@@ -916,10 +925,13 @@ export function SignUpForm() {
     }
 
     try {
+      const applicantFolderOwner =
+        [name.trim(), email.trim(), mobile.trim()].find((v) => /[a-zA-Z0-9]/.test(v)) || 'applicant';
       const res = await api.uploadFile(file, {
         name: file.name,
         category: side === 'front' ? 'member-nid-front' : 'member-nid-back',
         subject: name.trim() || email.trim() || 'applicant',
+        folderOwner: applicantFolderOwner,
       });
       if (side === 'front') {
         setNidFrontUrl(res.url);
@@ -986,10 +998,13 @@ export function SignUpForm() {
 
     try {
       const nomineeName = nominees[index]?.name.trim();
+      const applicantFolderOwner =
+        [name.trim(), email.trim(), mobile.trim()].find((v) => /[a-zA-Z0-9]/.test(v)) || 'applicant';
       const res = await api.uploadFile(file, {
         name: file.name,
         category: side === 'front' ? 'nominee-identity-front' : 'nominee-identity-back',
         subject: nomineeName || name.trim() || `nominee-${index + 1}`,
+        folderOwner: applicantFolderOwner,
       });
       setNominees((prev) =>
         prev.map((item, i) =>

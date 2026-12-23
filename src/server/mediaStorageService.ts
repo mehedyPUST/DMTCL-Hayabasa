@@ -188,11 +188,18 @@ export function normalizeImageKitFolder(rawFolder?: string): string {
 
 export function buildImageKitTargetFolder(
   baseFolder: string,
-  category?: UploadDocumentCategory
+  category?: UploadDocumentCategory,
+  ownerSubject?: string
 ): string {
   const root = normalizeImageKitFolder(baseFolder);
   if (!category) return root;
   const sub = CATEGORY_SUBFOLDER[category] || 'documents';
+  if (sub === 'kyc' && ownerSubject) {
+    const ownerSlug = slugifySemanticSegment(ownerSubject, 48);
+    if (ownerSlug) {
+      return `${root}/kyc/${ownerSlug}`;
+    }
+  }
   return `${root}/${sub}`;
 }
 
@@ -320,6 +327,7 @@ export function extractImageKitFileName(rawUrl?: string | null): string | null {
 export function createImageKitClientUploadAuth(params: {
   category?: UploadDocumentCategory;
   subject?: string;
+  folderOwner?: string;
   rawName?: string;
   ext: string;
   isPdf: boolean;
@@ -341,7 +349,11 @@ export function createImageKitClientUploadAuth(params: {
     .update(`${token}${expire}`)
     .digest('hex');
 
-  const folder = buildImageKitTargetFolder(cfg.folder, params.category);
+  const folder = buildImageKitTargetFolder(
+    cfg.folder,
+    params.category,
+    params.folderOwner ?? params.subject
+  );
   const fileName = buildSemanticFileName({
     category: params.category,
     subject: params.subject?.slice(0, 80),
@@ -367,6 +379,7 @@ export async function uploadToImageKit(params: {
   base64Payload: string;
   mimeType: string;
   category?: UploadDocumentCategory;
+  folderOwner?: string;
   config?: ImageKitConfig;
   fetchImpl?: typeof fetch;
 }): Promise<ImageKitUploadResult> {
@@ -375,7 +388,7 @@ export async function uploadToImageKit(params: {
     throw new Error('IMAGEKIT_PRIVATE_KEY is not configured in the server environment.');
   }
 
-  const targetFolder = buildImageKitTargetFolder(cfg.folder, params.category);
+  const targetFolder = buildImageKitTargetFolder(cfg.folder, params.category, params.folderOwner);
 
   const form = new FormData();
   form.set('file', `data:${params.mimeType};base64,${params.base64Payload}`);
@@ -515,39 +528,63 @@ export async function listImageKitFilesInFolder(params?: {
   const cfg = params?.config !== undefined ? params.config : getImageKitConfig();
   if (!cfg) return [];
 
-  const targetFolder = normalizeImageKitFolder(params?.folder || cfg.folder);
+  const rootFolder = normalizeImageKitFolder(params?.folder || cfg.folder);
   const maxFiles = Math.max(1, Math.min(1000, params?.maxFiles ?? 500));
   const fetcher = params?.fetchImpl || fetch;
   const collected: ImageKitMediaFile[] = [];
-  let skip = 0;
+  const queue: Array<{ path: string; depth: number }> = [{ path: rootFolder, depth: 0 }];
+  const visited = new Set<string>([rootFolder.toLowerCase()]);
   const pageLimit = 100;
+  const maxDepth = 4;
 
-  while (collected.length < maxFiles) {
-    const query = new URLSearchParams({
-      path: targetFolder,
-      limit: String(Math.min(pageLimit, maxFiles - collected.length)),
-      skip: String(skip),
-      fileType: 'all',
-    });
+  while (queue.length > 0 && collected.length < maxFiles) {
+    const current = queue.shift()!;
+    let skip = 0;
 
-    const res = await fetcher(`https://api.imagekit.io/v1/files?${query.toString()}`, {
-      method: 'GET',
-      headers: {
-        Authorization: buildImageKitAuthHeader(cfg.privateKey),
-      },
-      signal: AbortSignal.timeout(12_000),
-    });
+    while (collected.length < maxFiles) {
+      const query = new URLSearchParams({
+        path: current.path,
+        limit: String(Math.min(pageLimit, maxFiles - collected.length)),
+        skip: String(skip),
+        fileType: 'all',
+      });
 
-    if (!res.ok) {
-      throw new Error(`Failed to list ImageKit.io files (${res.status}).`);
+      const res = await fetcher(`https://api.imagekit.io/v1/files?${query.toString()}`, {
+        method: 'GET',
+        headers: {
+          Authorization: buildImageKitAuthHeader(cfg.privateKey),
+        },
+        signal: AbortSignal.timeout(12_000),
+      });
+
+      if (!res.ok) {
+        throw new Error(`Failed to list ImageKit.io files (${res.status}).`);
+      }
+
+      const batch = (await res.json().catch(() => [])) as Array<
+        ImageKitMediaFile & { type?: string; folderPath?: string }
+      >;
+      if (!Array.isArray(batch) || batch.length === 0) break;
+
+      for (const entry of batch) {
+        if (!entry) continue;
+        if (entry.type === 'folder' && entry.folderPath && current.depth < maxDepth) {
+          const childPath = normalizeImageKitFolder(entry.folderPath);
+          const childKey = childPath.toLowerCase();
+          if (!visited.has(childKey)) {
+            visited.add(childKey);
+            queue.push({ path: childPath, depth: current.depth + 1 });
+          }
+          continue;
+        }
+        if (entry.fileId && entry.url) {
+          collected.push(entry);
+        }
+      }
+
+      if (batch.length < pageLimit) break;
+      skip += batch.length;
     }
-
-    const batch = (await res.json().catch(() => [])) as ImageKitMediaFile[];
-    if (!Array.isArray(batch) || batch.length === 0) break;
-
-    collected.push(...batch.filter((f) => f && f.fileId && f.url));
-    if (batch.length < pageLimit) break;
-    skip += batch.length;
   }
 
   return collected;
