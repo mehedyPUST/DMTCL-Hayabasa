@@ -852,7 +852,7 @@ export async function sendTestPushToUser(
   const user = state.users.find((u) => u.id === userId);
   const memberName = user?.name || 'Member';
   const result = await sendMulticastPush(userTokens, {
-    title: 'Amanah Push Notifications Active',
+    title: 'Hayabasa Push Notifications Active',
     body: `Assalamu Alaikum ${memberName}, real-time cooperative & Qard Hasan push alerts are connected on this device.`,
     url: '/dashboard?page=notifications',
     tag: `amanah-push-test-${userId}`,

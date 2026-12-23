@@ -102,7 +102,7 @@ export function LoanApplicationPaperPreview({
   loan,
   fundName: fundNameProp,
 }: LoanApplicationPaperPreviewProps) {
-  const fundName = docData.fundName || fundNameProp || 'Amanah Cooperative Society';
+  const fundName = docData.fundName || fundNameProp || 'Hayabasa Housing Fund';
   const ccy = docData.request.currency || 'BDT';
   const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
   const requiredSigs = Math.max(5, docData.shuraRequiredSignatures || 5);

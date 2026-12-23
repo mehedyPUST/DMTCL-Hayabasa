@@ -60,7 +60,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/constitution',
-        destination: '/documents/amanah-cooperative-constitution.pdf',
+        destination: '/assets/aistudio/Housing_Fund_Group_3821a742.pdf',
         permanent: false,
       },
       {

@@ -268,7 +268,7 @@ export function GoogleSheetSyncCard({
       tone: 'emerald',
       title: t('linkConfirmTitle'),
       description: token
-        ? 'Amanah will verify your access via the Google Sheets API and link this spreadsheet to your cooperative settings.'
+        ? 'Hayabasa will verify your access via the Google Sheets API and link this spreadsheet to your cooperative settings.'
         : t('linkConfirmDesc'),
       details: [{ label: t('detailTargetSheet'), value: extracted }],
       confirmLabel: t('linkConfirmBtn'),

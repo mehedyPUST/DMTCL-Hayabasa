@@ -44,9 +44,9 @@ export const viewport: Viewport = {
 };
 
 const SITE_URL = resolveSiteUrl();
-const SITE_TITLE = 'Amanah — Qard Hasan & Halal Fund Management';
+const SITE_TITLE = 'Hayabasa — Joint Capital & Housing Fund';
 const SITE_DESCRIPTION =
-  'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly savings, 75% member-voted Qard Hasan interest-free loans, and Halal investments.';
+  'Joint Capital and Housing Fund Group (2027–2031) for monthly savings, interest-free Qard Hasan loans, and Shariah-compliant community housing.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -73,13 +73,13 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Amanah',
+    title: 'Hayabasa',
   },
   openGraph: {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: '/',
-    siteName: 'Amanah Co-op Treasury',
+    siteName: 'Hayabasa Housing Fund',
     type: 'website',
     locale: 'en_US',
     images: [
@@ -87,7 +87,7 @@ export const metadata: Metadata = {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'Amanah — Qard Hasan & Halal Cooperative Fund',
+        alt: 'Hayabasa — Joint Capital & Housing Fund Group',
       },
     ],
   },

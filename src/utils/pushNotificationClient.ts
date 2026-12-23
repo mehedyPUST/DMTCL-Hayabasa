@@ -183,7 +183,7 @@ export async function syncFcmPushSubscription(options?: {
     return {
       ok: false,
       reason: 'ios_install_required',
-      message: 'Install Amanah to your Home Screen first to enable iOS Web Push notifications.',
+      message: 'Install Hayabasa to your Home Screen first to enable iOS Web Push notifications.',
     };
   }
   if (!caps.supported) {
@@ -307,7 +307,7 @@ export async function subscribeForegroundFcmMessages(
     const title =
       payload.notification?.title ||
       payload.data?.title ||
-      'Amanah Co-op Treasury';
+      'Hayabasa Housing Fund';
     const body = payload.notification?.body || payload.data?.body || '';
     const url =
       payload.data?.url ||

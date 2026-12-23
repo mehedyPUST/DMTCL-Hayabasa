@@ -575,7 +575,7 @@ export function BalanceSheetView({
         : null;
 
   const ccy = sheet?.currency || config?.currency || 'BDT';
-  const fundName = config?.fundName || 'Amanah Cooperative Treasury';
+  const fundName = config?.fundName || 'Hayabasa Housing Fund';
 
   const activeMonth = sheet?.month || selectedMonth;
   const prevMonthKey = sheet?.previousMonth || shiftMonthKey(selectedMonth, -1);

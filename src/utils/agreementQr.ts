@@ -31,7 +31,7 @@ export function computeAgreementFallbackId(input: {
   fundName?: string;
   signedAt?: string;
 }): string {
-  const fundName = (input.fundName || 'Amanah Cooperative').trim();
+  const fundName = (input.fundName || 'Hayabasa Housing Fund').trim();
   const memberCode = (input.memberCode || '').trim() || 'Pending';
   const signedIso = input.signedAt || input.submittedAt || '';
   const digest = computeShortFingerprint(

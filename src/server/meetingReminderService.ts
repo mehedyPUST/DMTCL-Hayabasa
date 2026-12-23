@@ -227,7 +227,7 @@ export function applyMeetingRemindersToState(
   nowMs = Date.now()
 ): MeetingReminderSweepResult {
   const meetings = Array.isArray(state.meetings) ? state.meetings : [];
-  const fundName = state.fundConfig?.fundName || 'Amanah Cooperative';
+  const fundName = state.fundConfig?.fundName || 'Hayabasa Housing Fund';
   const nowIso = new Date(nowMs).toISOString();
 
   let meetingsNotified = 0;

@@ -220,7 +220,7 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
         memberCode: target.memberCode,
         status: target.status,
         submittedAt: target.joinedAt,
-        fundName: 'Amanah Cooperative',
+        fundName: 'Hayabasa Housing Fund',
         registrationDetails,
       },
     });
@@ -2279,7 +2279,7 @@ apiRouter.post(
       const hashed = await bcrypt.hash(generatedTemp, 10);
 
       let targetUser: StoredUser | null = null;
-      let fundName = 'Amanah Cooperative Treasury';
+      let fundName = 'Hayabasa Housing Fund';
       let emailTemplates: EmailTemplateCollection | undefined;
       let resolvedRequestIds: string[] = [];
       let createdNotificationId = '';

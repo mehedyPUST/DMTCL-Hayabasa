@@ -5,11 +5,11 @@ import { getPublicAgreementVerification } from '../../../server/serverSideData.t
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Verify Digital Membership Agreement — Amanah',
+  title: 'Verify Digital Membership Agreement — Hayabasa',
   description:
     'Verify cooperative membership credentials, joining date, approval date, and active status.',
   openGraph: {
-    title: 'Verify Digital Membership Agreement — Amanah',
+    title: 'Verify Digital Membership Agreement — Hayabasa',
     description:
       'Verify cooperative membership credentials, joining date, approval date, and active status.',
     type: 'website',

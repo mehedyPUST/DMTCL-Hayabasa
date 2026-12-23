@@ -267,7 +267,7 @@ export function GoogleSheetConnectModal({
       tone: 'emerald',
       title: 'Connect This Google Sheet?',
       description:
-        'Amanah will verify your Google account access and link this spreadsheet to your cooperative Balance Sheet & Treasury. Existing data in the sheet will not be modified until you run a Sync.',
+        'Hayabasa will verify your Google account access and link this spreadsheet to your cooperative Balance Sheet & Treasury. Existing data in the sheet will not be modified until you run a Sync.',
       details: [
         { label: 'Google Account', value: workspace.email || 'Connected Account' },
         ...(previewTitle ? [{ label: 'Spreadsheet Title', value: previewTitle }] : []),
@@ -347,7 +347,7 @@ export function GoogleSheetConnectModal({
         : 'Sync Balance Sheet & Ledger to Google Sheet?',
       description: willCreate
         ? `This will create a brand-new Google Spreadsheet in your Google Drive (${workspace.email}) and populate ${blueprint.length || 8} live tabs starting with the ${monthLabel} Balance_Sheet.`
-        : `This will clear and overwrite the ${blueprint.length || 8} Amanah ledger tabs (starting with ${monthLabel} Balance_Sheet) inside "${config?.googleSheetTitle || config?.googleSheetId}". Unrelated tabs you created in the spreadsheet will stay untouched.`,
+        : `This will clear and overwrite the ${blueprint.length || 8} Hayabasa ledger tabs (starting with ${monthLabel} Balance_Sheet) inside "${config?.googleSheetTitle || config?.googleSheetId}". Unrelated tabs you created in the spreadsheet will stay untouched.`,
       details: [
         { label: 'Google Account', value: workspace.email || 'Connected Account' },
         { label: 'Balance Sheet Period', value: `${monthLabel} (${month})` },

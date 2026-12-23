@@ -373,23 +373,25 @@ export function createEmptyDatabaseState(): DatabaseState {
   const now = new Date().toISOString();
   const fundConfig: FundConfig = {
     id: DEFAULT_FUND_CONFIG_ID,
-    fundName: 'Amanah — Savings, Investment & Interest-Free Loan Fund Group',
+    fundName: 'Hayabasa — Joint Capital & Housing Fund Group',
     currency: 'BDT',
-    monthlyContributionAmount: 3000,
-    maxLoanAmount: 50000,
+    monthlyContributionAmount: 10000,
+    maxLoanAmount: 100000,
     maxInstallmentMonths: 10,
     voteThresholdNumerator: 3,
     voteThresholdDenominator: 4,
-    projectStartDate: DEFAULT_PROJECT_START_DATE,
-    maturityDate: '2036-12-31',
-    maxMembersCap: 20,
+    projectStartDate: '2027-01-01',
+    maturityDate: '2031-12-31',
+    maxMembersCap: 18,
     membershipIntakeDeadline: '2027-07-31',
     loanSavingsCapPct: 75,
-    monthlyDueDay: 10,
-    registrationFeeAmount: 200,
+    monthlyDueDay: 5,
+    registrationFeeAmount: 0,
     monthlyReportAutoEmail: true,
+    constitutionPdfUrl: '/assets/aistudio/Housing_Fund_Group_3821a742.pdf',
+    constitutionPdfName: 'Hayabasa-Housing-Fund-Constitution.pdf',
     halalInvestmentThesis:
-      'VISION-36 (Jan 2027 – Dec 2036): Deploy accumulated Halal capital with 75% member approval into 1 land share per member share, Islamic schools across at least 3 districts, residential housing societies in City Corporations, and Maktab institutions in northern and hill-tract districts as capacity permits.',
+      'Hayabasa Housing Fund (Jan 2027 – Dec 2031): Jointly purchase land in Dhaka and build a Shariah-compliant, interest-free community housing society with 75% General Council approval and share-based flat allocation.',
     updatedAt: now,
     updatedBy: 'System',
   };
@@ -668,10 +670,10 @@ export function normalizeDatabaseState(state: DatabaseState): DatabaseState {
       state.fundConfig.loanSavingsCapPct = 75;
     }
     if (state.fundConfig.monthlyDueDay === undefined) {
-      state.fundConfig.monthlyDueDay = 10;
+      state.fundConfig.monthlyDueDay = 5;
     }
     if (!state.fundConfig.maxLoanAmount || state.fundConfig.maxLoanAmount <= 0) {
-      state.fundConfig.maxLoanAmount = 50000;
+      state.fundConfig.maxLoanAmount = 100000;
     }
     if ('maxLoansPerYear' in state.fundConfig) {
       delete (state.fundConfig as unknown as Record<string, unknown>).maxLoansPerYear;

@@ -6,7 +6,7 @@ import { prefetchDashboardPageState } from '../../server/serverSideData.ts';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Members Dashboard — Amanah',
+  title: 'Members Dashboard — Hayabasa',
   robots: {
     index: false,
     follow: false,

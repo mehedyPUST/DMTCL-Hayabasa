@@ -3,10 +3,10 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Amanah — Qard Hasan & Halal Fund Management',
-    short_name: 'Amanah',
+    name: 'Hayabasa — Joint Capital & Housing Fund',
+    short_name: 'Hayabasa',
     description:
-      'Encrypted Savings, Investment and Interest-Free Loan Fund platform (2027–2036) for monthly savings, 75% member-voted Qard Hasan interest-free loans, and Halal investments.',
+      'Joint Capital and Housing Fund Group (2027–2031) for monthly savings, interest-free Qard Hasan loans, and Shariah-compliant community housing.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

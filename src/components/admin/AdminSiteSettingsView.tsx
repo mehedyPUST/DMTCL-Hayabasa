@@ -194,7 +194,7 @@ export function AdminSiteSettingsView({
   const [projectStartDate, setProjectStartDate] = useState(
     config?.projectStartDate || DEFAULT_PROJECT_START_DATE
   );
-  const [maturityDate, setMaturityDate] = useState(config?.maturityDate || '2036-12-31');
+  const [maturityDate, setMaturityDate] = useState(config?.maturityDate || '2031-12-31');
   const [membershipIntakeDeadline, setMembershipIntakeDeadline] = useState(
     config?.membershipIntakeDeadline || '2027-07-31'
   );

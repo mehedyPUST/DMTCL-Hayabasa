@@ -3,22 +3,22 @@ import { FaqSection } from '../../../components/public/FaqSection.tsx';
 import { HowItWorks } from '../../../components/public/HowItWorks.tsx';
 
 export const metadata: Metadata = {
-  title: 'How It Works — Amanah',
+  title: 'How It Works — Hayabasa',
   description:
-    'Learn how Amanah manages monthly savings, 75% member-voted Qard Hasan interest-free loans, and post-maturity Halal investments.',
+    'Learn how Hayabasa manages monthly savings (৳10,000/share), 4-step interest-free Qard Hasan loans, and 75% member-approved Dhaka community housing.',
   alternates: { canonical: '/how-it-works' },
   openGraph: {
-    title: 'How It Works — Amanah',
+    title: 'How It Works — Hayabasa',
     description:
-      'Learn how Amanah manages monthly savings, 75% member-voted Qard Hasan interest-free loans, and post-maturity Halal investments.',
+      'Learn how Hayabasa manages monthly savings (৳10,000/share), 4-step interest-free Qard Hasan loans, and 75% member-approved Dhaka community housing.',
     url: '/how-it-works',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'How It Works — Amanah',
+    title: 'How It Works — Hayabasa',
     description:
-      'Monthly savings, 75% member-voted Qard Hasan interest-free loans, and Halal investments.',
+      'Monthly savings, 4-step interest-free Qard Hasan loans, and Dhaka community housing.',
   },
 };
 

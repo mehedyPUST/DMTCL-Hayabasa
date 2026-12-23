@@ -151,7 +151,7 @@ interface NavItemConfig {
 
 const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'my-amanah', label: 'My Amanah', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'my-amanah', label: 'My Hayabasa', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },

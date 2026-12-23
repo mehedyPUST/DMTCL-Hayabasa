@@ -1499,7 +1499,7 @@ export function SignUpForm() {
     return {
       applicantName: name.trim(),
       email,
-      fundName: 'Amanah Cooperative',
+      fundName: 'Hayabasa Housing Fund',
       registrationDetails,
       payload,
     };
@@ -1641,7 +1641,7 @@ export function SignUpForm() {
           activationToken: res.activationToken,
           applicantName: res.user?.name || prepared.applicantName,
           email: res.user?.email || prepared.email,
-          fundName: res.fundName || constitution?.fundName || 'Amanah Cooperative',
+          fundName: res.fundName || constitution?.fundName || 'Hayabasa Housing Fund',
           emailSent: Boolean(res.emailSent),
           emailReason: res.emailReason,
         });

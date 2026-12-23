@@ -280,7 +280,7 @@ export async function deliverEmailDirect(options: {
     return { sent: false, reason: smtpAuthBlock.reason };
   }
 
-  const safeSubject = stripCrlf(options.subject, 260) || 'Amanah Cooperative Notification';
+  const safeSubject = stripCrlf(options.subject, 260) || 'Hayabasa Housing Fund Notification';
   const safeFrom = stripCrlf(client.from, 320);
 
   try {
@@ -416,7 +416,7 @@ export function buildTransactionSummaryEmailPayload(
   });
 
   const subject =
-    rendered.subject || `[Amanah] ${input.eventTitle} — ${amountFormatted} (${input.referenceId})`;
+    rendered.subject || `[Hayabasa] ${input.eventTitle} — ${amountFormatted} (${input.referenceId})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -513,7 +513,7 @@ export function buildTempPasswordEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = rendered.subject || `[Amanah] Temporary Password Reset (${options.memberCode})`;
+  const subject = rendered.subject || `[Hayabasa] Temporary Password Reset (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -587,7 +587,7 @@ export function buildPasswordResetAdminAlertEmailPayload(options: {
   });
 
   const subject =
-    rendered.subject || `[Amanah] Password Reset Request: ${options.memberName} (${options.memberCode})`;
+    rendered.subject || `[Hayabasa] Password Reset Request: ${options.memberName} (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -633,7 +633,7 @@ export function buildPasswordResetOtpEmailPayload(options: {
   expiresMinutes: number;
   fundName: string;
 }): { subject: string; text: string; html: string } {
-  const safeFundName = options.fundName || 'Amanah Cooperative Treasury';
+  const safeFundName = options.fundName || 'Hayabasa Housing Fund';
   const subject = `[${safeFundName}] Password Reset OTP: ${options.otp}`;
   const headerTop = '#047857';
   const headerBottom = darkenHexColor(headerTop);
@@ -701,7 +701,7 @@ export function buildAdminDeleteMemberOtpEmailPayload(options: {
   expiresMinutes: number;
   fundName: string;
 }): { subject: string; text: string; html: string } {
-  const safeFundName = stripCrlf(options.fundName || 'Amanah Cooperative Treasury');
+  const safeFundName = stripCrlf(options.fundName || 'Hayabasa Housing Fund');
   const safeOtp = stripCrlf(options.otp);
   const subject = `[${safeFundName}] Admin Verification OTP to Remove Account: ${safeOtp}`;
   const headerTop = '#b91c1c';
@@ -814,7 +814,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     activeLoanTotal: activeLoanTotalText,
   });
 
-  const subject = rendered.subject || `[Amanah] Monthly Fund Summary PDF — ${options.monthKey}`;
+  const subject = rendered.subject || `[Hayabasa] Monthly Fund Summary PDF — ${options.monthKey}`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -824,7 +824,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     rendered.introBody,
     '',
     `Key Treasury Figures (${options.currency}):`,
-    `- Amanah Height (Total Raised): ${amanahHeightText}`,
+    `- Hayabasa Height (Total Raised): ${amanahHeightText}`,
     `- Current Treasury Balance: ${currentBalanceText}`,
     `- Active Qard Hasan Principal: ${activeLoanTotalText}`,
     `- Savings Collected (${options.monthKey}): ${monthlyCollectedText}`,
@@ -843,7 +843,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
       <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
       <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Amanah Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Hayabasa Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeLoanTotalText)}</td></tr>
         <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>
@@ -987,7 +987,7 @@ export function buildRegistrationPendingAdminEmailPayload(options: {
 
   const subject =
     rendered.subject ||
-    `[Amanah] New Member Signup Request: ${options.applicantName} (${options.applicantCode})`;
+    `[Hayabasa] New Member Signup Request: ${options.applicantName} (${options.applicantCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -1060,7 +1060,7 @@ export function buildRegistrationApprovedEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = rendered.subject || `[Amanah] Membership Approved — Welcome (${options.memberCode})`;
+  const subject = rendered.subject || `[Hayabasa] Membership Approved — Welcome (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -1119,7 +1119,7 @@ export function buildMemberActivationCodesEmailPayload(options: {
   const resolved = resolveEmailTemplate('registrationApproved', options.templateOverrides);
   const headerTop = resolved.headerColor || '#059669';
   const headerBottom = darkenHexColor(headerTop);
-  const subject = `[Amanah] Membership Approved — Member ID (${options.memberCode}) & Activation OTP`;
+  const subject = `[Hayabasa] Membership Approved — Member ID (${options.memberCode}) & Activation OTP`;
 
   const text = [
     `Assalamu Alaikum ${options.memberName},`,
@@ -1130,10 +1130,10 @@ export function buildMemberActivationCodesEmailPayload(options: {
     `- Official Member ID: ${options.memberCode}`,
     `- 6-Digit Activation OTP: ${options.otp}`,
     '',
-    'Important: Submitting your Member ID and 6-digit Activation OTP during login serves as your final confirmation and agreement to join Amanah Cooperative.',
+    'Important: Submitting your Member ID and 6-digit Activation OTP during login serves as your final confirmation and agreement to join Hayabasa Housing Fund.',
     'This 6-digit OTP is uniquely generated for your account and cannot be used for any other member.',
     '',
-    'If you have any trouble activating your account, please contact an Amanah administrator by phone.',
+    'If you have any trouble activating your account, please contact a Hayabasa administrator by phone.',
     '',
     `Cooperative Fund: ${options.fundName}`,
   ].join('\n');
@@ -1167,13 +1167,13 @@ export function buildMemberActivationCodesEmailPayload(options: {
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:13px;color:#334155;">
         <div style="font-weight:600;color:#0f172a;margin-bottom:6px;">How to Activate Your Account:</div>
         <ol style="margin:0;padding-left:18px;">
-          <li style="margin-bottom:4px;">Go to the Amanah Member Login page and enter your registered email and password.</li>
+          <li style="margin-bottom:4px;">Go to the Hayabasa Member Login page and enter your registered email and password.</li>
           <li style="margin-bottom:4px;">When prompted, enter your <strong>Member ID</strong> and <strong>6-Digit Activation OTP</strong>.</li>
-          <li>Confirm the final membership agreement to immediately unlock your Amanah portal.</li>
+          <li>Confirm the final membership agreement to immediately unlock your Hayabasa portal.</li>
         </ol>
       </div>
       <p style="margin:0;font-size:12px;color:#64748b;text-align:justify;">
-        Keep these codes confidential. This 6-digit OTP is uniquely issued for your account and cannot be reused. If you need assistance, contact an Amanah administrator by phone.
+        Keep these codes confidential. This 6-digit OTP is uniquely issued for your account and cannot be reused. If you need assistance, contact a Hayabasa administrator by phone.
       </p>
     </div>
   </div>`;
@@ -1210,7 +1210,7 @@ export function buildMembershipActivatedConfirmationEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = `[Amanah] Membership Confirmed & Activated — Welcome (${options.memberCode})`;
+  const subject = `[Hayabasa] Membership Confirmed & Activated — Welcome (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -1234,7 +1234,7 @@ export function buildMembershipActivatedConfirmationEmailPayload(options: {
   <div style="font-family:'Manrope','Anek Bangla';max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
     <div style="background:linear-gradient(135deg,${headerTop},${headerBottom});padding:20px 24px;color:#ffffff;">
       <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.9;">${escapeHtml(options.fundName)}</div>
-      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Final Membership Confirmation — Welcome to Amanah</h2>
+      <h2 style="margin:6px 0 0;font-size:18px;font-weight:700;">Final Membership Confirmation — Welcome to Hayabasa</h2>
     </div>
     <div style="padding:22px 24px;color:#334155;font-size:14px;line-height:1.6;">
       <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
@@ -1278,7 +1278,7 @@ export function buildEmailTemplatePreview(options: {
   fundName?: string;
   currency?: string;
 }): { subject: string; text: string; html: string } {
-  const fundName = options.fundName?.trim() || 'Amanah Cooperative Treasury';
+  const fundName = options.fundName?.trim() || 'Hayabasa Housing Fund';
   const currency = options.currency?.trim() || 'BDT';
   const sample = buildSampleTemplateVars(options.key, fundName, currency);
 
@@ -1359,8 +1359,8 @@ export function buildMemberCodeUpdatedEmailPayload(options: {
   adminName: string;
   fundName: string;
 }): { subject: string; text: string; html: string } {
-  const safeFundName = options.fundName.trim() || 'Amanah Cooperative Treasury';
-  const subject = `[Amanah] Member Account ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
+  const safeFundName = options.fundName.trim() || 'Hayabasa Housing Fund';
+  const subject = `[Hayabasa] Member Account ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
 
   const text = [
     `Assalamu Alaikum ${options.memberName},`,

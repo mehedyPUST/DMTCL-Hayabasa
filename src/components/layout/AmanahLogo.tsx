@@ -26,7 +26,7 @@ export function AmanahLogo({
     >
       <img
         src={src}
-        alt={decorative ? '' : 'Amanah'}
+        alt={decorative ? '' : 'Hayabasa'}
         aria-hidden={decorative || undefined}
         referrerPolicy="no-referrer"
         className="w-full h-full object-contain"
