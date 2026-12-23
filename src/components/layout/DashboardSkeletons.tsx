@@ -31,7 +31,7 @@ export function MobileDashboardHomeSkeleton() {
   return (
     <div className="space-y-3.5" aria-hidden="true">
       {/* 1. Sliding Banner Skeleton */}
-      <div className="relative h-[116px] sm:h-[124px] overflow-hidden rounded-2xl border amanah-card-emerald p-4 pb-6 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_12px_28px_-12px_rgba(0,0,0,0.52)]">
+      <div className="relative h-[116px] sm:h-[124px] overflow-hidden rounded-2xl border jiran-card-emerald p-4 pb-6 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_12px_28px_-12px_rgba(0,0,0,0.52)]">
         <div className="flex items-center justify-between gap-3 h-full">
           <div className="flex-1 min-w-0 space-y-2">
             <Skeleton width={96} height={11} />

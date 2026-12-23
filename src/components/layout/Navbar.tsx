@@ -15,7 +15,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from './AppProviders.tsx';
-import { AmanahLogo } from './AmanahLogo.tsx';
+import { JiranLogo } from './JiranLogo.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { translateRoleLabel } from '../../i18n/messages.ts';
 import { triggerHaptic } from '../../utils/haptics.ts';
@@ -288,7 +288,7 @@ export function Navbar() {
             onClick={() => setMobileOpen(false)}
             className="inline-flex items-center gap-2.5 min-w-0 group"
           >
-            <AmanahLogo
+            <JiranLogo
               size="sm"
               decorative
               className="hidden lg:inline-flex shrink-0"
@@ -387,7 +387,7 @@ export function Navbar() {
                 href="/signup-and-agreement"
                 className="group hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
               >
-                <span>{tNav('joinAmanah')}</span>
+                <span>{tNav('joinJiran')}</span>
                 <ArrowRight
                   className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -429,7 +429,7 @@ export function Navbar() {
                   top: drawerTop,
                   maxHeight: `calc(100dvh - ${drawerTop + 12}px - env(safe-area-inset-bottom))`,
                 }}
-                className="lg:hidden fixed left-[max(0.625rem,env(safe-area-inset-left))] sm:left-[max(0.875rem,env(safe-area-inset-left))] w-[min(84vw,300px)] overflow-y-auto z-[50] amanah-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-xl"
+                className="lg:hidden fixed left-[max(0.625rem,env(safe-area-inset-left))] sm:left-[max(0.875rem,env(safe-area-inset-left))] w-[min(84vw,300px)] overflow-y-auto z-[50] jiran-card-emerald backdrop-blur-xl rounded-2xl border p-3 space-y-2 shadow-xl"
               >
             {isAuthenticated && user && (
               <Link
@@ -558,7 +558,7 @@ export function Navbar() {
                     }}
                     className="w-full min-h-[44px] py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold shadow-xs flex items-center justify-start gap-2"
                   >
-                    <span className="truncate">{tNav('joinAmanah')}</span>
+                    <span className="truncate">{tNav('joinJiran')}</span>
                     <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </Link>
                 </>

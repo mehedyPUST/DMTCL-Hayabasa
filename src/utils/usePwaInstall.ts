@@ -10,8 +10,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 declare global {
   interface Window {
-    __amanahInstallPrompt?: BeforeInstallPromptEvent | null;
-    __amanahAppInstalled?: boolean;
+    __jiranInstallPrompt?: BeforeInstallPromptEvent | null;
+    __jiranAppInstalled?: boolean;
   }
 }
 
@@ -27,7 +27,7 @@ export function usePwaInstall() {
 
     const nav = window.navigator as Navigator & { standalone?: boolean };
     const standalone =
-      Boolean(window.__amanahAppInstalled) ||
+      Boolean(window.__jiranAppInstalled) ||
       window.matchMedia('(display-mode: standalone)').matches ||
       nav.standalone === true;
     setIsInstalled(standalone);
@@ -45,30 +45,30 @@ export function usePwaInstall() {
     setIsInIframe(framed);
     setCanShowGuide(!standalone);
 
-    if (window.__amanahInstallPrompt) {
-      setDeferredPrompt(window.__amanahInstallPrompt);
+    if (window.__jiranInstallPrompt) {
+      setDeferredPrompt(window.__jiranInstallPrompt);
     }
 
     const syncFromGlobal = () => {
-      if (window.__amanahAppInstalled) {
+      if (window.__jiranAppInstalled) {
         setIsInstalled(true);
         setDeferredPrompt(null);
         setCanShowGuide(false);
         return;
       }
-      setDeferredPrompt(window.__amanahInstallPrompt ?? null);
+      setDeferredPrompt(window.__jiranInstallPrompt ?? null);
     };
 
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       const promptEvent = event as BeforeInstallPromptEvent;
-      window.__amanahInstallPrompt = promptEvent;
+      window.__jiranInstallPrompt = promptEvent;
       setDeferredPrompt(promptEvent);
     };
 
     const handleAppInstalled = () => {
-      window.__amanahAppInstalled = true;
-      window.__amanahInstallPrompt = null;
+      window.__jiranAppInstalled = true;
+      window.__jiranInstallPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
       setCanShowGuide(false);
@@ -81,13 +81,13 @@ export function usePwaInstall() {
       }
     };
 
-    window.addEventListener('amanah:pwa-prompt-updated', syncFromGlobal);
+    window.addEventListener('jiran:pwa-prompt-updated', syncFromGlobal);
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
     displayMedia.addEventListener?.('change', handleDisplayModeChange);
 
     return () => {
-      window.removeEventListener('amanah:pwa-prompt-updated', syncFromGlobal);
+      window.removeEventListener('jiran:pwa-prompt-updated', syncFromGlobal);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
       displayMedia.removeEventListener?.('change', handleDisplayModeChange);
@@ -97,18 +97,18 @@ export function usePwaInstall() {
   const promptInstall = useCallback(async (): Promise<
     'accepted' | 'dismissed' | 'ios' | 'iframe' | 'manual'
   > => {
-    const activePrompt = deferredPrompt || (typeof window !== 'undefined' ? window.__amanahInstallPrompt : null);
+    const activePrompt = deferredPrompt || (typeof window !== 'undefined' ? window.__jiranInstallPrompt : null);
     if (activePrompt) {
       try {
         await activePrompt.prompt();
         const choice = await activePrompt.userChoice;
         if (typeof window !== 'undefined') {
-          window.__amanahInstallPrompt = null;
+          window.__jiranInstallPrompt = null;
         }
         setDeferredPrompt(null);
         if (choice.outcome === 'accepted') {
           if (typeof window !== 'undefined') {
-            window.__amanahAppInstalled = true;
+            window.__jiranAppInstalled = true;
           }
           setIsInstalled(true);
           return 'accepted';
@@ -116,7 +116,7 @@ export function usePwaInstall() {
         return 'dismissed';
       } catch {
         if (typeof window !== 'undefined') {
-          window.__amanahInstallPrompt = null;
+          window.__jiranInstallPrompt = null;
         }
         setDeferredPrompt(null);
         return isInIframe ? 'iframe' : isIOS ? 'ios' : 'manual';

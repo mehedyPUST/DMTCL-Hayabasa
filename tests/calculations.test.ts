@@ -33,7 +33,7 @@ function makeCalculationState(): DatabaseState {
       {
         id: 'u-admin',
         name: 'Pure Admin',
-        email: 'admin@amanahcoop.org',
+        email: 'admin@jirancoop.org',
         passwordHash: 'h1',
         role: 'admin',
         roles: ['admin'],
@@ -44,7 +44,7 @@ function makeCalculationState(): DatabaseState {
       {
         id: 'u-dual',
         name: 'Dual Role Member',
-        email: 'dual@amanahcoop.org',
+        email: 'dual@jirancoop.org',
         passwordHash: 'h2',
         role: 'admin',
         roles: ['admin', 'member'],
@@ -55,7 +55,7 @@ function makeCalculationState(): DatabaseState {
       {
         id: 'u-m2',
         name: 'Bilal Hasan',
-        email: 'bilal@amanahcoop.org',
+        email: 'bilal@jirancoop.org',
         passwordHash: 'h3',
         role: 'member',
         roles: ['member'],
@@ -66,7 +66,7 @@ function makeCalculationState(): DatabaseState {
     ],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       projectStartDate: '2026-01-01',
       monthlySavingAmount: 5000,

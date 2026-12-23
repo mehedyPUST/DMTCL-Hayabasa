@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { usePwaInstall } from '../../utils/usePwaInstall.ts';
 import { ActionModal } from '../forms/ActionModal.tsx';
-import { AmanahLogo } from './AmanahLogo.tsx';
+import { JiranLogo } from './JiranLogo.tsx';
 
 interface PwaInstallButtonProps {
   compact?: boolean;
@@ -123,7 +123,7 @@ export function PwaInstallButton({ compact = false, className = '' }: PwaInstall
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
-                      <AmanahLogo size="sm" className="w-9 h-9 rounded-xl" decorative />
+                      <JiranLogo size="sm" className="w-9 h-9 rounded-xl" decorative />
                       <div>
                         <h3
                           id="pwa-install-guide-title"

@@ -37,7 +37,7 @@ import { buildBellAlerts } from '../src/utils/notificationAlerts.ts';
 
 const ALL_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
-  'my-amanah',
+  'my-jiran',
   'monthly-savings',
   'qard-hasan',
   'transaction-history',
@@ -121,7 +121,7 @@ function createVaultForUser(user: PublicUser): DatabaseState {
     ],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 50000,
@@ -174,13 +174,13 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
           'voting',
           'transaction-history',
         ],
-        expectedDenied: ['my-amanah', 'monthly-savings', 'qard-hasan'],
+        expectedDenied: ['my-jiran', 'monthly-savings', 'qard-hasan'],
       },
       {
         role: 'shura_member',
         expectedAllowed: [
           'fund-overview',
-          'my-amanah',
+          'my-jiran',
           'monthly-savings',
           'qard-hasan',
           'committee-desk',
@@ -193,7 +193,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         role: 'accounts_committee',
         expectedAllowed: [
           'fund-overview',
-          'my-amanah',
+          'my-jiran',
           'monthly-savings',
           'qard-hasan',
           'committee-desk',
@@ -206,7 +206,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         role: 'bank_holder',
         expectedAllowed: [
           'fund-overview',
-          'my-amanah',
+          'my-jiran',
           'monthly-savings',
           'qard-hasan',
           'committee-desk',
@@ -218,7 +218,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         role: 'member',
         expectedAllowed: [
           'fund-overview',
-          'my-amanah',
+          'my-jiran',
           'monthly-savings',
           'qard-hasan',
           'voting',
@@ -281,7 +281,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     ).toMatchObject({ section: 'committee-desk', wasRedirected: false });
 
     expect(
-      normalizeRequestedDashboardSection('my-amanah', null, adminAccess)
+      normalizeRequestedDashboardSection('my-jiran', null, adminAccess)
     ).toMatchObject({ section: 'fund-overview', wasRedirected: true });
     expect(
       normalizeRequestedDashboardSection('monthly-savings', null, adminAccess)
@@ -300,15 +300,15 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(
       normalizeRequestedDashboardSection('monthly-savings', null, memberAccess)
     ).toMatchObject({
-      section: 'my-amanah',
-      myAmanahTab: 'savings',
+      section: 'my-jiran',
+      myJiranTab: 'savings',
       wasRedirected: false,
     });
     expect(
       normalizeRequestedDashboardSection('quard-hasan', null, memberAccess)
     ).toMatchObject({
-      section: 'my-amanah',
-      myAmanahTab: 'qard-hasan',
+      section: 'my-jiran',
+      myJiranTab: 'qard-hasan',
       wasRedirected: false,
     });
   });
@@ -400,7 +400,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const resolvedBank = resolveMemberMobileOverviewIcons({
       userIcons: null,
       coopIcons: {
-        services: ['member-registry', 'committee-desk', 'approval-queues', 'my-amanah'],
+        services: ['member-registry', 'committee-desk', 'approval-queues', 'my-jiran'],
         more: ['review-qard-hasan', 'verify-savings', 'site-settings'],
       },
       isManager: true,
@@ -587,9 +587,9 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(resolveSectionAlias('email-queue', { isAdmin: true })).toBe('site-settings');
     expect(resolveSectionAlias('ballot', { isAdmin: false })).toBe('voting');
     expect(resolveSectionAlias('notification', { isAdmin: false })).toBe('notifications');
-    expect(resolveSectionAlias('qard-hasan', { isAdmin: false })).toBe('my-amanah');
+    expect(resolveSectionAlias('qard-hasan', { isAdmin: false })).toBe('my-jiran');
     expect(resolveSectionAlias('qard-hasan', { isAdmin: true })).toBe('qard-hasan');
-    expect(resolveSectionAlias('quard-hasan', { isAdmin: false })).toBe('my-amanah');
+    expect(resolveSectionAlias('quard-hasan', { isAdmin: false })).toBe('my-jiran');
     expect(resolveSectionAlias('nonexistent-page', { isAdmin: false })).toBeNull();
     expect(resolveSectionAlias(null, { isAdmin: false })).toBeNull();
 
@@ -599,11 +599,11 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     const bankAccess = resolveRoleAccessForSessionRole('bank_holder');
     const adminAccess = resolveRoleAccessForSessionRole('admin');
 
-    expect(canActiveRoleOpenSection('my-amanah', memberAccess)).toBe(true);
-    expect(canActiveRoleOpenSection('my-amanah', shuraAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('my-amanah', accountsAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('my-amanah', bankAccess)).toBe(false);
-    expect(canActiveRoleOpenSection('my-amanah', adminAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-jiran', memberAccess)).toBe(true);
+    expect(canActiveRoleOpenSection('my-jiran', shuraAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-jiran', accountsAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-jiran', bankAccess)).toBe(false);
+    expect(canActiveRoleOpenSection('my-jiran', adminAccess)).toBe(false);
 
     expect(canActiveRoleOpenSection('voting', shuraAccess)).toBe(true);
     expect(canActiveRoleOpenSection('voting', accountsAccess)).toBe(false);
@@ -621,7 +621,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(canActiveRoleOpenSection('committees', bankAccess)).toBe(false);
     expect(getAllowedSessionRolesForSection('committees')).toEqual(['admin', 'member']);
 
-    expect(getAllowedSessionRolesForSection('my-amanah')).toEqual(['member']);
+    expect(getAllowedSessionRolesForSection('my-jiran')).toEqual(['member']);
     expect(getAllowedSessionRolesForSection('site-settings')).toEqual(['admin']);
     expect(getAllowedSessionRolesForSection('site-activity')).toEqual(['admin']);
     expect(getAllowedSessionRolesForSection('member-registry')).toEqual(['admin']);

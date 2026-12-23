@@ -46,7 +46,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
     {
       id: 'adm-1',
       name: 'System Admin',
-      email: 'admin@amanah.test',
+      email: 'admin@jiran.test',
       memberCode: 'ADMIN-1',
       role: 'admin',
       status: 'active',
@@ -56,7 +56,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
     {
       id: 'mem-1',
       name: 'Tariq Mahmud',
-      email: 'tariq@amanah.test',
+      email: 'tariq@jiran.test',
       memberCode: 'AC001',
       role: 'member',
       status: 'active',
@@ -66,7 +66,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
     {
       id: 'mem-2',
       name: 'Sadia Afrin',
-      email: 'sadia@amanah.test',
+      email: 'sadia@jiran.test',
       memberCode: 'AC002',
       role: 'member',
       status: 'active',

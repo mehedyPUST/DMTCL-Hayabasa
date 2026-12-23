@@ -70,12 +70,12 @@ type RegistryModalState =
       details?: ActionModalDetailItem[];
     };
 
-function suggestNextAmanahMemberId(list: MemberSummary[]): string {
+function suggestNextJiranMemberId(list: MemberSummary[]): string {
   let maxNum = 0;
   for (const m of list) {
     if (m.status === 'pending_approval') continue;
     const code = m.activationCredentials?.memberCode || m.memberCode;
-    const match = code.match(/(?:AMANAH-)?AC-?(\d+)$/i) || code.match(/(\d+)$/);
+    const match = code.match(/(?:JIRAN-)?AC-?(\d+)$/i) || code.match(/(\d+)$/);
     if (match) {
       const n = Number(match[1]);
       if (Number.isFinite(n) && n > maxNum) maxNum = n;
@@ -253,14 +253,14 @@ export function MemberRegistrySection({
     const handleGlobalRefresh = () => {
       void loadMembers();
     };
-    window.addEventListener('amanah:refresh', handleGlobalRefresh);
+    window.addEventListener('jiran:refresh', handleGlobalRefresh);
     return () => {
-      window.removeEventListener('amanah:refresh', handleGlobalRefresh);
+      window.removeEventListener('jiran:refresh', handleGlobalRefresh);
     };
   }, [loadMembers]);
 
   function confirmApprovePendingMember(member: MemberSummary) {
-    const suggestedCode = suggestNextAmanahMemberId(members);
+    const suggestedCode = suggestNextJiranMemberId(members);
     setModal({
       mode: 'confirm',
       tone: 'emerald',
@@ -431,7 +431,7 @@ export function MemberRegistrySection({
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-6"
     >
-      <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+      <section className="jiran-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
             <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -498,7 +498,7 @@ export function MemberRegistrySection({
       ) : (
       <div className="space-y-6">
           {isAdmin && pendingProfileRequests.length > 0 && (
-            <section className="amanah-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="jiran-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div>
                 <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
                   <ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />

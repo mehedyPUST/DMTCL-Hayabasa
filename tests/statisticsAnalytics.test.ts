@@ -60,7 +60,7 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
   return {
     config: {
       id: 'cfg-1',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       monthlySavingAmount: 2000,
       maxQardHasanAmount: 50000,
@@ -77,7 +77,7 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
     daysUntilMaturity: 365,
     treasury: {
       totalSavingsPool: 100000,
-      amanahHeight: 100000,
+      jiranHeight: 100000,
       currentBalance: 75000,
       qardHasanTotalCurrent: 25000,
       totalQardHasansDisbursed: 40000,

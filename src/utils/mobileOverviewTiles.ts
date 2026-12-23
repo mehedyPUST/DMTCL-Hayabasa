@@ -7,7 +7,7 @@ export type MobileMemberTileNavKey =
   | 'savings'
   | 'qardHasan'
   | 'requestQardHasan'
-  | 'myAmanah'
+  | 'myJiran'
   | 'members'
   | 'balanceSheet'
   | 'transactions'
@@ -81,8 +81,8 @@ const MEDALLION_CRIMSON_ICON = 'text-rose-700 mdb-icon-rose';
 export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
   // Personal member hub & direct actions
   {
-    id: 'my-amanah',
-    navKey: 'myAmanah',
+    id: 'my-jiran',
+    navKey: 'myJiran',
     memberOnly: true,
     iconBgClass: MEDALLION_TEAL_BG,
     iconColorClass: MEDALLION_TEAL_ICON,
@@ -289,7 +289,7 @@ const ADMIN_VALID_IDS = new Set<MobileMemberTileId>(
 export const DEFAULT_MOBILE_MEMBER_OVERVIEW_ICONS: MobileMemberOverviewIconsConfig = {
   services: [
     // Row 1: Personal hub, ledger, balance sheet & chart-first analytics
-    'my-amanah',
+    'my-jiran',
     'transaction-history',
     'balance-sheet',
     'statistics',

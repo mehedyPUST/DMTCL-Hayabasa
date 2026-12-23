@@ -295,8 +295,8 @@ function MfsGridTileButton({
               aria-hidden="true"
               className={`absolute inset-0 rounded-full pointer-events-none ${
                 tile.badgeBlink === 'red'
-                  ? 'bg-red-500 amanah-blink-ring-urgent'
-                  : 'bg-amber-500 amanah-blink-ring'
+                  ? 'bg-red-500 jiran-blink-ring-urgent'
+                  : 'bg-amber-500 jiran-blink-ring'
               }`}
             />
           )}
@@ -721,8 +721,8 @@ export function MobileDashboardHome({
     'request-qard-hasan': makeTile('request-qard-hasan', tNav('requestQardHasan'), () =>
       onOpenQardHasanModal ? onOpenQardHasanModal() : onNavigate('qard-hasan')
     ),
-    'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah'), {
-      badge: isCommitteeMember ? pendingBadgeCount('my-amanah') : 0,
+    'my-jiran': makeTile('my-jiran', tNav('myJiran'), () => onNavigate('my-jiran'), {
+      badge: isCommitteeMember ? pendingBadgeCount('my-jiran') : 0,
     }),
     members: makeTile('members', tNav('members'), () => onNavigate('members')),
     'balance-sheet': makeTile('balance-sheet', tNav('balanceSheet'), () =>
@@ -884,7 +884,7 @@ export function MobileDashboardHome({
           whileTap={{ scale: 0.985 }}
           transition={MFS_TAP_SPRING}
           onClick={() =>
-            onNavigate(personal.dueSavingAmount > 0 ? 'monthly-savings' : 'my-amanah')
+            onNavigate(personal.dueSavingAmount > 0 ? 'monthly-savings' : 'my-jiran')
           }
           className={`w-full min-h-[50px] px-3.5 py-2.5 rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.04] shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
             personal.dueSavingAmount > 0
@@ -1145,7 +1145,7 @@ export function MobileDashboardHome({
             onClick={() => onNavigate('balance-sheet')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
-            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-emerald border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
+            className="min-h-[104px] p-3.5 rounded-2xl jiran-card-emerald border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -1157,7 +1157,7 @@ export function MobileDashboardHome({
             </div>
             <div className="space-y-1 w-full">
               <div className="font-mono text-[15px] font-bold tabular-nums text-emerald-700 dark:text-[#00ED64]">
-                {formatMoney(treasury.amanahHeight, ccy)}
+                {formatMoney(treasury.jiranHeight, ccy)}
               </div>
               <div className="h-1 w-full rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
                 <div
@@ -1179,7 +1179,7 @@ export function MobileDashboardHome({
             onClick={() => onNavigate('transaction-history')}
             whileTap={{ scale: 0.96, y: 1.5 }}
             transition={MFS_TAP_SPRING}
-            className="min-h-[104px] p-3.5 rounded-2xl amanah-card-sky border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
+            className="min-h-[104px] p-3.5 rounded-2xl jiran-card-sky border shadow-[0_4px_16px_-10px_rgba(15,23,42,0.1)] dark:shadow-[0_6px_18px_-10px_rgba(0,10,15,0.6)] active:shadow-inner flex flex-col justify-between text-left transition-colors cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2 w-full">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-300">

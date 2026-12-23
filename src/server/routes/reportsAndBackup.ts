@@ -398,7 +398,7 @@ async function dispatchMonthlyPdfReport(options: {
     monthKey: summary.monthKey,
     fundName: summary.fundName,
     currency: summary.currency,
-    amanahHeight: summary.amanahHeight,
+    jiranHeight: summary.jiranHeight,
     currentBalance: summary.currentBalance,
     monthlyCollected: summary.monthSavingsCollected,
     activeQardHasanTotal: summary.activeQardHasanTotal,

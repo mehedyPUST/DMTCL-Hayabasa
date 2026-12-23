@@ -205,13 +205,13 @@ export function ActiveMembersView({
     const handleGlobalRefresh = () => {
       void loadDirectory(true);
     };
-    window.addEventListener('amanah:refresh', handleGlobalRefresh);
+    window.addEventListener('jiran:refresh', handleGlobalRefresh);
     const unsubscribe = subscribeRealtimeEvents({
       'members:updated': handleGlobalRefresh,
       'committee:updated': handleGlobalRefresh,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', handleGlobalRefresh);
+      window.removeEventListener('jiran:refresh', handleGlobalRefresh);
       unsubscribe();
     };
   }, [loadDirectory]);
@@ -482,7 +482,7 @@ export function ActiveMembersView({
       className="space-y-5"
     >
       {/* 1. Directory Header & Cooperative Roster Summary */}
-      <section className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-5">
+      <section className="jiran-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center gap-2 text-xs font-medium text-sky-700 dark:text-sky-300">
@@ -595,7 +595,7 @@ export function ActiveMembersView({
       </section>
 
       {/* 2. Search, Governance Filters, Sort & View Controls */}
-      <section className="amanah-card-slate rounded-2xl border p-3.5 sm:p-4 space-y-3">
+      <section className="jiran-card-slate rounded-2xl border p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="relative flex-1 lg:max-w-sm">
             <Search
@@ -729,7 +729,7 @@ export function ActiveMembersView({
       {/* 3. Directory Content: Loading / Empty / Cards / Table */}
       {loading ? (
         viewMode === 'table' ? (
-          <section className="hidden lg:block amanah-card-slate rounded-2xl border p-5 space-y-3">
+          <section className="hidden lg:block jiran-card-slate rounded-2xl border p-5 space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="grid grid-cols-12 gap-4 items-center py-2">
                 <div className="col-span-4 flex items-center gap-3">
@@ -756,7 +756,7 @@ export function ActiveMembersView({
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="amanah-card-slate rounded-2xl border p-4 sm:p-5 space-y-4"
+                className="jiran-card-slate rounded-2xl border p-4 sm:p-5 space-y-4"
               >
                 <div className="flex items-start gap-3">
                   <Skeleton width={44} height={44} borderRadius={12} />
@@ -818,14 +818,14 @@ export function ActiveMembersView({
                 .filter(Boolean)
                 .join(' · ');
               const memberCardSurfaceClass = m.seats.isShura
-                ? 'amanah-card-emerald'
+                ? 'jiran-card-emerald'
                 : m.seats.isAccounts
-                  ? 'amanah-card-teal'
+                  ? 'jiran-card-teal'
                   : m.seats.isBankHolder
-                    ? 'amanah-card-sky'
+                    ? 'jiran-card-sky'
                     : m.isAdminRole
-                      ? 'amanah-card-violet'
-                      : 'amanah-card-slate';
+                      ? 'jiran-card-violet'
+                      : 'jiran-card-slate';
 
               return (
                 <article
@@ -1000,7 +1000,7 @@ export function ActiveMembersView({
 
           {/* Desktop Ledger Table View (lg+ when viewMode === 'table') */}
           {viewMode === 'table' && (
-            <section className="hidden lg:block amanah-card-slate rounded-2xl border overflow-hidden">
+            <section className="hidden lg:block jiran-card-slate rounded-2xl border overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>

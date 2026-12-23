@@ -609,12 +609,12 @@ export function BalanceSheetMemberModal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/35 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
                   <div className="px-3.5 py-2.5 flex items-center justify-between sm:block gap-2">
                     <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                      {tSheet('cardNetAmanahBalance')}
+                      {tSheet('cardNetJiranBalance')}
                     </span>
                     {(() => {
                       const netBalance =
-                        typeof row.netAmanahBalance === 'number'
-                          ? row.netAmanahBalance
+                        typeof row.netJiranBalance === 'number'
+                          ? row.netJiranBalance
                           : round2(
                               row.thisMonthSummary.savingAmount -
                                 row.thisMonthSummary.dueHasanaAmount

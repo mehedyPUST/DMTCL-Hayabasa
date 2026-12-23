@@ -1,4 +1,4 @@
-# Amanah
+# Jiran
 
 An encrypted, Shariah-governed cooperative fund management and member community platform built with **Next.js 16 (App Router)**, **Express 5**, **TypeScript**, and **Tailwind CSS v4**. Members contribute monthly via Bank or Mobile Financial Services (MFS), track repayment schedules and participation streaks, democratically vote on 0% interest **Qard Hasan** loans using an anonymized 2/3 supermajority quorum, collaborate in a moderated **Community** hub with encrypted 1-on-1 messaging, and transition accumulated capital into vetted Halal real-economy investments upon reaching a pre-specified maturity date.
 
@@ -10,7 +10,7 @@ An encrypted, Shariah-governed cooperative fund management and member community 
 - **Scrollspy Landing Page (`/`)**: Combines `#overview` (`Hero`), `#architecture` (`About`), and `#governance-charter` (`Rules`) into a single scrollable public experience with `IntersectionObserver` scrollspy underline tracking and smooth click-to-scroll navigation. Dedicated `/about` and `/rules` routes remain available alongside `/login` and `/signup`.
 - **2-Stage Google Sign-In + Progressive KYC (`/login`, `/signup`)**:
   - Clicking **Continue with Google** authenticates via Firebase Auth (`email` and `profile` scopes only—isolated from admin Google Workspace scopes) and verifies the RS256 ID token server-side (`POST /api/auth/google`).
-  - **Approved Active Members** receive an `amanah_session` HttpOnly JWT cookie and enter `/dashboard`.
+  - **Approved Active Members** receive an `jiran_session` HttpOnly JWT cookie and enter `/dashboard`.
   - **Pending or Suspended Accounts** are blocked (`403`) with clear status messaging.
   - **New Applicants** receive a signed `20m` onboarding token and transition to `/signup?mode=google` with Full Name pre-filled, verified email locked, and optional backup password—while all cooperative KYC fields remain mandatory.
 - **Extended Application & Document Uploads**:
@@ -49,7 +49,7 @@ Central Balance = (+ Approved Contributions) − (Approved / Active Loans) + (Ve
 - **SHA-256 Hash-Chained Audit Log**: Every mutating operation appends an immutable, non-editable cryptographic entry linking `prevHash -> entryHash` with per-block SHA-256 verification and before/after diffs for administrative changes.
 - **Automated Overdue Scheduler**: Background sweep checks active loan installment deadlines on startup and hourly intervals, marking past-due items `overdue` and dispatching single-send reminder alerts.
 - **ImageKit.io Cloud Media Storage (`/api/upload`, `/api/admin/constitution`, `/api/uploads/:filename`)**: Accepts both PDF documents (`application/pdf` with `%PDF-` header validation) and photos (`PNG`, `JPG`, `WEBP`, `GIF`) up to `10 MB`, automatically renaming every upload to a clean semantic filename (e.g. `member-signed-agreement-bilal-hasan-YYYY-MM-DD-<hex>.pdf`, `contribution-receipt-ac-002-2026-11-YYYY-MM-DD-<hex>.png`, `cooperative-constitution-...pdf`) and organizing assets into semantic ImageKit.io subfolders (`governance`, `kyc`, `receipts`, `community`, `documents`) with automatic local vault fallback when omitted.
-- **Dual Persistence Engine**: Connects to **MongoDB Atlas** (`amanah_coop`) with startup indexes and atomic `bulkWrite`/`deleteMany` sync when `MONGODB_URI` is configured, or falls back seamlessly to an encrypted local JSON vault (`data/amanah-database.json`) serialized via a promise write queue.
+- **Dual Persistence Engine**: Connects to **MongoDB Atlas** (`jiran_coop`) with startup indexes and atomic `bulkWrite`/`deleteMany` sync when `MONGODB_URI` is configured, or falls back seamlessly to an encrypted local JSON vault (`data/jiran-database.json`) serialized via a promise write queue.
 
 ---
 
@@ -144,10 +144,10 @@ Copy `.env.example` to `.env` and configure values as needed:
 IMAGEKIT_PRIVATE_KEY= # ImageKit.io Private API Key (server-side PDF & photo uploads)
 IMAGEKIT_PUBLIC_KEY=  # Optional ImageKit.io Public Key reference
 IMAGEKIT_URL_ENDPOINT= # Optional ImageKit.io URL Endpoint (e.g. https://ik.imagekit.io/your_id)
-IMAGEKIT_FOLDER=      # Optional destination folder inside ImageKit.io (defaults to /amanah)
+IMAGEKIT_FOLDER=      # Optional destination folder inside ImageKit.io (defaults to /jiran)
 ENCRYPTION_KEY=       # Optional 64-char hex key for AES-256-GCM encryption (falls back to SHA-256 of JWT_SECRET)
 JWT_SECRET=           # Secret for signing HttpOnly JWT session cookies & onboarding tokens
-MONGODB_URI=          # Optional MongoDB Atlas URI (falls back to data/amanah-database.json if omitted)
+MONGODB_URI=          # Optional MongoDB Atlas URI (falls back to data/jiran-database.json if omitted)
 IMGBB_API_KEY=        # Optional legacy image-only fallback key when ImageKit.io is not configured
 GEMINI_API_KEY=       # Optional server-side Gemini API key (enables AI receipt slip extraction)
 FIREBASE_PROJECT_ID=  # Optional override for firebase-applet-config.json projectId
@@ -159,11 +159,11 @@ FIREBASE_PROJECT_ID=  # Optional override for firebase-applet-config.json projec
 
 ## Export Policy
 
-Amanah provides transparent, self-service and assisted record exports so every cooperative member can obtain an accurate summary of their contributions, Qard Hasan loan repayments, and cooperative equity for personal accounting, Zakat calculation, or external verification.
+Jiran provides transparent, self-service and assisted record exports so every cooperative member can obtain an accurate summary of their contributions, Qard Hasan loan repayments, and cooperative equity for personal accounting, Zakat calculation, or external verification.
 
 ### 1. Member Self-Service Exports (Personal Records)
 Active authenticated members can download their personal financial records anytime from **Dashboard -> Transaction History**:
-- **CSV Ledger Summary (`Export CSV`)**: Downloads a UTF-8 spreadsheet (`amanah-transactions-YYYY-MM-DD.csv`) scoped to your current filters (type, status, and search query). Columns include transaction type, member code/name, description, billing or due period, submission/verification timestamp, payment channel/provider, reference ID, status, and amount.
+- **CSV Ledger Summary (`Export CSV`)**: Downloads a UTF-8 spreadsheet (`jiran-transactions-YYYY-MM-DD.csv`) scoped to your current filters (type, status, and search query). Columns include transaction type, member code/name, description, billing or due period, submission/verification timestamp, payment channel/provider, reference ID, status, and amount.
 - **PDF Financial Statement (`Download PDF Statement`)**: Generates an itemized A4 statement summarizing your approved monthly contributions, active loan balance, verified installment repayments, and chronological ledger entries.
 - **Annual Zakat & Equity Statement (`Zakat & Equity PDF`)**: Generates an annual cooperative equity summary showing paid-in contributions, distributed post-maturity Halal profit dividends, outstanding Qard Hasan liabilities, net cooperative equity, and an indicative `2.5%` Zakat reference calculation.
 
@@ -195,11 +195,11 @@ If a member cannot access the self-service dashboard (for example, following acc
 
 ## Development History
 
-Chronological summary of major engineering milestones across the **Amanah** cooperative platform:
+Chronological summary of major engineering milestones across the **Jiran** cooperative platform:
 
 1. **Foundation & Security-First Monolith (`Next.js 16` + `Express` + Cryptographic Vault)**
    - Unified Next.js App Router frontend and Express API server on port `3000` with security headers, rate-limited endpoints (`rateLimit.ts`), and HttpOnly JWT cookie sessions (`auth.ts`).
-   - Added AES-256-GCM field-level encryption for sensitive KYC records, Bank/MFS transaction IDs, and disbursement accounts (`crypto.ts`), alongside dual persistence via MongoDB Atlas (`amanah_coop`) and promise-queued encrypted local JSON storage (`db.ts`).
+   - Added AES-256-GCM field-level encryption for sensitive KYC records, Bank/MFS transaction IDs, and disbursement accounts (`crypto.ts`), alongside dual persistence via MongoDB Atlas (`jiran_coop`) and promise-queued encrypted local JSON storage (`db.ts`).
 2. **Public Scrollspy Landing, Navigation & Admin-Gated KYC Onboarding**
    - Built the public single-page scrollspy landing experience (`Hero`, `About`, `Rules` with dedicated `/about` and `/rules` routes) and auth-aware `Navbar` (showing `Home · About · Rules · Dashboard · Sign Out` for authenticated users and `Home · About · Rules · Join` for visitors).
    - Implemented KYC application registration (`SignUpForm`) with NID, permanent/present addresses, reference member validation, photo & agreement uploads, and an Admin Onboarding Queue (`PendingRegistrationsView`) with full KYC inspection, Approve/Reject actions, and `AdminUserManagementPanel` RBAC lifecycle controls.
@@ -215,7 +215,7 @@ Chronological summary of major engineering milestones across the **Amanah** coop
    - Consolidated cooperative oversight into `MemberRegistrySection`, `ManagerDeskView`, `AdminSiteSettingsView`, `HalalProjectsView` (post-maturity pro-rata profit distributions), and `GoogleSheetSyncCard` for 7-tab Google Sheets & Gmail sync.
 6. **Community Hub, Direct Messages & Cooperative Expansion (VISION-36)**
    - Built `CommunityView` supporting categorized posts, image attachments, multi-reactions, threaded comments, interactive single/multi-choice `CommunityPoll`s, `@mention` autocomplete/alerts, and AES-256-GCM encrypted 1-on-1 Direct Messages.
-   - Added 2-stage Firebase Google Sign-In (`googleAuth.ts`) feeding progressive KYC (`/signup?mode=google`), Nominee registration & share-percentage validation (`NomineeDetailsList`), `ManagerCycleView` & `ManagerRotationTimeline` round-robin tenure scheduling, `MyAmanahView`, `MemberPublicProfileView`, Gemini AI payment slip OCR extraction (`geminiService.ts`), and RFC 6238 TOTP Two-Factor Authentication (`totp.ts`).
+   - Added 2-stage Firebase Google Sign-In (`googleAuth.ts`) feeding progressive KYC (`/signup?mode=google`), Nominee registration & share-percentage validation (`NomineeDetailsList`), `ManagerCycleView` & `ManagerRotationTimeline` round-robin tenure scheduling, `MyJiranView`, `MemberPublicProfileView`, Gemini AI payment slip OCR extraction (`geminiService.ts`), and RFC 6238 TOTP Two-Factor Authentication (`totp.ts`).
 7. **ImageKit.io Storage for User-Uploaded PDFs & Photos**
    - Migrated media storage to `src/server/mediaStorageService.ts` using ImageKit.io Upload API v1 (`IMAGEKIT_PRIVATE_KEY`, optional `IMAGEKIT_FOLDER`) with automatic local vault disk fallback.
    - Upgraded KYC Agreement Paper uploads, Contribution receipt uploads, Loan repayment slips, and Gemini AI receipt extraction to store and preview both **PDF documents** (`application/pdf` with `%PDF-` signature validation) and **photos** cleanly across `SignUpForm`, `MemberProfile`, `PendingRegistrationsView`, `MemberRegistrySection`, `AdminReportsView`, `ContributionsView`, `LoansView`, and `CommunityView`.

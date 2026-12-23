@@ -94,7 +94,7 @@ function VoteDeadlineCountdown({ deadlineIso }: CountdownProps) {
 }
 
 const SURFACE_CARD =
-  'amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl transition-all duration-200';
+  'jiran-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl transition-all duration-200';
 const INPUT_BASE =
   'w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600/60 transition-colors';
 
@@ -854,7 +854,7 @@ export function VotingView({
       className="space-y-5"
     >
       {/* Unified Header + Executive Governance KPI Strip */}
-      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl overflow-hidden transition-all duration-200">
+      <section className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/5 rounded-2xl overflow-hidden transition-all duration-200">
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -1138,7 +1138,7 @@ export function VotingView({
       {isAdmin && (
         <div
           role="note"
-          className="amanah-card-sky backdrop-blur-xl px-4 py-3 rounded-xl border text-xs text-sky-900 dark:text-sky-100 flex items-center gap-2.5"
+          className="jiran-card-sky backdrop-blur-xl px-4 py-3 rounded-xl border text-xs text-sky-900 dark:text-sky-100 flex items-center gap-2.5"
         >
           <Lock className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" aria-hidden="true" />
           <span>
@@ -1151,7 +1151,7 @@ export function VotingView({
       {!isVerifiedMember && !isAdmin && (
         <div
           role="alert"
-          className="amanah-card-amber backdrop-blur-xl px-4 py-3 rounded-xl border text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
+          className="jiran-card-amber backdrop-blur-xl px-4 py-3 rounded-xl border text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5"
         >
           <ShieldAlert className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden="true" />
           <span>
@@ -1383,10 +1383,10 @@ export function VotingView({
                             key={qardHasan.id}
                             className={`${
                               votingOpen
-                                ? 'amanah-card-amber'
+                                ? 'jiran-card-amber'
                                 : isRevealed || qardHasan.status === 'approved_pending_disbursement'
-                                  ? 'amanah-card-emerald'
-                                  : 'amanah-card-slate'
+                                  ? 'jiran-card-emerald'
+                                  : 'jiran-card-slate'
                             } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200`}
                           >
                             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_312px] gap-6 items-start">
@@ -1815,7 +1815,7 @@ export function VotingView({
                         return (
                           <article
                             key={poll.id}
-                            className="amanah-card-violet backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200"
+                            className="jiran-card-violet backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200"
                           >
                             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_312px] gap-6 items-start">
                               {/* Left: Poll Context */}
@@ -2180,7 +2180,7 @@ export function VotingView({
                           return (
                             <article
                               key={proj.id}
-                              className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200"
+                              className="jiran-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200"
                             >
                               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_312px] gap-6 items-start">
                                 <div className="space-y-3 min-w-0">

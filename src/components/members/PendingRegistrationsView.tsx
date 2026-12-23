@@ -365,7 +365,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
       className="space-y-6"
     >
       {/* Header & Controls */}
-      <section className="amanah-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200">
+      <section className="jiran-card-amber backdrop-blur-xl border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-all duration-200">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -470,7 +470,7 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
           ))}
         </div>
       ) : registrations.length === 0 ? (
-        <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-8 text-center space-y-2 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="jiran-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-8 text-center space-y-2 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
           <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
           </div>
@@ -526,8 +526,8 @@ export function PendingRegistrationsView({ user, onRefresh }: PendingRegistratio
             const cardHueClass = isAwaitingActivation
               ? 'bg-white/95 dark:bg-slate-900/92 border-teal-200/85 dark:border-teal-800/60'
               : idx % 2 === 0
-                ? 'amanah-card-emerald border-emerald-200/85 dark:border-emerald-800/60'
-                : 'amanah-card-amber border-amber-200/85 dark:border-amber-800/60';
+                ? 'jiran-card-emerald border-emerald-200/85 dark:border-emerald-800/60'
+                : 'jiran-card-amber border-amber-200/85 dark:border-amber-800/60';
 
             return (
               <article

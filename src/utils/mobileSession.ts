@@ -1,6 +1,6 @@
 'use client';
 
-const MOBILE_BROWSE_KEY = 'amanah_mobile_browse';
+const MOBILE_BROWSE_KEY = 'jiran_mobile_browse';
 
 export function isMobileViewport(): boolean {
   if (typeof window === 'undefined') return false;

@@ -22,7 +22,7 @@ describe('centralAccount helpers', () => {
     const cleaned = sanitizeCentralAccountConfig({
       channel: 'bank',
       bankOrProvider: '  Islami Bank Bangladesh  ',
-      accountName: '  Amanah  Fund ',
+      accountName: '  Jiran  Fund ',
       accountNumber: '2050123456789',
       branch: 'Motijheel',
       routingNumber: '125270001',
@@ -31,7 +31,7 @@ describe('centralAccount helpers', () => {
     expect(cleaned).toEqual({
       channel: 'bank',
       bankOrProvider: 'Islami Bank Bangladesh',
-      accountName: 'Amanah Fund',
+      accountName: 'Jiran Fund',
       accountNumber: '2050123456789',
       branch: 'Motijheel',
       routingNumber: '125270001',
@@ -43,7 +43,7 @@ describe('centralAccount helpers', () => {
       areCentralAccountsEqual(cleaned, {
         channel: 'bank',
         bankOrProvider: 'Islami Bank Bangladesh',
-        accountName: 'Amanah Fund',
+        accountName: 'Jiran Fund',
         accountNumber: '2050123456789',
         branch: 'Motijheel',
         routingNumber: '125270001',

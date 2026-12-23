@@ -12,7 +12,7 @@ import {
 } from './shared.ts';
 
 export const UPLOADS_DIR = process.env.VERCEL
-  ? path.join(os.tmpdir(), 'amanah-data', 'uploads')
+  ? path.join(os.tmpdir(), 'jiran-data', 'uploads')
   : path.resolve(process.cwd(), 'data', 'uploads');
 
 export const ALLOWED_LOCAL_UPLOAD_TYPES: Record<string, string> = {

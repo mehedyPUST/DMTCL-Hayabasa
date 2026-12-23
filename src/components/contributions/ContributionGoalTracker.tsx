@@ -40,7 +40,7 @@ interface SavingGoalTrackerProps {
 }
 
 function getGoalStorageKey(userId: string, year: number): string {
-  return `amanah_yearly_goal_${userId}_${year}`;
+  return `jiran_yearly_goal_${userId}_${year}`;
 }
 
 export function SavingGoalTracker({
@@ -202,7 +202,7 @@ export function SavingGoalTracker({
   if (loading) {
     return (
       <div className="space-y-4 sm:space-y-5">
-        <div className="amanah-card-teal border rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="jiran-card-teal border rounded-2xl p-4 sm:p-5 space-y-3">
           <Skeleton height={44} borderRadius={12} />
           <Skeleton height={36} borderRadius={12} />
         </div>
@@ -233,12 +233,12 @@ export function SavingGoalTracker({
 
   const statusCardHue =
     currentMonthSummary.state === 'paid'
-      ? 'amanah-card-emerald'
+      ? 'jiran-card-emerald'
       : currentMonthSummary.state === 'pending'
-        ? 'amanah-card-amber'
+        ? 'jiran-card-amber'
         : currentMonthSummary.state === 'rejected'
-          ? 'amanah-card-rose'
-          : 'amanah-card-teal';
+          ? 'jiran-card-rose'
+          : 'jiran-card-teal';
 
   const statusIconTone =
     currentMonthSummary.state === 'paid'
@@ -405,7 +405,7 @@ export function SavingGoalTracker({
 
       {/* Card Group 2: 4-Card Annual Goal Metrics */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+        <div className="jiran-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
             <span className="truncate">{t('verifiedSavedYear', { year: selectedYear })}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
@@ -430,7 +430,7 @@ export function SavingGoalTracker({
           </div>
         </div>
 
-        <div className="amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+        <div className="jiran-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
             <span className="truncate">{t('yearlySavingsGoal')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-sky-100/85 dark:bg-sky-500/15 border border-sky-200/80 dark:border-sky-500/30 flex items-center justify-center shrink-0">
@@ -445,7 +445,7 @@ export function SavingGoalTracker({
           </div>
         </div>
 
-        <div className="amanah-card-amber border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+        <div className="jiran-card-amber border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-amber-800 dark:text-amber-300">
             <span className="truncate">{t('pendingReview')}</span>
             <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-amber-100/85 dark:bg-amber-500/15 border border-amber-200/80 dark:border-amber-500/30 flex items-center justify-center shrink-0">
@@ -462,7 +462,7 @@ export function SavingGoalTracker({
           </div>
         </div>
 
-        <div className="amanah-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
+        <div className="jiran-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4.5 transition-all duration-200">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
             <span className="truncate">
               {trackerData.surplusAmount > 0 ? t('goalExceededBy') : t('remainingToGoal')}

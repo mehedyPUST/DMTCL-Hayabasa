@@ -82,7 +82,7 @@ export function registerTotpChallengeHandler(handler: TotpChallengeHandler | nul
 function getClientLocaleHeader(): 'en' | 'bn' {
   if (typeof window === 'undefined') return 'bn';
   try {
-    const saved = window.localStorage.getItem('amanah_locale');
+    const saved = window.localStorage.getItem('jiran_locale');
     if (saved === 'bn' || saved === 'en') return saved;
   } catch {
     // ignore storage access errors
@@ -90,10 +90,10 @@ function getClientLocaleHeader(): 'en' | 'bn' {
   return document.documentElement?.lang === 'en' ? 'en' : 'bn';
 }
 
-export const SESSION_TOKEN_STORAGE_KEY = 'amanah_session_token_v1';
-export const LOGOUT_MARKER_STORAGE_KEY = 'amanah_session_logged_out_v1';
-export const AUTH_BROADCAST_CHANNEL = 'amanah_auth_channel';
-const GOOGLE_ONBOARDING_KEY = 'amanah_google_onboarding';
+export const SESSION_TOKEN_STORAGE_KEY = 'jiran_session_token_v1';
+export const LOGOUT_MARKER_STORAGE_KEY = 'jiran_session_logged_out_v1';
+export const AUTH_BROADCAST_CHANNEL = 'jiran_auth_channel';
+const GOOGLE_ONBOARDING_KEY = 'jiran_google_onboarding';
 let memorySessionToken: string | null = null;
 let sessionTokenEpoch = 0;
 let activeRoleSwitchCount = 0;
@@ -291,8 +291,8 @@ async function probeSessionUserWithoutLogout(): Promise<{
         credentials: 'include',
         cache: 'no-store',
         headers: {
-          'x-amanah-locale': getClientLocaleHeader(),
-          ...(activeToken ? { 'X-Amanah-Session': activeToken } : {}),
+          'x-jiran-locale': getClientLocaleHeader(),
+          ...(activeToken ? { 'X-Jiran-Session': activeToken } : {}),
         },
       },
       SESSION_CONFIRM_TIMEOUT_MS
@@ -335,8 +335,8 @@ async function confirmSessionInvalidOnServer(
           credentials: 'include',
           cache: 'no-store',
           headers: {
-            'x-amanah-locale': getClientLocaleHeader(),
-            ...(activeToken ? { 'X-Amanah-Session': activeToken } : {}),
+            'x-jiran-locale': getClientLocaleHeader(),
+            ...(activeToken ? { 'X-Jiran-Session': activeToken } : {}),
           },
         },
         SESSION_CONFIRM_TIMEOUT_MS
@@ -380,8 +380,8 @@ async function apiRequest<T>(
         ...init,
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-locale': getClientLocaleHeader(),
-          ...(sessionToken ? { 'X-Amanah-Session': sessionToken } : {}),
+          'x-jiran-locale': getClientLocaleHeader(),
+          ...(sessionToken ? { 'X-Jiran-Session': sessionToken } : {}),
           ...(init?.headers || {}),
         },
       },
@@ -463,7 +463,7 @@ async function apiRequest<T>(
             getClientSessionToken() === tokenUsedForRequest
           ) {
             clearClientSessionToken();
-            window.dispatchEvent(new CustomEvent('amanah:unauthorized'));
+            window.dispatchEvent(new CustomEvent('jiran:unauthorized'));
           }
         }
       }
@@ -1095,7 +1095,7 @@ export const api = {
         {
           method: 'POST',
           keepalive: true,
-          headers: tokenToRevoke ? { 'X-Amanah-Session': tokenToRevoke } : undefined,
+          headers: tokenToRevoke ? { 'X-Jiran-Session': tokenToRevoke } : undefined,
           body: JSON.stringify(tokenToRevoke ? { sessionToken: tokenToRevoke } : {}),
         },
         false,

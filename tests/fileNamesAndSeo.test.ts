@@ -21,14 +21,14 @@ describe('semantic download filenames and header safety', () => {
         dateStamp: '2026-12-14',
         ext: '.PDF',
       })
-    ).toBe('amanah-qard-hasan-dossier-ln-2026-004-2026-12-14.pdf');
+    ).toBe('jiran-qard-hasan-dossier-ln-2026-004-2026-12-14.pdf');
   });
 
   it('strips CRLF, quotes, and path separators from Content-Disposition headers', () => {
     expect(sanitizeHeaderFileName('..\\evil\r\n"report";.pdf')).toBe('evil-report--.pdf');
-    const header = buildContentDispositionHeader('attachment', 'amanah-statement-2026-12-14.pdf');
+    const header = buildContentDispositionHeader('attachment', 'jiran-statement-2026-12-14.pdf');
     expect(header).toBe(
-      `attachment; filename="amanah-statement-2026-12-14.pdf"; filename*=UTF-8''amanah-statement-2026-12-14.pdf`
+      `attachment; filename="jiran-statement-2026-12-14.pdf"; filename*=UTF-8''jiran-statement-2026-12-14.pdf`
     );
   });
 });

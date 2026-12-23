@@ -15,7 +15,7 @@ import {
   sessionRoleToBaseRole,
 } from './roles.ts';
 
-export type MyAmanahRequestedTab =
+export type MyJiranRequestedTab =
   | 'payment-assignment'
   | 'overview'
   | 'savings'
@@ -275,7 +275,7 @@ export function canAccessDashboardSection(
   access: Pick<DashboardRoleAccess, 'isAdmin' | 'isGovernanceCommittee' | 'isStaff'>
 ): boolean {
   switch (sectionId) {
-    case 'my-amanah':
+    case 'my-jiran':
     case 'monthly-savings':
     case 'qard-hasan':
       return !access.isAdmin;
@@ -307,7 +307,7 @@ export function canAccessDashboardSection(
 
 export interface NormalizedDashboardNavigationTarget {
   section: DashboardSectionId;
-  myAmanahTab: MyAmanahRequestedTab | null;
+  myJiranTab: MyJiranRequestedTab | null;
   settingsTab: 'email' | null;
   wasRedirected: boolean;
 }
@@ -316,7 +316,7 @@ const KNOWN_DASHBOARD_SECTIONS = new Set<DashboardSectionId>([
   'fund-overview',
   'monthly-savings',
   'qard-hasan',
-  'my-amanah',
+  'my-jiran',
   'my-profile',
   'notifications',
   'statistics',
@@ -361,30 +361,30 @@ export function normalizeRequestedDashboardSection(
                       (rawRequested === 'monthly-savings' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
-                    ? 'my-amanah'
+                    ? 'my-jiran'
                     : rawRequested === 'quard-hasan'
                       ? 'qard-hasan'
                       : rawRequested;
 
-  const myAmanahTab: MyAmanahRequestedTab | null =
+  const myJiranTab: MyJiranRequestedTab | null =
     !access.isAdmin && rawRequested === 'monthly-savings'
       ? 'savings'
       : !access.isAdmin && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
         ? 'qard-hasan'
-        : aliased === 'my-amanah' &&
+        : aliased === 'my-jiran' &&
             (rawTab === 'payment-assignment' ||
               rawTab === 'savings' ||
               rawTab === 'qard-hasan' ||
               rawTab === 'overview')
           ? rawTab
-          : aliased === 'my-amanah'
+          : aliased === 'my-jiran'
             ? 'payment-assignment'
             : null;
 
   if (!aliased || !KNOWN_DASHBOARD_SECTIONS.has(aliased as DashboardSectionId)) {
     return {
       section: 'fund-overview',
-      myAmanahTab: null,
+      myJiranTab: null,
       settingsTab: null,
       wasRedirected: Boolean(rawRequested),
     };
@@ -394,7 +394,7 @@ export function normalizeRequestedDashboardSection(
   if (!canAccessDashboardSection(candidate, access)) {
     return {
       section: 'fund-overview',
-      myAmanahTab: null,
+      myJiranTab: null,
       settingsTab: null,
       wasRedirected: true,
     };
@@ -402,7 +402,7 @@ export function normalizeRequestedDashboardSection(
 
   return {
     section: candidate,
-    myAmanahTab: candidate === 'my-amanah' ? myAmanahTab : null,
+    myJiranTab: candidate === 'my-jiran' ? myJiranTab : null,
     settingsTab: rawRequested === 'email-queue' && candidate === 'site-settings' ? 'email' : null,
     wasRedirected: false,
   };
@@ -473,8 +473,8 @@ export function getDashboardSectionLabel(
   switch (sectionId) {
     case 'fund-overview':
       return nav.overview;
-    case 'my-amanah':
-      return nav.myAmanah;
+    case 'my-jiran':
+      return nav.myJiran;
     case 'monthly-savings':
       return nav.savings;
     case 'qard-hasan':
@@ -540,7 +540,7 @@ export function resolveSectionAlias(
                       (rawRequested === 'monthly-savings' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
-                    ? 'my-amanah'
+                    ? 'my-jiran'
                     : rawRequested === 'quard-hasan'
                       ? 'qard-hasan'
                       : rawRequested;

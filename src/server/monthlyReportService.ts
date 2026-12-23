@@ -19,7 +19,7 @@ export interface MonthlyFundSummaryData {
   fundName: string;
   currency: string;
   generatedAt: string;
-  amanahHeight: number;
+  jiranHeight: number;
   currentBalance: number;
   activeQardHasanTotal: number;
   monthSavingsTarget: number;
@@ -78,7 +78,7 @@ export function buildMonthlyFundSummaryData(
   const syntheticViewer: PublicUser = {
     id: 'system-report',
     name: 'System Report',
-    email: 'system@amanah.local',
+    email: 'system@jiran.local',
     role: 'admin',
     memberCode: 'SYS',
     status: 'active',
@@ -135,7 +135,7 @@ export function buildMonthlyFundSummaryData(
     fundName: state.fundConfig.fundName,
     currency: state.fundConfig.currency,
     generatedAt: new Date().toISOString(),
-    amanahHeight: overview.treasury.amanahHeight,
+    jiranHeight: overview.treasury.jiranHeight,
     currentBalance: overview.treasury.currentBalance,
     activeQardHasanTotal: overview.treasury.activeQardHasansOutstanding,
     monthSavingsTarget: target,
@@ -184,7 +184,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text('AMANAH COOPERATIVE TREASURY', margin, 12);
+  doc.text('JIRAN COOPERATIVE TREASURY', margin, 12);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.text(`Monthly Fund Audit & Activity Summary — Period: ${summary.monthKey}`, margin, 18.5);
@@ -204,7 +204,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
 
   // Executive KPI Grid (2 columns x 3 rows)
   const kpis: Array<[string, string]> = [
-    ['Jiran Height (Total Raised)', fmtMoney(summary.amanahHeight, summary.currency)],
+    ['Jiran Height (Total Raised)', fmtMoney(summary.jiranHeight, summary.currency)],
     ['Current Available Balance', fmtMoney(summary.currentBalance, summary.currency)],
     ['Active Qard Hasan Principal', fmtMoney(summary.activeQardHasanTotal, summary.currency)],
     [

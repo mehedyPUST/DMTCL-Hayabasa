@@ -7,7 +7,7 @@ import { useCoopSession } from './AppProviders.tsx';
 const MIN_SPLASH_MS = 380;
 const MAX_SPLASH_MS = 1600;
 const EXIT_DURATION_MS = 280;
-const BOOTED_STORAGE_KEY = 'amanah_pwa_booted';
+const BOOTED_STORAGE_KEY = 'jiran_pwa_booted';
 
 export function PwaBootSplash() {
   const tCommon = useTranslations('Common');
@@ -72,17 +72,17 @@ export function PwaBootSplash() {
 
   return (
     <div
-      id="amanah-boot-splash"
+      id="jiran-boot-splash"
       role="status"
       aria-live="polite"
       aria-label={tCommon('loadingAppAria')}
       className={exiting ? 'is-exiting' : undefined}
     >
-      <div className="amanah-boot-splash-inner">
-        <div className="amanah-boot-emblem-wrap">
-          <span aria-hidden="true" className="amanah-boot-ring amanah-boot-ring-outer" />
-          <span aria-hidden="true" className="amanah-boot-ring amanah-boot-ring-inner" />
-          <div className="amanah-boot-emblem">
+      <div className="jiran-boot-splash-inner">
+        <div className="jiran-boot-emblem-wrap">
+          <span aria-hidden="true" className="jiran-boot-ring jiran-boot-ring-outer" />
+          <span aria-hidden="true" className="jiran-boot-ring jiran-boot-ring-inner" />
+          <div className="jiran-boot-emblem">
             <img
               src="/brand-logo.png"
               alt=""
@@ -97,17 +97,17 @@ export function PwaBootSplash() {
           </div>
         </div>
 
-        <div className="amanah-boot-copy">
-          <p className="amanah-boot-title">{tCommon('brandName')}</p>
-          <p className="amanah-boot-subtitle">{tCommon('loadingHeroSubtitle')}</p>
+        <div className="jiran-boot-copy">
+          <p className="jiran-boot-title">{tCommon('brandName')}</p>
+          <p className="jiran-boot-subtitle">{tCommon('loadingHeroSubtitle')}</p>
         </div>
 
-        <div className="amanah-boot-progress" aria-hidden="true">
-          <span className="amanah-boot-progress-bar" />
+        <div className="jiran-boot-progress" aria-hidden="true">
+          <span className="jiran-boot-progress-bar" />
         </div>
       </div>
 
-      <p className="amanah-boot-footer">{tCommon('loadingWorkspace')}</p>
+      <p className="jiran-boot-footer">{tCommon('loadingWorkspace')}</p>
     </div>
   );
 }

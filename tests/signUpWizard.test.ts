@@ -141,8 +141,8 @@ describe('Sign-up wizard field accuracy helpers', () => {
     expect(isValidOptionalPhoneNumber('abc12345')).toBe(false);
 
     expect(isValidOptionalSocialUrl('', 'facebook')).toBe(true);
-    expect(isValidOptionalSocialUrl('https://facebook.com/amanah.coop', 'facebook')).toBe(true);
-    expect(isValidOptionalSocialUrl('https://linkedin.com/in/amanah-member', 'linkedin')).toBe(true);
+    expect(isValidOptionalSocialUrl('https://facebook.com/jiran.coop', 'facebook')).toBe(true);
+    expect(isValidOptionalSocialUrl('https://linkedin.com/in/jiran-member', 'linkedin')).toBe(true);
     expect(isValidOptionalSocialUrl('https://evil.com/phishing', 'facebook')).toBe(false);
     expect(isValidOptionalSocialUrl('not a url', 'linkedin')).toBe(false);
   });

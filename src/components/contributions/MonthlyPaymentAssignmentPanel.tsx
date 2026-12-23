@@ -86,7 +86,7 @@ export function MonthlyPaymentAssignmentPanel({
   onOpenSavingsTab,
   onRefresh,
 }: MonthlyPaymentAssignmentPanelProps) {
-  const t = useTranslations('MyAmanah.paymentAssignment');
+  const t = useTranslations('MyJiran.paymentAssignment');
   const tSaving = useTranslations('Savings');
   const toast = useToast();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -152,7 +152,7 @@ export function MonthlyPaymentAssignmentPanel({
     <div className="space-y-4 sm:space-y-5">
       {/* Monthly Payment Standing KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200">
+        <div className="jiran-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
             <span className="truncate">{t('kpiAssignedP2pTitle')}</span>
             <ArrowRightLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -169,7 +169,7 @@ export function MonthlyPaymentAssignmentPanel({
 
         <div
           className={`${
-            summary.totalRemainingCentralPayable > 0 ? 'amanah-card-amber' : 'amanah-card-teal'
+            summary.totalRemainingCentralPayable > 0 ? 'jiran-card-amber' : 'jiran-card-teal'
           } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200`}
         >
           <div
@@ -207,7 +207,7 @@ export function MonthlyPaymentAssignmentPanel({
           </div>
         </div>
 
-        <div className="amanah-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200">
+        <div className="jiran-card-sky border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-4 transition-all duration-200">
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-sky-700 dark:text-sky-400">
             <span className="truncate">
               {t('kpiMonthTargetTitle', {
@@ -228,7 +228,7 @@ export function MonthlyPaymentAssignmentPanel({
       {/* Main Split Workspace: Accounts Committee Assignments (Left) + Central Bank Account (Right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Left: Accounts Committee Payment Assignments */}
-        <section className="xl:col-span-7 amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
+        <section className="xl:col-span-7 jiran-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
           <header className="px-4 sm:px-5 py-4 border-b border-slate-200/75 dark:border-[#123342]/85 flex flex-wrap items-start justify-between gap-2.5">
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2">
@@ -477,7 +477,7 @@ export function MonthlyPaymentAssignmentPanel({
         </section>
 
         {/* Right: Central Bank Account Details + One-Tap Copy + Direct Payment CTAs */}
-        <section className="xl:col-span-5 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
+        <section className="xl:col-span-5 jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl overflow-hidden">
           <header className="px-4 sm:px-5 py-4 border-b border-emerald-200/70 dark:border-[#123342]/85 flex items-start justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <div className="flex items-center gap-2">

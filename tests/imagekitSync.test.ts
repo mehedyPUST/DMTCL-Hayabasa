@@ -20,15 +20,15 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
       NODE_ENV: 'test',
       IMAGEKIT_PRIVATE_KEY: ' "private_abc_123" ',
       IMAGEKIT_PUBLIC_KEY: " 'public_xyz_789' ",
-      IMAGEKIT_URL_ENDPOINT: '"ik.imagekit.io/amanahcoop/"',
-      IMAGEKIT_FOLDER: ' "/amanah-vault/" ',
+      IMAGEKIT_URL_ENDPOINT: '"ik.imagekit.io/jirancoop/"',
+      IMAGEKIT_FOLDER: ' "/jiran-vault/" ',
     });
 
     expect(cfg).toEqual({
       privateKey: 'private_abc_123',
       publicKey: 'public_xyz_789',
-      urlEndpoint: 'https://ik.imagekit.io/amanahcoop',
-      folder: '/amanah-vault',
+      urlEndpoint: 'https://ik.imagekit.io/jirancoop',
+      folder: '/jiran-vault',
     });
 
     expect(normalizeImageKitUrlEndpoint('http://localhost:3000/ik')).toBeUndefined();
@@ -39,7 +39,7 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
     const partial = getImageKitEnvDiagnostics({
       NODE_ENV: 'test',
       IMAGEKIT_PUBLIC_KEY: 'public_only',
-      IMAGEKIT_URL_ENDPOINT: 'https://ik.imagekit.io/amanahcoop',
+      IMAGEKIT_URL_ENDPOINT: 'https://ik.imagekit.io/jirancoop',
     });
     expect(partial.partialConfig).toBe(true);
     expect(partial.hasPrivateKey).toBe(false);
@@ -50,8 +50,8 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
     const cfg = {
       privateKey: 'private_secret_for_hmac',
       publicKey: 'public_key_for_client',
-      urlEndpoint: 'https://ik.imagekit.io/amanahcoop',
-      folder: '/amanah',
+      urlEndpoint: 'https://ik.imagekit.io/jirancoop',
+      folder: '/jiran',
     };
 
     const auth = createImageKitClientUploadAuth({
@@ -65,7 +65,7 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
     });
 
     expect(auth.publicKey).toBe('public_key_for_client');
-    expect(auth.folder).toBe('/amanah/governance');
+    expect(auth.folder).toBe('/jiran/governance');
     expect(auth.fileName).toMatch(/^cooperative-constitution-charter-2027-\d{4}-\d{2}-\d{2}-[a-f0-9]+\.pdf$/);
     expect(auth.uploadUrl).toBe('https://upload.imagekit.io/api/v1/files/upload');
 
@@ -80,7 +80,7 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
         category: 'member-kyc-photo',
         ext: 'jpg',
         isPdf: false,
-        config: { privateKey: 'private_only', folder: '/amanah' },
+        config: { privateKey: 'private_only', folder: '/jiran' },
       })
     ).toThrow(/IMAGEKIT_PUBLIC_KEY/);
   });
@@ -90,7 +90,7 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
       privateKey: 'private_test_1',
       publicKey: 'public_test_1',
       urlEndpoint: 'https://ik.imagekit.io/expectedacct',
-      folder: '/amanah',
+      folder: '/jiran',
     };
 
     const mismatchHealth = await checkImageKitHealth({
@@ -108,7 +108,7 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
         );
         return new Response(
           JSON.stringify([
-            { url: 'https://ik.imagekit.io/otheracct/amanah/kyc/sample.jpg' },
+            { url: 'https://ik.imagekit.io/otheracct/jiran/kyc/sample.jpg' },
           ]),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -141,20 +141,20 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
   it('identifies ImageKit URLs and deletes orphaned files by fileId or URL lookup', async () => {
     const cfg = {
       privateKey: 'private_del_1',
-      urlEndpoint: 'https://media.amanahcoop.org',
-      folder: '/amanah',
+      urlEndpoint: 'https://media.jirancoop.org',
+      folder: '/jiran',
     };
 
-    expect(isImageKitUrl('https://ik.imagekit.io/demo/amanah/kyc/a.jpg')).toBe(true);
-    expect(isImageKitUrl('https://media.amanahcoop.org/amanah/kyc/a.pdf', cfg.urlEndpoint)).toBe(true);
+    expect(isImageKitUrl('https://ik.imagekit.io/demo/jiran/kyc/a.jpg')).toBe(true);
+    expect(isImageKitUrl('https://media.jirancoop.org/jiran/kyc/a.pdf', cfg.urlEndpoint)).toBe(true);
     expect(isImageKitUrl('/api/uploads/local-doc.pdf', cfg.urlEndpoint)).toBe(false);
-    expect(extractImageKitFileName('https://ik.imagekit.io/demo/amanah/kyc/photo%201.jpg?tr=w-200')).toBe(
+    expect(extractImageKitFileName('https://ik.imagekit.io/demo/jiran/kyc/photo%201.jpg?tr=w-200')).toBe(
       'photo 1.jpg'
     );
 
     const deletedRequests: Array<{ url: string; method: string }> = [];
     const resByUrl = await deleteImageKitFile({
-      url: 'https://ik.imagekit.io/demo/amanah/kyc/old-photo.jpg',
+      url: 'https://ik.imagekit.io/demo/jiran/kyc/old-photo.jpg',
       config: cfg,
       fetchImpl: async (input, init) => {
         const reqUrl = String(input);
@@ -166,8 +166,8 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
               {
                 fileId: 'ik_found_99',
                 name: 'old-photo.jpg',
-                filePath: '/amanah/kyc/old-photo.jpg',
-                url: 'https://ik.imagekit.io/demo/amanah/kyc/old-photo.jpg',
+                filePath: '/jiran/kyc/old-photo.jpg',
+                url: 'https://ik.imagekit.io/demo/jiran/kyc/old-photo.jpg',
               },
             ]),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -198,7 +198,7 @@ describe('ImageKit.io configuration, health, lifecycle & SSRF safeguards', () =>
 
   it('blocks SSRF internal/loopback URLs while permitting ImageKit CDN and local upload paths', () => {
     expect(isSafeUploadedUrl('/api/uploads/member-kyc-photo-123.jpg')).toBe(true);
-    expect(isSafeUploadedUrl('https://ik.imagekit.io/amanah/kyc/member-kyc-photo.jpg')).toBe(true);
+    expect(isSafeUploadedUrl('https://ik.imagekit.io/jiran/kyc/member-kyc-photo.jpg')).toBe(true);
 
     expect(isSafeUploadedUrl('http://localhost:3000/secret')).toBe(false);
     expect(isSafeUploadedUrl('http://127.0.0.1:8080/admin')).toBe(false);

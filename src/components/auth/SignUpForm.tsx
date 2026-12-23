@@ -96,7 +96,7 @@ import {
   type SignUpValidationIssue,
 } from '../../utils/signUpValidation.ts';
 import { ActionModal } from '../forms/ActionModal.tsx';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { BangladeshBankBranchFields } from '../forms/BangladeshBankBranchFields.tsx';
 import { DateInput } from '../forms/DateInput.tsx';
@@ -1839,7 +1839,7 @@ export function SignUpForm() {
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="flex items-start sm:items-center gap-4">
-              <AmanahLogo size="md" decorative className="shadow-xs mt-0.5 sm:mt-0 shrink-0" />
+              <JiranLogo size="md" decorative className="shadow-xs mt-0.5 sm:mt-0 shrink-0" />
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                   <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -2178,7 +2178,7 @@ export function SignUpForm() {
                   {reviewTab === 'summary' ? (
                     <div className="space-y-4">
                       {/* Summary Card 01: Personal & Account Information */}
-                      <section className="amanah-card-emerald rounded-2xl border shadow-xs overflow-hidden">
+                      <section className="jiran-card-emerald rounded-2xl border shadow-xs overflow-hidden">
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-emerald-200/65 dark:border-emerald-900/55 bg-emerald-50/55 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-emerald-600/12 dark:bg-emerald-500/18 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
@@ -2304,7 +2304,7 @@ export function SignUpForm() {
                       </section>
 
                       {/* Summary Card 02: Reference, Employment & Bank Info */}
-                      <section className="amanah-card-sky rounded-2xl border shadow-xs overflow-hidden">
+                      <section className="jiran-card-sky rounded-2xl border shadow-xs overflow-hidden">
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-sky-200/65 dark:border-sky-900/55 bg-sky-50/55 dark:bg-sky-950/30 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-sky-600/12 dark:bg-sky-500/18 border border-sky-500/25 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
@@ -2421,7 +2421,7 @@ export function SignUpForm() {
                       </section>
 
                       {/* Summary Card 03: Residential Addresses */}
-                      <section className="amanah-card-teal rounded-2xl border shadow-xs overflow-hidden">
+                      <section className="jiran-card-teal rounded-2xl border shadow-xs overflow-hidden">
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-teal-200/65 dark:border-teal-900/55 bg-teal-50/55 dark:bg-teal-950/30 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-teal-600/12 dark:bg-teal-500/18 border border-teal-500/25 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
@@ -2468,7 +2468,7 @@ export function SignUpForm() {
                       </section>
 
                       {/* Summary Card 04: Identity Documents, Photo & Signature */}
-                      <section className="amanah-card-amber rounded-2xl border shadow-xs overflow-hidden">
+                      <section className="jiran-card-amber rounded-2xl border shadow-xs overflow-hidden">
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-amber-200/65 dark:border-amber-900/55 bg-amber-50/55 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-amber-600/12 dark:bg-amber-500/18 border border-amber-500/25 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
@@ -2551,7 +2551,7 @@ export function SignUpForm() {
                       </section>
 
                       {/* Summary Card 05: Nominee & Digital Agreement */}
-                      <section className="amanah-card-violet rounded-2xl border shadow-xs overflow-hidden">
+                      <section className="jiran-card-violet rounded-2xl border shadow-xs overflow-hidden">
                         <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-violet-200/65 dark:border-violet-900/55 bg-violet-50/55 dark:bg-violet-950/30 flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-9 h-9 rounded-xl bg-violet-600/12 dark:bg-violet-500/18 border border-violet-500/25 flex items-center justify-center text-violet-700 dark:text-violet-300 shrink-0">

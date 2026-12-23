@@ -18,7 +18,7 @@ import {
   buildDigitalAgreementRecord,
   decryptActivationOtpForEmailDelivery,
   decryptAdminActivationView,
-  generateNextAmanahMemberId,
+  generateNextJiranMemberId,
   generateUniqueSixDigitOtp,
   issueMemberActivationInState,
   verifyMemberActivationInState,
@@ -136,7 +136,7 @@ function makeBaseState(): DatabaseState {
       {
         id: 'u-1',
         name: 'Amina Rahman',
-        email: 'amina@amanahcoop.org',
+        email: 'amina@jirancoop.org',
         passwordHash: 'hash1',
         role: 'admin',
         memberCode: 'AC-001',
@@ -146,7 +146,7 @@ function makeBaseState(): DatabaseState {
       {
         id: 'u-2',
         name: 'Bilal Hasan',
-        email: 'bilal@amanahcoop.org',
+        email: 'bilal@jirancoop.org',
         passwordHash: 'hash2',
         role: 'member',
         memberCode: 'AC-002',
@@ -156,7 +156,7 @@ function makeBaseState(): DatabaseState {
       {
         id: 'u-3',
         name: 'Fatima Zahra',
-        email: 'fatima@amanahcoop.org',
+        email: 'fatima@jirancoop.org',
         passwordHash: 'hash3',
         role: 'member',
         memberCode: 'AC-003',
@@ -166,7 +166,7 @@ function makeBaseState(): DatabaseState {
       {
         id: 'u-pending',
         name: 'Pending User',
-        email: 'pending@amanahcoop.org',
+        email: 'pending@jirancoop.org',
         passwordHash: 'hash4',
         role: 'member',
         memberCode: 'AC-004',
@@ -176,7 +176,7 @@ function makeBaseState(): DatabaseState {
     ],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 75000,
@@ -299,7 +299,7 @@ describe('TOTP Two-Factor Authentication helpers', () => {
   it('generates valid Base32 secrets, otpauth URIs, and verifies 6-digit codes', () => {
     const secret = generateTotpSecret();
     expect(secret).toMatch(/^[A-Z2-7]+$/);
-    const uri = buildOtpAuthUri({ secret, accountEmail: 'admin@amanahcoop.org' });
+    const uri = buildOtpAuthUri({ secret, accountEmail: 'admin@jirancoop.org' });
     expect(uri).toContain('otpauth://totp/');
     expect(uri).toContain(secret);
 
@@ -357,7 +357,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const viewerBilal: PublicUser = {
       id: 'u-2',
       name: 'Bilal Hasan',
-      email: 'bilal@amanahcoop.org',
+      email: 'bilal@jirancoop.org',
       role: 'member',
       memberCode: 'AC-002',
       status: 'active',
@@ -419,7 +419,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const viewerAdmin: PublicUser = {
       id: 'u-1',
       name: 'Amina Rahman',
-      email: 'amina@amanahcoop.org',
+      email: 'amina@jirancoop.org',
       role: 'admin',
       memberCode: 'AC-001',
       status: 'active',
@@ -428,7 +428,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const viewerBilal: PublicUser = {
       id: 'u-2',
       name: 'Bilal Hasan',
-      email: 'bilal@amanahcoop.org',
+      email: 'bilal@jirancoop.org',
       role: 'member',
       memberCode: 'AC-002',
       status: 'active',
@@ -437,7 +437,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const viewerFatima: PublicUser = {
       id: 'u-3',
       name: 'Fatima Zahra',
-      email: 'fatima@amanahcoop.org',
+      email: 'fatima@jirancoop.org',
       role: 'member',
       memberCode: 'AC-003',
       status: 'active',
@@ -497,7 +497,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const viewerBilal: PublicUser = {
       id: 'u-2',
       name: 'Bilal Hasan',
-      email: 'bilal@amanahcoop.org',
+      email: 'bilal@jirancoop.org',
       role: 'member',
       memberCode: 'AC-002',
       status: 'active',
@@ -628,7 +628,7 @@ describe('System Audit Logs immutability & hash chaining', () => {
     const adminUser: PublicUser = {
       id: 'u-1',
       name: 'Amina Rahman',
-      email: 'amina@amanahcoop.org',
+      email: 'amina@jirancoop.org',
       role: 'admin',
       memberCode: 'AC-001',
       status: 'active',
@@ -684,7 +684,7 @@ describe('Member public profile builder', () => {
     bilal.encryptedRegistrationDetails = encryptSensitiveObject({
       mobile: '+8801700005678',
       occupation: 'Software Engineer',
-      companyOrganization: 'Amanah Tech',
+      companyOrganization: 'Jiran Tech',
       presentAddress: 'Dhaka, Bangladesh',
       referenceMemberName: 'Amina Rahman',
       nid: '1999123456789',
@@ -727,7 +727,7 @@ describe('Member public profile builder', () => {
     const viewerFatima: PublicUser = {
       id: 'u-3',
       name: 'Fatima Zahra',
-      email: 'fatima@amanahcoop.org',
+      email: 'fatima@jirancoop.org',
       role: 'member',
       memberCode: 'AC-003',
       status: 'active',
@@ -738,7 +738,7 @@ describe('Member public profile builder', () => {
     expect(profile).not.toBeNull();
     expect(profile?.isSelf).toBe(false);
     expect(profile?.about.occupation).toBe('Software Engineer');
-    expect(profile?.about.companyOrganization).toBe('Amanah Tech');
+    expect(profile?.about.companyOrganization).toBe('Jiran Tech');
 
     // Ensure private KYC & transaction IDs are never exposed
     const serialized = JSON.stringify(profile);
@@ -881,13 +881,13 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
       NODE_ENV: 'test',
       IMAGEKIT_PRIVATE_KEY: 'private_test_key_123',
       IMAGEKIT_PUBLIC_KEY: 'public_test_key_123',
-      IMAGEKIT_URL_ENDPOINT: 'https://ik.imagekit.io/amanah/',
+      IMAGEKIT_URL_ENDPOINT: 'https://ik.imagekit.io/jiran/',
       IMAGEKIT_FOLDER: 'coop-docs/',
     });
     expect(cfg).toEqual({
       privateKey: 'private_test_key_123',
       publicKey: 'public_test_key_123',
-      urlEndpoint: 'https://ik.imagekit.io/amanah',
+      urlEndpoint: 'https://ik.imagekit.io/jiran',
       folder: '/coop-docs',
     });
 
@@ -926,7 +926,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
         JSON.stringify({
           fileId: 'ik_file_1',
           filePath: '/coop-docs/kyc/member-signed-agreement-bilal-hasan-2026-11-16-abc123.pdf',
-          url: 'https://ik.imagekit.io/amanah/coop-docs/kyc/member-signed-agreement-bilal-hasan-2026-11-16-abc123.pdf',
+          url: 'https://ik.imagekit.io/jiran/coop-docs/kyc/member-signed-agreement-bilal-hasan-2026-11-16-abc123.pdf',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -944,7 +944,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(res).toEqual({
       fileId: 'ik_file_1',
       filePath: '/coop-docs/kyc/member-signed-agreement-bilal-hasan-2026-11-16-abc123.pdf',
-      url: 'https://ik.imagekit.io/amanah/coop-docs/kyc/member-signed-agreement-bilal-hasan-2026-11-16-abc123.pdf',
+      url: 'https://ik.imagekit.io/jiran/coop-docs/kyc/member-signed-agreement-bilal-hasan-2026-11-16-abc123.pdf',
       provider: 'imagekit',
       contentType: 'application/pdf',
     });
@@ -1020,12 +1020,12 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
 
     const summary = buildMonthlyFundSummaryData(state, monthKey);
     expect(summary.monthKey).toBe(monthKey);
-    expect(summary.amanahHeight).toBe(15000);
+    expect(summary.jiranHeight).toBe(15000);
     expect(summary.monthSavingsCollected).toBe(15000);
     expect(summary.clearedMembersCount).toBe(1); // u-2 cleared; u-1 is admin-only and u-3 has not paid
 
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
-    expect(filename).toBe(`amanah-monthly-summary-${monthKey}.pdf`);
+    expect(filename).toBe(`jiran-monthly-summary-${monthKey}.pdf`);
     expect(Buffer.isBuffer(buffer)).toBe(true);
     expect(buffer.length).toBeGreaterThan(1000);
     expect(buffer.subarray(0, 5).toString('utf8')).toBe('%PDF-');
@@ -1065,9 +1065,9 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     resetSmtpAuthCooldown();
 
     const payload = buildTransactionSummaryEmailPayload({
-      to: 'bilal@amanahcoop.org',
+      to: 'bilal@jirancoop.org',
       recipientName: 'Bilal Hasan',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       eventTitle: 'Monthly Contribution Approved',
       transactionType: 'Contribution Approval',
@@ -1101,23 +1101,23 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
 
   it('handles registration alert and approval emails safely without throwing when SMTP is unconfigured', async () => {
     const adminAlert = await sendRegistrationPendingAdminEmail({
-      adminEmails: ['admin@amanahcoop.org'],
+      adminEmails: ['admin@jirancoop.org'],
       applicantName: 'Nadia Karim',
       applicantCode: 'MEM-008',
-      applicantEmail: 'nadia@amanahcoop.org',
+      applicantEmail: 'nadia@jirancoop.org',
       mobile: '01700000008',
       referenceMemberName: 'Ayesha Rahman',
-      fundName: 'Amanah Cooperative',
+      fundName: 'Jiran Cooperative',
     });
     expect(adminAlert.sent).toBe(false);
     expect(adminAlert.reason).toBe('SMTP_NOT_CONFIGURED');
 
     const welcomeRes = await sendRegistrationApprovedEmail({
-      to: 'nadia@amanahcoop.org',
+      to: 'nadia@jirancoop.org',
       memberName: 'Nadia Karim',
       memberCode: 'MEM-008',
       adminName: 'Root Admin',
-      fundName: 'Amanah Cooperative',
+      fundName: 'Jiran Cooperative',
     });
     expect(welcomeRes.sent).toBe(false);
     expect(welcomeRes.reason).toBe('SMTP_NOT_CONFIGURED');
@@ -1144,9 +1144,9 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
 
     const customPayload = buildTransactionSummaryEmailPayload(
       {
-        to: 'bilal@amanahcoop.org',
+        to: 'bilal@jirancoop.org',
         recipientName: 'Bilal <Admin>',
-        fundName: 'Amanah Cooperative',
+        fundName: 'Jiran Cooperative',
         currency: 'BDT',
         eventTitle: 'Contribution Verified',
         transactionType: 'Deposit',
@@ -1169,11 +1169,11 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
       buildEmailTemplatePreview({
         key,
         templateOverrides: merged,
-        fundName: 'Amanah Cooperative',
+        fundName: 'Jiran Cooperative',
         currency: 'BDT',
       })
     );
-    expect(previewAll.every((p) => p.subject.length > 0 && p.html.includes('Amanah Cooperative'))).toBe(
+    expect(previewAll.every((p) => p.subject.length > 0 && p.html.includes('Jiran Cooperative'))).toBe(
       true
     );
 
@@ -1195,8 +1195,8 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     const item = enqueueEmailFailureInState(
       state,
       {
-        to: ['bilal@amanahcoop.org'],
-        subject: '[Amanah] Temporary Password Reset (AC-002)',
+        to: ['bilal@jirancoop.org'],
+        subject: '[Jiran] Temporary Password Reset (AC-002)',
         text: 'Assalamu Alaikum Bilal,\nTemporary Password: Amn-SECRET99\nSign in soon.',
         category: 'password_reset',
         attachments: [
@@ -1260,12 +1260,12 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     markQueueItemSuccessInState(
       state,
       item.id,
-      '<msg-123@amanahcoop.org>',
+      '<msg-123@jirancoop.org>',
       new Date('2026-11-16T10:10:05.000Z')
     );
     expect(item.status).toBe('sent');
     expect(item.lastError).toBeUndefined();
-    expect(item.messageId).toBe('<msg-123@amanahcoop.org>');
+    expect(item.messageId).toBe('<msg-123@jirancoop.org>');
     expect(computeEmailQueueStats(state.emailQueue)).toEqual({
       total: 1,
       pending: 0,
@@ -1591,14 +1591,14 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
     const admin = sanitizeUser(state.users[0]);
 
     // Empty vault starts at AC001
-    expect(generateNextAmanahMemberId([])).toBe('AC001');
+    expect(generateNextJiranMemberId([])).toBe('AC001');
 
     // Add two pending applicants
     state.users.push(
       {
         id: 'usr-pending-1',
         name: 'Tariq Hassan',
-        email: 'tariq@amanahcoop.org',
+        email: 'tariq@jirancoop.org',
         passwordHash: 'hash-1',
         role: 'member',
         memberCode: 'AC005',
@@ -1610,7 +1610,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
             nid: '19902612345678901',
             mobile: '+8801711000001',
             occupation: 'Software Engineer',
-            companyOrganization: 'Amanah Tech Ltd.',
+            companyOrganization: 'Jiran Tech Ltd.',
             presentAddress: 'Dhaka',
             permanentAddress: 'Dhaka',
             photoUrl: '/uploads/tariq-photo.jpg',
@@ -1630,7 +1630,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
           };
           const digitalAgreement = buildDigitalAgreementRecord({
             applicantName: 'Tariq Hassan',
-            email: 'tariq@amanahcoop.org',
+            email: 'tariq@jirancoop.org',
             fundName: state.fundConfig.fundName,
             registrationDetails: baseDetails,
             signedAt: '2026-11-17T08:00:00.000Z',
@@ -1644,7 +1644,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
       {
         id: 'usr-pending-2',
         name: 'Zainab Noor',
-        email: 'zainab@amanahcoop.org',
+        email: 'zainab@jirancoop.org',
         passwordHash: 'hash-2',
         role: 'member',
         memberCode: 'AC006',
@@ -1666,7 +1666,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
     ];
 
     // Sequential Member ID generation (base state has AC-001..AC-004 + AC005/AC006 pending)
-    const suggested = generateNextAmanahMemberId(state.users, { excludeUserId: 'usr-pending-1' });
+    const suggested = generateNextJiranMemberId(state.users, { excludeUserId: 'usr-pending-1' });
     expect(suggested).toMatch(/^AC\d{3,}$/);
     expect(suggested).toBe('AC007');
 
@@ -1724,7 +1724,7 @@ describe('Mobile Device Registration & 4-Digit PIN Login', () => {
     const challengeToken = signActivationChallengeToken(issued1.user);
     const decodedChallenge = verifyActivationChallengeToken(challengeToken);
     expect(decodedChallenge?.sub).toBe('usr-pending-1');
-    expect(decodedChallenge?.email).toBe('tariq@amanahcoop.org');
+    expect(decodedChallenge?.email).toBe('tariq@jirancoop.org');
 
     // Email #1 payload includes both Member ID and 6-digit OTP
     const codesEmail = buildMemberActivationCodesEmailPayload({
@@ -1895,11 +1895,11 @@ describe('Cross-Site Iframe Auth Cookie & Session Token Fallback', () => {
     });
   });
 
-  it('extracts session token from HttpOnly cookie, X-Amanah-Session header, or SSE query fallback', () => {
+  it('extracts session token from HttpOnly cookie, X-Jiran-Session header, or SSE query fallback', () => {
     expect(
       extractSessionToken({
-        cookies: { amanah_session: 'cookie-jwt' },
-        headers: { 'x-amanah-session': 'header-jwt' },
+        cookies: { jiran_session: 'cookie-jwt' },
+        headers: { 'x-jiran-session': 'header-jwt' },
         path: '/dashboard',
         query: {},
       } as never)
@@ -1908,7 +1908,7 @@ describe('Cross-Site Iframe Auth Cookie & Session Token Fallback', () => {
     expect(
       extractSessionToken({
         cookies: {},
-        headers: { 'x-amanah-session': 'header-jwt' },
+        headers: { 'x-jiran-session': 'header-jwt' },
         path: '/dashboard',
         query: {},
       } as never)
@@ -1933,13 +1933,13 @@ describe('Cross-Site Iframe Auth Cookie & Session Token Fallback', () => {
     ).toBeNull();
   });
 
-  it('collects ordered session token candidates preferring X-Amanah-Session over stale or duplicate cookies', () => {
+  it('collects ordered session token candidates preferring X-Jiran-Session over stale or duplicate cookies', () => {
     expect(
       extractSessionTokenCandidates({
-        cookies: { amanah_session: 'stale-cookie-jwt' },
+        cookies: { jiran_session: 'stale-cookie-jwt' },
         headers: {
-          'x-amanah-session': 'fresh-header-jwt',
-          cookie: 'amanah_session=stale-cookie-jwt; other=1; amanah_session=newer-partitioned-cookie-jwt',
+          'x-jiran-session': 'fresh-header-jwt',
+          cookie: 'jiran_session=stale-cookie-jwt; other=1; jiran_session=newer-partitioned-cookie-jwt',
         },
         path: '/dashboard',
         query: {},
@@ -2226,7 +2226,7 @@ describe('Client session token persistence & 401 guard', () => {
       expect(getClientSessionToken()).toBe('live-session-jwt');
       expect(dispatchedEvents).toEqual([]);
 
-      // 5. Genuine expired session (both data route and /api/auth/me return 401) clears token & emits amanah:unauthorized
+      // 5. Genuine expired session (both data route and /api/auth/me return 401) clears token & emits jiran:unauthorized
       globalThis.fetch = (async () => {
         return new Response(JSON.stringify({ error: 'Session expired' }), {
           status: 401,
@@ -2236,7 +2236,7 @@ describe('Client session token persistence & 401 guard', () => {
 
       await expect(api.getSavings()).rejects.toThrow('Session expired');
       expect(getClientSessionToken()).toBeNull();
-      expect(dispatchedEvents).toEqual(['amanah:unauthorized']);
+      expect(dispatchedEvents).toEqual(['jiran:unauthorized']);
     } finally {
       clearClientSessionToken();
       if (origWindow === undefined) {
@@ -2302,7 +2302,7 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
           address: 'Dhaka',
         },
       ],
-      photoUrl: 'https://ik.imagekit.io/amanah/photo.jpg',
+      photoUrl: 'https://ik.imagekit.io/jiran/photo.jpg',
     });
 
     const map = Object.fromEntries(entries.map((e) => [e.key, e.value]));
@@ -2347,7 +2347,7 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
       nid: '1992123456789',
       presentAddress: 'Old Road, Dhaka',
       permanentAddress: 'Old Village, Bogura',
-      photoUrl: 'https://ik.imagekit.io/amanah/old-photo.jpg',
+      photoUrl: 'https://ik.imagekit.io/jiran/old-photo.jpg',
     });
     state.profileChangeRequests = [
       {
@@ -2361,7 +2361,7 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
         requestedChanges: {
           mobile: '01799999999',
           occupation: 'Senior Lecturer',
-          photoUrl: 'https://ik.imagekit.io/amanah/new-photo.jpg',
+          photoUrl: 'https://ik.imagekit.io/jiran/new-photo.jpg',
         },
       },
     ];
@@ -2374,7 +2374,7 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     expect(hydratedForAdmin[0].previousValues).toEqual({
       mobile: '01711111111',
       occupation: 'Teacher',
-      photoUrl: 'https://ik.imagekit.io/amanah/old-photo.jpg',
+      photoUrl: 'https://ik.imagekit.io/jiran/old-photo.jpg',
     });
 
     const diff = buildProfileDiffEntries(
@@ -2402,8 +2402,8 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
         previousValue: 'Previous image',
         updatedValue: 'New image uploaded',
         kind: 'image',
-        previousImageUrl: 'https://ik.imagekit.io/amanah/old-photo.jpg',
-        updatedImageUrl: 'https://ik.imagekit.io/amanah/new-photo.jpg',
+        previousImageUrl: 'https://ik.imagekit.io/jiran/old-photo.jpg',
+        updatedImageUrl: 'https://ik.imagekit.io/jiran/new-photo.jpg',
       },
     ]);
   });
@@ -2483,10 +2483,10 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     const logoutReq = {
       path: '/auth/logout',
       headers: {
-        'x-amanah-session': token1,
-        cookie: `amanah_session=${encodeURIComponent(legacyToken)}; amanah_session=${encodeURIComponent(token1)}`,
+        'x-jiran-session': token1,
+        cookie: `jiran_session=${encodeURIComponent(legacyToken)}; jiran_session=${encodeURIComponent(token1)}`,
       },
-      cookies: { amanah_session: legacyToken },
+      cookies: { jiran_session: legacyToken },
       query: {},
     };
 
@@ -2529,10 +2529,10 @@ describe('Member credentials editing helpers & Admin-only approval visibility', 
     const replayReq = {
       path: '/auth/me',
       headers: {
-        'x-amanah-session': token1,
-        cookie: `amanah_session=${encodeURIComponent(legacyToken)}`,
+        'x-jiran-session': token1,
+        cookie: `jiran_session=${encodeURIComponent(legacyToken)}`,
       },
-      cookies: { amanah_session: legacyToken },
+      cookies: { jiran_session: legacyToken },
       query: {},
     };
 

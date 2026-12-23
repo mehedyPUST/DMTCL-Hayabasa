@@ -439,8 +439,8 @@ export function TransactionHistoryView({
       aria-label={t('memberTxHistoryAria')}
       className={
         compact
-          ? 'amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200'
-          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:amanah-card-teal lg:backdrop-blur-xl lg:border lg:border-teal-200/85 dark:lg:border-teal-800/60 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] lg:dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200'
+          ? 'jiran-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200'
+          : 'border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none space-y-3 lg:jiran-card-teal lg:backdrop-blur-xl lg:border lg:border-teal-200/85 dark:lg:border-teal-800/60 lg:rounded-2xl lg:p-4 lg:space-y-2.5 lg:shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] lg:dark:shadow-[0_10px_28px_-14px_rgba(0,10,15,0.62)] transition-colors duration-200'
       }
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

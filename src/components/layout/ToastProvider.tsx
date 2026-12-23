@@ -324,7 +324,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
 
     seqRef.current += 1;
-    const id = `amanah-toast-${now}-${seqRef.current}`;
+    const id = `jiran-toast-${now}-${seqRef.current}`;
     lastDedupRef.current = { key: dedupKey, id, at: now };
 
     if (tone === 'success') {

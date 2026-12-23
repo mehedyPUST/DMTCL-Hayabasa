@@ -179,13 +179,13 @@ export function CommitteesView({
     const handleRefresh = () => {
       void loadCommittees(true);
     };
-    window.addEventListener('amanah:refresh', handleRefresh);
+    window.addEventListener('jiran:refresh', handleRefresh);
     const unsubscribe = subscribeRealtimeEvents({
       'committee:updated': handleRefresh,
       'members:updated': handleRefresh,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', handleRefresh);
+      window.removeEventListener('jiran:refresh', handleRefresh);
       unsubscribe();
     };
   }, [loadCommittees]);
@@ -600,7 +600,7 @@ export function CommitteesView({
       className="space-y-6"
     >
       {/* Hero Banner */}
-      <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
+      <section className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
@@ -682,7 +682,7 @@ export function CommitteesView({
       </section>
 
       {/* Organizational Structure Blueprint */}
-      <section className="amanah-card-slate border rounded-2xl p-4 sm:p-5 space-y-4">
+      <section className="jiran-card-slate border rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
@@ -848,7 +848,7 @@ export function CommitteesView({
         activeTerm ? (
           <div className="space-y-5">
             {/* Active Term Meta Header */}
-            <section className="amanah-card-slate border rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <section className="jiran-card-slate border rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -885,7 +885,7 @@ export function CommitteesView({
             {/* Admin Effective Period Card: unlocked when all 12 committee seats are filled */}
             {isAdmin && (
               activeSeatStatus.isFull ? (
-                <section className="amanah-card-emerald border rounded-2xl p-4 sm:p-5 space-y-3.5">
+                <section className="jiran-card-emerald border rounded-2xl p-4 sm:p-5 space-y-3.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1011,7 +1011,7 @@ export function CommitteesView({
                   )}
                 </section>
               ) : (
-                <section className="amanah-card-slate border rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <section className="jiran-card-slate border rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <Lock className="w-4 h-4 text-slate-400 dark:text-slate-500 mt-0.5 shrink-0" aria-hidden="true" />
                     <div className="space-y-0.5">
@@ -1046,10 +1046,10 @@ export function CommitteesView({
                 const fillPct = Math.min(100, Math.round((seats.length / limit) * 100));
                 const committeeCardClass =
                   key === 'shura'
-                    ? 'amanah-card-emerald'
+                    ? 'jiran-card-emerald'
                     : key === 'accounts'
-                      ? 'amanah-card-teal'
-                      : 'amanah-card-sky';
+                      ? 'jiran-card-teal'
+                      : 'jiran-card-sky';
                 const committeeCountTone =
                   key === 'shura'
                     ? 'text-emerald-700 dark:text-emerald-300'

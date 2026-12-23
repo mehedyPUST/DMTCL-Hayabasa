@@ -3,7 +3,7 @@
  * sitemaps, robots.txt, and shareable verification links.
  */
 
-const FALLBACK_SITE_URL = 'https://amanah-coop.app';
+const FALLBACK_SITE_URL = 'https://jiran-coop.app';
 
 export function resolveSiteUrl(): string {
   const candidates = [

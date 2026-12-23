@@ -13,7 +13,7 @@ import {
   buildOfficialShuraSeatRows,
   isShuraMatrixConfidential,
 } from '../../utils/loanDossierPdf.ts';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 
 export interface QardHasanApplicationPaperPreviewProps {
   docData: SignedQardHasanApplicationDocument;
@@ -172,7 +172,7 @@ export function QardHasanApplicationPaperPreview({
 
   const qrPayload = useMemo(
     () =>
-      `AMANAH-QARD-HASAN|APP:${docData.applicationId}|QARD_HASAN:${docData.qardHasanId}|SHA256:${docData.documentSha256}`,
+      `JIRAN-QARD-HASAN|APP:${docData.applicationId}|QARD_HASAN:${docData.qardHasanId}|SHA256:${docData.documentSha256}`,
     [docData.applicationId, docData.qardHasanId, docData.documentSha256]
   );
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -200,7 +200,7 @@ export function QardHasanApplicationPaperPreview({
         {/* Institutional Header & Reference Card */}
         <div className="flex flex-col md:flex-row md:items-stretch justify-between gap-3 pb-3 border-b border-slate-300">
           <div className="flex items-start gap-3 min-w-0">
-            <AmanahLogo size="md" variant="mark" decorative className="mt-0.5 shrink-0" />
+            <JiranLogo size="md" variant="mark" decorative className="mt-0.5 shrink-0" />
             <div className="space-y-0.5 min-w-0">
               <div className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
                 {fundName}

@@ -164,7 +164,7 @@ export function StatisticsExecutiveKpis({
     return (
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="amanah-card-slate border rounded-2xl p-3.5 sm:p-4 space-y-2">
+          <div key={i} className="jiran-card-slate border rounded-2xl p-3.5 sm:p-4 space-y-2">
             <Skeleton width="58%" height={11} />
             <Skeleton width="70%" height={24} />
             <Skeleton width="78%" height={10} />
@@ -176,7 +176,7 @@ export function StatisticsExecutiveKpis({
 
   return (
     <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-      <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+      <div className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
         <div className="flex items-center justify-between gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
           <span className="truncate">{t('liquidityLabel')}</span>
           <Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -192,7 +192,7 @@ export function StatisticsExecutiveKpis({
         </div>
       </div>
 
-      <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+      <div className="jiran-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
         <div className="flex items-center justify-between gap-2 text-xs font-medium text-teal-800 dark:text-teal-300">
           <span className="truncate">{t('collectionLabel', { month: monthLabel })}</span>
           <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -210,7 +210,7 @@ export function StatisticsExecutiveKpis({
 
       <div
         className={`${
-          stats.overdueInstallmentsCount > 0 ? 'amanah-card-rose' : 'amanah-card-amber'
+          stats.overdueInstallmentsCount > 0 ? 'jiran-card-rose' : 'jiran-card-amber'
         } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5`}
       >
         <div
@@ -248,7 +248,7 @@ export function StatisticsExecutiveKpis({
         </div>
       </div>
 
-      <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
+      <div className="jiran-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5">
         <div className="flex items-center justify-between gap-2 text-xs font-medium text-sky-800 dark:text-sky-300">
           <span className="truncate">{t('participationLabel')}</span>
           <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -374,11 +374,11 @@ export function FundSourcesAndCapacitySection({
   if (loading && !overview) {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-        <div className="xl:col-span-7 amanah-card-emerald border rounded-2xl p-5 space-y-4">
+        <div className="xl:col-span-7 jiran-card-emerald border rounded-2xl p-5 space-y-4">
           <Skeleton width={220} height={18} />
           <Skeleton height={250} borderRadius={12} />
         </div>
-        <div className="xl:col-span-5 amanah-card-amber border rounded-2xl p-5 space-y-4">
+        <div className="xl:col-span-5 jiran-card-amber border rounded-2xl p-5 space-y-4">
           <Skeleton width={210} height={18} />
           <Skeleton height={250} borderRadius={12} />
         </div>
@@ -393,7 +393,7 @@ export function FundSourcesAndCapacitySection({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
-        className="xl:col-span-7 amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="xl:col-span-7 jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -488,7 +488,7 @@ export function FundSourcesAndCapacitySection({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
-        className="xl:col-span-5 amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="xl:col-span-5 jiran-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
@@ -683,7 +683,7 @@ export function QardHasanPortfolioAnalyticsSection({
 
   if (loading) {
     return (
-      <section className="amanah-card-slate border rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="jiran-card-slate border rounded-2xl p-5 sm:p-6 space-y-4">
         <Skeleton width={230} height={18} />
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Skeleton height={230} borderRadius={12} />
@@ -699,7 +699,7 @@ export function QardHasanPortfolioAnalyticsSection({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="amanah-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+      className="jiran-card-slate backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-1">
@@ -990,7 +990,7 @@ export function CollectionAndClearanceSection({
 
   if (loading) {
     return (
-      <section className="amanah-card-teal border rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="jiran-card-teal border rounded-2xl p-5 sm:p-6 space-y-4">
         <Skeleton width={240} height={18} />
         <Skeleton height={240} borderRadius={10} />
       </section>
@@ -1002,7 +1002,7 @@ export function CollectionAndClearanceSection({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+      className="jiran-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
@@ -1168,7 +1168,7 @@ export function MembersAnalyticsChartSection({
   isAdmin,
   loading,
   onOpenLeaderboardTab,
-  onOpenMyAmanah,
+  onOpenMyJiran,
 }: {
   entries: LeaderboardEntry[];
   stats: ExecutiveStats;
@@ -1176,7 +1176,7 @@ export function MembersAnalyticsChartSection({
   isAdmin: boolean;
   loading: boolean;
   onOpenLeaderboardTab?: () => void;
-  onOpenMyAmanah?: () => void;
+  onOpenMyJiran?: () => void;
 }) {
   const tCharts = useTranslations('Statistics.charts');
   const tBench = useTranslations('Statistics.benchmark');
@@ -1228,10 +1228,10 @@ export function MembersAnalyticsChartSection({
   if (loading) {
     return (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className="xl:col-span-7 amanah-card-amber border rounded-2xl p-5">
+        <div className="xl:col-span-7 jiran-card-amber border rounded-2xl p-5">
           <Skeleton height={240} borderRadius={12} />
         </div>
-        <div className="xl:col-span-5 amanah-card-sky border rounded-2xl p-5">
+        <div className="xl:col-span-5 jiran-card-sky border rounded-2xl p-5">
           <Skeleton height={240} borderRadius={12} />
         </div>
       </div>
@@ -1246,7 +1246,7 @@ export function MembersAnalyticsChartSection({
         transition={{ duration: 0.22 }}
         className={`${
           !isAdmin && standing ? 'xl:col-span-7' : 'xl:col-span-12'
-        } amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
+        } jiran-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
@@ -1365,7 +1365,7 @@ export function MembersAnalyticsChartSection({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className="xl:col-span-5 amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+          className="xl:col-span-5 jiran-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
@@ -1377,13 +1377,13 @@ export function MembersAnalyticsChartSection({
                 {tBench('title')}
               </h3>
             </div>
-            {onOpenMyAmanah && (
+            {onOpenMyJiran && (
               <button
                 type="button"
-                onClick={onOpenMyAmanah}
+                onClick={onOpenMyJiran}
                 className="text-xs font-medium text-sky-700 dark:text-sky-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1"
               >
-                <span>{tBench('openMyAmanah')}</span>
+                <span>{tBench('openMyJiran')}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}

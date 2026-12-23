@@ -71,10 +71,10 @@ interface MobileDashboardBannerProps {
 }
 
 const CARD_SURFACE_CLASS: Record<BannerHue, string> = {
-  emerald: 'amanah-card-emerald',
-  teal: 'amanah-card-teal',
-  amber: 'amanah-card-amber',
-  sky: 'amanah-card-sky',
+  emerald: 'jiran-card-emerald',
+  teal: 'jiran-card-teal',
+  amber: 'jiran-card-amber',
+  sky: 'jiran-card-sky',
 };
 
 const ACTIVE_BAR_CLASS: Record<BannerHue, string> = {
@@ -446,7 +446,7 @@ export function MobileDashboardBanner({
           boxClass: ICON_BOX_TEAL,
           iconClass: ICON_CLASS_TEAL,
         },
-        onClick: () => onNavigate('my-amanah'),
+        onClick: () => onNavigate('my-jiran'),
       });
     }
 
@@ -743,7 +743,7 @@ export function MobileDashboardBanner({
                   (!bannerImgFailed ? (
                     <div className="w-[116px] sm:w-[152px] h-[72px] sm:h-[84px] overflow-hidden flex items-center justify-center pointer-events-none select-none">
                       <img
-                        src="/images/amanah-dashboard-banner.png"
+                        src="/images/jiran-dashboard-banner.png"
                         alt=""
                         aria-hidden="true"
                         onError={() => setBannerImgFailed(true)}

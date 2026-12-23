@@ -132,7 +132,7 @@ export function RepaymentSchedule({
 
   if (loading) {
     return (
-      <section className="amanah-card-teal border rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="jiran-card-teal border rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5">
             <Skeleton width={170} height={12} />

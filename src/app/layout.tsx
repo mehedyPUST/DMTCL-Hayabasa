@@ -110,8 +110,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     cookies(),
   ]);
   const locale = normalizeLocale(rawLocale);
-  const hasVisitedBefore = cookieStore.get('amanah_visited')?.value === '1';
-  const themeCookie = cookieStore.get('amanah_theme')?.value;
+  const hasVisitedBefore = cookieStore.get('jiran_visited')?.value === '1';
+  const themeCookie = cookieStore.get('jiran_theme')?.value;
   const isValidTheme = (val: unknown): val is 'light' | 'dark' | 'classic' =>
     val === 'light' || val === 'dark' || val === 'classic';
   const initialTheme = isValidTheme(themeCookie)
@@ -132,13 +132,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <link rel="preload" as="image" href="/brand-logo.png?v=jiran" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )amanah_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('amanah_theme');}catch(e){}var v=function(x){return x==='dark'||x==='light'||x==='classic';};var t=v(c)?c:v(s)?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t){d.classList.toggle('dark',t==='dark');d.classList.toggle('classic',t==='classic');}var sa=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;var booted=false;try{booted=sessionStorage.getItem('amanah_pwa_booted')==='1';}catch(e){}if(sa&&!booted){d.setAttribute('data-pwa-launch','1');}}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )jiran_theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem('jiran_theme');}catch(e){}var v=function(x){return x==='dark'||x==='light'||x==='classic';};var t=v(c)?c:v(s)?s:null;if(!t&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){t='dark';}if(t){d.classList.toggle('dark',t==='dark');d.classList.toggle('classic',t==='classic');}var sa=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;var booted=false;try{booted=sessionStorage.getItem('jiran_pwa_booted')==='1';}catch(e){}if(sa&&!booted){d.setAttribute('data-pwa-launch','1');}}catch(e){}})();`,
           }}
         />
       </head>
       <body
         suppressHydrationWarning
-        className="amanah-ambient-canvas text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-600 selection:text-white"
+        className="jiran-ambient-canvas text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-600 selection:text-white"
       >
         <AppProviders
           initialLocale={locale}

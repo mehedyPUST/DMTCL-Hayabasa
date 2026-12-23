@@ -1,11 +1,11 @@
-interface AmanahLogoProps {
+interface JiranLogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   variant?: 'mark' | 'lockup';
   className?: string;
   decorative?: boolean;
 }
 
-const SIZE_CLASSES: Record<NonNullable<AmanahLogoProps['size']>, string> = {
+const SIZE_CLASSES: Record<NonNullable<JiranLogoProps['size']>, string> = {
   xs: 'w-7 h-7 rounded-lg',
   sm: 'w-8 h-8 rounded-lg',
   md: 'w-12 h-12 rounded-2xl',
@@ -13,12 +13,12 @@ const SIZE_CLASSES: Record<NonNullable<AmanahLogoProps['size']>, string> = {
   xl: 'w-24 h-24 rounded-3xl',
 };
 
-export function AmanahLogo({
+export function JiranLogo({
   size = 'sm',
   variant = 'mark',
   className = '',
   decorative = false,
-}: AmanahLogoProps) {
+}: JiranLogoProps) {
   const src = variant === 'lockup' ? '/brand-lockup.png?v=jiran' : '/brand-logo.png?v=jiran';
   return (
     <span
@@ -50,7 +50,7 @@ const LOADING_FRAME_RADIUS: Record<'md' | 'lg' | 'xl', { outer: string; glow: st
   },
 };
 
-export function AmanahLoadingLogo({
+export function JiranLoadingLogo({
   size = 'xl',
   variant = 'mark',
   className = '',
@@ -73,9 +73,9 @@ export function AmanahLoadingLogo({
       >
         <span
           aria-hidden="true"
-          className="absolute inset-[-65%] amanah-logo-orbit-sweep pointer-events-none"
+          className="absolute inset-[-65%] jiran-logo-orbit-sweep pointer-events-none"
         />
-        <AmanahLogo
+        <JiranLogo
           size={size}
           variant={variant}
           decorative={decorative}

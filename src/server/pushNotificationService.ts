@@ -24,7 +24,7 @@ import { userHasRole } from '../utils/roles.ts';
 import { updateDatabaseState, type DatabaseState } from './database.ts';
 import { getMemberCommitteeAccess, type CommitteeAccessSummary } from './loanWorkflowService.ts';
 
-const FCM_APP_NAME = 'amanah-fcm-server';
+const FCM_APP_NAME = 'jiran-fcm-server';
 const MAX_TOKENS_PER_USER = 10;
 
 interface RawAppletConfigFile {
@@ -349,7 +349,7 @@ export function resolveNotificationTargetUrl(
           ? '/dashboard?page=notifications'
           : '/dashboard?page=qard-hasan';
       case 'profit_distribution_notice':
-        return '/dashboard?page=my-amanah';
+        return '/dashboard?page=my-jiran';
       case 'meeting_scheduled':
       case 'cooperative_notice':
       default:
@@ -564,7 +564,7 @@ export function resolveNotificationTargetUrl(
         : '/dashboard?page=notifications';
     case 'profit_distribution_notice':
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=my-amanah', personalRoleParam)
+        ? appendPushRoleParam('/dashboard?page=my-jiran', personalRoleParam)
         : '/dashboard?page=notifications';
     case 'meeting_scheduled':
     case 'cooperative_notice':
@@ -656,7 +656,7 @@ async function sendMulticastPush(
       android: {
         priority: 'high',
         notification: {
-          channelId: 'amanah_alerts',
+          channelId: 'jiran_alerts',
           tag: payload.tag,
         },
       },
@@ -802,7 +802,7 @@ export async function dispatchPushForNewNotifications(
       title: notif.subject,
       body: notif.body,
       url,
-      tag: `amanah-${notif.type}-${notif.relatedId || notif.id}`,
+      tag: `jiran-${notif.type}-${notif.relatedId || notif.id}`,
       data: {
         type: notif.type,
         notificationId: notif.id,
@@ -855,7 +855,7 @@ export async function sendTestPushToUser(
     title: 'Jiran Push Notifications Active',
     body: `Assalamu Alaikum ${memberName}, real-time cooperative & Qard Hasan push alerts are connected on this device.`,
     url: '/dashboard?page=notifications',
-    tag: `amanah-push-test-${userId}`,
+    tag: `jiran-push-test-${userId}`,
     data: {
       type: 'push_test',
       userId,

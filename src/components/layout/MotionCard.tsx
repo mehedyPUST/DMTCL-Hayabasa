@@ -26,21 +26,21 @@ const HUE_DEEP_OVERLAY: Record<CardHue, string> = {
 
 const HUE_SURFACE_CLASS: Record<CardHue, string> = {
   emerald:
-    'amanah-card-emerald border-emerald-200/90 dark:border-[#00ED64]/24 hover:border-emerald-400/80 dark:hover:border-[#00ED64]/48',
+    'jiran-card-emerald border-emerald-200/90 dark:border-[#00ED64]/24 hover:border-emerald-400/80 dark:hover:border-[#00ED64]/48',
   'deep-emerald':
-    'amanah-card-emerald border-emerald-300/85 dark:border-[#00ED64]/28 hover:border-emerald-500/75 dark:hover:border-[#00ED64]/54',
+    'jiran-card-emerald border-emerald-300/85 dark:border-[#00ED64]/28 hover:border-emerald-500/75 dark:hover:border-[#00ED64]/54',
   teal:
-    'amanah-card-teal border-teal-200/90 dark:border-teal-500/24 hover:border-teal-400/80 dark:hover:border-teal-400/48',
+    'jiran-card-teal border-teal-200/90 dark:border-teal-500/24 hover:border-teal-400/80 dark:hover:border-teal-400/48',
   violet:
-    'amanah-card-violet border-purple-200/90 dark:border-purple-500/24 hover:border-purple-400/80 dark:hover:border-purple-400/48',
+    'jiran-card-violet border-purple-200/90 dark:border-purple-500/24 hover:border-purple-400/80 dark:hover:border-purple-400/48',
   amber:
-    'amanah-card-amber border-amber-200/90 dark:border-amber-500/24 hover:border-amber-400/80 dark:hover:border-amber-400/48',
+    'jiran-card-amber border-amber-200/90 dark:border-amber-500/24 hover:border-amber-400/80 dark:hover:border-amber-400/48',
   sky:
-    'amanah-card-sky border-blue-200/90 dark:border-blue-500/24 hover:border-blue-400/80 dark:hover:border-blue-400/48',
+    'jiran-card-sky border-blue-200/90 dark:border-blue-500/24 hover:border-blue-400/80 dark:hover:border-blue-400/48',
   rose:
-    'amanah-card-rose border-rose-200/90 dark:border-rose-500/24 hover:border-rose-400/80 dark:hover:border-rose-400/48',
+    'jiran-card-rose border-rose-200/90 dark:border-rose-500/24 hover:border-rose-400/80 dark:hover:border-rose-400/48',
   slate:
-    'amanah-card-slate border-slate-200/90 dark:border-[#163948] hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42',
+    'jiran-card-slate border-slate-200/90 dark:border-[#163948] hover:border-emerald-400/70 dark:hover:border-[#00ED64]/42',
 };
 
 const DEPTH_VARIANTS = {

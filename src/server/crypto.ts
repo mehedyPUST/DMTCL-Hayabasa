@@ -5,14 +5,14 @@ const KEY_VERSION = 'aes-256-gcm-v1';
 let warnedWeakKey = false;
 
 declare global {
-  var __amanahEphemeralAesKey: Buffer | undefined;
+  var __jiranEphemeralAesKey: Buffer | undefined;
 }
 
 function getEphemeralAesKey(): Buffer {
-  if (!globalThis.__amanahEphemeralAesKey) {
-    globalThis.__amanahEphemeralAesKey = crypto.randomBytes(32);
+  if (!globalThis.__jiranEphemeralAesKey) {
+    globalThis.__jiranEphemeralAesKey = crypto.randomBytes(32);
   }
-  return globalThis.__amanahEphemeralAesKey;
+  return globalThis.__jiranEphemeralAesKey;
 }
 
 function resolveEncryptionKey(): Buffer {

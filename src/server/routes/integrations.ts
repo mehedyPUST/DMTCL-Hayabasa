@@ -867,7 +867,7 @@ apiRouter.get(
       const viewer = req.authUser!;
 
       let csv = '';
-      let filename = `amanah-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
+      let filename = `jiran-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
 
       if (type === 'savings') {
         const rows = [
@@ -1041,8 +1041,8 @@ apiRouter.get(
         csv = rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
         filename =
           scope === 'admin'
-            ? `amanah-system-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
-            : `amanah-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`;
+            ? `jiran-system-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
+            : `jiran-audit-trail-${new Date().toISOString().slice(0, 10)}.csv`;
       }
 
       await updateDatabaseState((draft) => {

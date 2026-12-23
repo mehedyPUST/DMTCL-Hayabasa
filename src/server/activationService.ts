@@ -94,13 +94,13 @@ function formatAcMemberCode(num: number): string {
 
 function parseAcMemberCodeNumber(code: string): number | null {
   const normalized = normalizeMemberIdInput(code);
-  const match = normalized.match(/^(?:AMANAH-)?AC-?(\d+)$/i);
+  const match = normalized.match(/^(?:JIRAN-)?AC-?(\d+)$/i);
   if (!match) return null;
   const parsed = Number(match[1]);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function generateRangeScopedAmanahMemberId(
+function generateRangeScopedJiranMemberId(
   users: StoredUser[],
   params: {
     minNum: number;
@@ -162,14 +162,14 @@ function generateRangeScopedAmanahMemberId(
 }
 
 /**
- * Generates the next unique official Amanah Member ID reserved for self-registration
+ * Generates the next unique official Jiran Member ID reserved for self-registration
  * and applicant approval/activation strictly within AC001–AC025.
  */
-export function generateNextAmanahMemberId(
+export function generateNextJiranMemberId(
   users: StoredUser[],
   options?: { excludeUserId?: string; customCode?: string }
 ): string {
-  return generateRangeScopedAmanahMemberId(users, {
+  return generateRangeScopedJiranMemberId(users, {
     minNum: SELF_REG_MEMBER_CODE_MIN,
     maxNum: SELF_REG_MEMBER_CODE_MAX,
     exhaustedErrorCode: 'SELF_REG_MEMBER_CODE_EXHAUSTED',
@@ -179,14 +179,14 @@ export function generateNextAmanahMemberId(
 }
 
 /**
- * Generates the next unique Amanah Member ID reserved for accounts created directly
+ * Generates the next unique Jiran Member ID reserved for accounts created directly
  * by an administrator in the Admin Panel, sequentially within AC050–AC100.
  */
 export function generateNextAdminCreatedMemberId(
   users: StoredUser[],
   options?: { excludeUserId?: string }
 ): string {
-  return generateRangeScopedAmanahMemberId(users, {
+  return generateRangeScopedJiranMemberId(users, {
     minNum: ADMIN_CREATED_MEMBER_CODE_MIN,
     maxNum: ADMIN_CREATED_MEMBER_CODE_MAX,
     exhaustedErrorCode: 'ADMIN_MEMBER_CODE_EXHAUSTED',
@@ -300,7 +300,7 @@ export function issueMemberActivationInState(
   }
 
   const nowIso = params.nowIso || new Date().toISOString();
-  const memberCode = generateNextAmanahMemberId(state.users, {
+  const memberCode = generateNextJiranMemberId(state.users, {
     excludeUserId: user.id,
     customCode: params.customMemberCode,
   });

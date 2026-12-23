@@ -416,7 +416,7 @@ export function GoogleSheetConnectModal({
       tone: 'red',
       title: 'Unlink Google Sheet?',
       description:
-        'This disconnects the linked Google Sheet from Amanah settings. Your spreadsheet file in Google Drive will NOT be deleted or altered.',
+        'This disconnects the linked Google Sheet from Jiran settings. Your spreadsheet file in Google Drive will NOT be deleted or altered.',
       details: [
         ...(config.googleSheetTitle
           ? [{ label: 'Spreadsheet', value: config.googleSheetTitle }]

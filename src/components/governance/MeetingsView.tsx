@@ -61,15 +61,15 @@ export function MeetingsView({
     const handleGlobalRefresh = () => {
       void loadDirectory();
     };
-    window.addEventListener('amanah:refresh', handleGlobalRefresh);
+    window.addEventListener('jiran:refresh', handleGlobalRefresh);
     return () => {
-      window.removeEventListener('amanah:refresh', handleGlobalRefresh);
+      window.removeEventListener('jiran:refresh', handleGlobalRefresh);
     };
   }, [loadDirectory]);
 
   return (
     <div className="space-y-5">
-      <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+      <div className="jiran-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-3.5 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
         <CommunityMeetingsPanel
           user={user}
           isShuraMember={isShuraMember}

@@ -558,9 +558,9 @@ export function BalanceSheetView({
         queryKey: queryKeys.dashboard.balanceSheet(selectedMonth),
       });
     };
-    window.addEventListener('amanah:refresh', handleRefresh);
+    window.addEventListener('jiran:refresh', handleRefresh);
     return () => {
-      window.removeEventListener('amanah:refresh', handleRefresh);
+      window.removeEventListener('jiran:refresh', handleRefresh);
     };
   }, [queryClient, selectedMonth]);
 
@@ -1614,7 +1614,7 @@ export function BalanceSheetView({
       aria-label="Current month balance sheet summary"
       className="balance-sheet-printable grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3"
     >
-      <div className="amanah-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
+      <div className="jiran-card-sky backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-sky-800 dark:text-sky-200 truncate">
             Prev. Opening Savings
@@ -1632,7 +1632,7 @@ export function BalanceSheetView({
         </div>
       </div>
 
-      <div className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
+      <div className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-emerald-800 dark:text-emerald-200 truncate">
             {shortMonthLabel} Collection
@@ -1661,7 +1661,7 @@ export function BalanceSheetView({
         </div>
       </div>
 
-      <div className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
+      <div className="jiran-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-amber-800 dark:text-amber-200 truncate">
             {shortMonthLabel} Qard Refund
@@ -1683,7 +1683,7 @@ export function BalanceSheetView({
         </div>
       </div>
 
-      <div className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
+      <div className="jiran-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] transition-all min-w-0">
         <div className="flex items-center justify-between gap-1.5">
           <span className="text-xs sm:text-[13px] font-semibold text-teal-800 dark:text-teal-200 truncate">
             Closing Fund &amp; Flow
@@ -2308,9 +2308,9 @@ export function BalanceSheetView({
 
                       const totalSaving = row.thisMonthSummary.savingAmount;
                       const dueQardHasan = row.thisMonthSummary.dueHasanaAmount;
-                      const netAmanahBalance =
-                        typeof row.netAmanahBalance === 'number'
-                          ? row.netAmanahBalance
+                      const netJiranBalance =
+                        typeof row.netJiranBalance === 'number'
+                          ? row.netJiranBalance
                           : round2(totalSaving - dueQardHasan);
 
                       const savingPaidThisMonth = row.thisMonth.savingAmount;
@@ -2406,7 +2406,7 @@ export function BalanceSheetView({
                             </div>
                           </div>
 
-                          {/* Primary Balances: Total Contribution, Due Qard Hasan, Net Amanah Balance */}
+                          {/* Primary Balances: Total Contribution, Due Qard Hasan, Net Jiran Balance */}
                           <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                             <div className="min-w-0">
                               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
@@ -2444,20 +2444,20 @@ export function BalanceSheetView({
 
                             <div className="min-w-0">
                               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {t('cardNetAmanahBalance')}
+                                {t('cardNetJiranBalance')}
                               </div>
                               <div
                                 className={`font-mono tabular-nums font-bold text-sm mt-0.5 truncate ${
-                                  netAmanahBalance > 0
+                                  netJiranBalance > 0
                                     ? 'text-emerald-700 dark:text-emerald-400'
-                                    : netAmanahBalance < 0
+                                    : netJiranBalance < 0
                                       ? 'text-rose-700 dark:text-rose-400'
                                       : 'text-slate-600 dark:text-slate-400'
                                 }`}
                               >
-                                {netAmanahBalance < 0
-                                  ? `−${formatMoney(Math.abs(netAmanahBalance), ccy)}`
-                                  : formatMoney(netAmanahBalance, ccy)}
+                                {netJiranBalance < 0
+                                  ? `−${formatMoney(Math.abs(netJiranBalance), ccy)}`
+                                  : formatMoney(netJiranBalance, ccy)}
                               </div>
                               <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                 {t('cardNetFormulaHint')}

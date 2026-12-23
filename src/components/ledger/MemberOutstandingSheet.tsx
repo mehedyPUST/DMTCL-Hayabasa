@@ -170,7 +170,7 @@ export function MemberOutstandingSheet({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `amanah-member-outstanding-${relevantMonth}.csv`;
+    link.download = `jiran-member-outstanding-${relevantMonth}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();

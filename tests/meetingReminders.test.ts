@@ -43,12 +43,12 @@ function makeState(meetings: CoopMeeting[] = []): DatabaseState {
   const joinedAt = '2026-01-01T00:00:00.000Z';
   return {
     users: [
-      makeUser({ id: 'u-admin', email: 'admin@amanah.test', name: 'Admin', role: 'admin' }),
-      makeUser({ id: 'u-shura', email: 'shura@amanah.test', name: 'Shura Member' }),
-      makeUser({ id: 'u-accounts', email: 'accounts@amanah.test', name: 'Accounts Member' }),
-      makeUser({ id: 'u-member', email: 'member@amanah.test', name: 'Regular Member' }),
-      makeUser({ id: 'u-assignee', email: 'assignee@amanah.test', name: 'Minutes Taker' }),
-      makeUser({ id: 'u-inactive', email: 'inactive@amanah.test', name: 'Inactive Member', status: 'suspended' }),
+      makeUser({ id: 'u-admin', email: 'admin@jiran.test', name: 'Admin', role: 'admin' }),
+      makeUser({ id: 'u-shura', email: 'shura@jiran.test', name: 'Shura Member' }),
+      makeUser({ id: 'u-accounts', email: 'accounts@jiran.test', name: 'Accounts Member' }),
+      makeUser({ id: 'u-member', email: 'member@jiran.test', name: 'Regular Member' }),
+      makeUser({ id: 'u-assignee', email: 'assignee@jiran.test', name: 'Minutes Taker' }),
+      makeUser({ id: 'u-inactive', email: 'inactive@jiran.test', name: 'Inactive Member', status: 'suspended' }),
     ],
     savings: [],
     qardHasans: [],
@@ -90,7 +90,7 @@ function makeState(meetings: CoopMeeting[] = []): DatabaseState {
       },
     ],
     fundConfig: {
-      fundName: 'Amanah Co-op',
+      fundName: 'Jiran Co-op',
       currency: 'BDT',
     },
   } as unknown as DatabaseState;
@@ -210,8 +210,8 @@ describe('30-minute automatic meeting reminders', () => {
       'u-shura',
     ]);
     expect(first.emails.map((e) => e.to).sort()).toEqual([
-      'admin@amanah.test',
-      'shura@amanah.test',
+      'admin@jiran.test',
+      'shura@jiran.test',
     ]);
     expect(first.emails[0].html).toContain('https://meet.google.com/shura-room');
     expect(first.emails[0].subject).toContain('Reminder (25 min)');

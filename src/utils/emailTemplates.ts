@@ -190,7 +190,7 @@ export const EMAIL_TEMPLATE_META: Record<EmailTemplateKey, EmailTemplateMeta> = 
       { key: 'monthKey', token: '{{monthKey}}', description: 'Billing period YYYY-MM', sample: '2026-11' },
       { key: 'fundName', token: '{{fundName}}', description: 'Cooperative fund name', sample: 'Jiran Housing Fund' },
       { key: 'currency', token: '{{currency}}', description: 'Currency code', sample: 'BDT' },
-      { key: 'amanahHeight', token: '{{amanahHeight}}', description: 'Total raised amount', sample: '485,000 BDT' },
+      { key: 'jiranHeight', token: '{{jiranHeight}}', description: 'Total raised amount', sample: '485,000 BDT' },
       { key: 'currentBalance', token: '{{currentBalance}}', description: 'Current treasury balance', sample: '390,000 BDT' },
       { key: 'monthlyCollected', token: '{{monthlyCollected}}', description: 'Month savings total', sample: '65,000 BDT' },
       { key: 'activeQardHasanTotal', token: '{{activeLoanTotal}}', description: 'Active Qard Hasan principal', sample: '95,000 BDT' },
@@ -300,7 +300,7 @@ export function buildSampleTemplateVars(
     if (vars.amount) {
       vars.amount = `3,000 ${currency.trim()}`;
     }
-    if (vars.amanahHeight) vars.amanahHeight = `485,000 ${currency.trim()}`;
+    if (vars.jiranHeight) vars.jiranHeight = `485,000 ${currency.trim()}`;
     if (vars.currentBalance) vars.currentBalance = `390,000 ${currency.trim()}`;
     if (vars.monthlyCollected) vars.monthlyCollected = `65,000 ${currency.trim()}`;
     if (vars.activeQardHasanTotal) vars.activeQardHasanTotal = `95,000 ${currency.trim()}`;

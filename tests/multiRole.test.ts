@@ -36,7 +36,7 @@ function makeMinimalVault(users: StoredUser[]): DatabaseState {
     users,
     fundConfig: {
       id: 'default',
-      fundName: 'Amanah Shariah Cooperative (VISION-36)',
+      fundName: 'Jiran Shariah Cooperative (VISION-36)',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 50000,

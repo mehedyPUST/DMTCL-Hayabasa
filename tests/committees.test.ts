@@ -51,7 +51,7 @@ function makeVault(users: StoredUser[]): DatabaseState {
     users,
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah Cooperative',
+      fundName: 'Jiran Cooperative',
       currency: 'BDT',
       monthlySavingAmount: 3000,
       maxQardHasanAmount: 50000,

@@ -1133,7 +1133,7 @@ export function SavingsView({
       </section>
 
       {myIncomingP2p.length > 0 && (
-        <section className="amanah-card-sky rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
+        <section className="jiran-card-sky rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-semibold text-sky-950 dark:text-sky-100">
@@ -1199,7 +1199,7 @@ export function SavingsView({
       )}
 
       {!isAdmin && myAssignedP2pSavings.length > 0 && (
-        <section className="amanah-card-emerald rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
+        <section className="jiran-card-emerald rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-semibold text-emerald-950 dark:text-emerald-100 inline-flex items-center gap-2">

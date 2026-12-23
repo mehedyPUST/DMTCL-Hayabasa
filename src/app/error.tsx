@@ -15,7 +15,7 @@ export default function RootError({
   }, [error]);
 
   return (
-    <div className="min-h-dvh w-full amanah-ambient-canvas flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+    <div className="min-h-dvh w-full jiran-ambient-canvas flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
       <div className="w-full max-w-md rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white/95 dark:bg-[#001E2B]/95 backdrop-blur-xl p-6 text-center shadow-xl space-y-4">
         <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
           <AlertTriangle className="w-6 h-6" aria-hidden="true" />

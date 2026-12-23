@@ -4,13 +4,13 @@ import { groupNotificationsForView } from '../src/utils/notificationGroups.ts';
 
 const adminViewer: Pick<PublicUser, 'id' | 'email' | 'role'> = {
   id: 'usr-admin',
-  email: 'admin@amanah.org',
+  email: 'admin@jiran.org',
   role: 'admin',
 };
 
 const memberViewer: Pick<PublicUser, 'id' | 'email' | 'role'> = {
   id: 'usr-m1',
-  email: 'm1@amanah.org',
+  email: 'm1@jiran.org',
   role: 'member',
 };
 
@@ -18,7 +18,7 @@ function makeNotif(overrides: Partial<EmailNotification>): EmailNotification {
   return {
     id: `n-${Math.random().toString(36).slice(2, 7)}`,
     type: 'meeting_scheduled',
-    recipientEmail: 'm1@amanah.org',
+    recipientEmail: 'm1@jiran.org',
     recipientName: 'Member One',
     recipientUserId: 'usr-m1',
     subject: 'Cooperative Meeting Notice: Monthly Shura',
@@ -38,7 +38,7 @@ describe('groupNotificationsForView', () => {
       makeNotif({
         id: 'n-m1',
         recipientUserId: 'usr-m1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
         recipientName: 'Member One',
         body: 'Assalamu Alaikum Member One, meeting tomorrow.',
         readByRecipient: false,
@@ -46,7 +46,7 @@ describe('groupNotificationsForView', () => {
       makeNotif({
         id: 'n-m2',
         recipientUserId: 'usr-m2',
-        recipientEmail: 'm2@amanah.org',
+        recipientEmail: 'm2@jiran.org',
         recipientName: 'Member Two',
         body: 'Assalamu Alaikum Member Two, meeting tomorrow.',
         readByRecipient: true,
@@ -54,7 +54,7 @@ describe('groupNotificationsForView', () => {
       makeNotif({
         id: 'n-admin',
         recipientUserId: 'usr-admin',
-        recipientEmail: 'admin@amanah.org',
+        recipientEmail: 'admin@jiran.org',
         recipientName: 'Admin',
         body: 'Assalamu Alaikum Admin, meeting tomorrow.',
         readByRecipient: false,
@@ -82,7 +82,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'proj-1',
         subject: 'Halal Profit Distribution (Q4 2026): 1200 BDT',
         recipientUserId: 'usr-m1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
         recipientName: 'Member One',
       }),
       makeNotif({
@@ -91,7 +91,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'proj-1',
         subject: 'Halal Profit Distribution (Q4 2026): 2400 BDT',
         recipientUserId: 'usr-m2',
-        recipientEmail: 'm2@amanah.org',
+        recipientEmail: 'm2@jiran.org',
         recipientName: 'Member Two',
       }),
       makeNotif({
@@ -100,7 +100,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'ctr-1',
         subject: 'Contribution Approved',
         recipientUserId: 'usr-m1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif({
         id: 'poll-1',
@@ -108,7 +108,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'poll-9',
         subject: 'Opinion Ballot Open: Budget 2027',
         recipientUserId: 'usr-m1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif({
         id: 'poll-2',
@@ -116,7 +116,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'poll-9',
         subject: 'Opinion Ballot Open: Budget 2027',
         recipientUserId: 'usr-m2',
-        recipientEmail: 'm2@amanah.org',
+        recipientEmail: 'm2@jiran.org',
       }),
     ];
 
@@ -143,7 +143,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'poll-2',
         subject: 'Opinion Ballot Open: Bylaw Update',
         recipientUserId: 'usr-m1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
         recipientName: 'Member One',
         body: 'Assalamu Alaikum Member One, please vote.',
       }),
@@ -153,7 +153,7 @@ describe('groupNotificationsForView', () => {
         relatedId: 'poll-2',
         subject: 'Opinion Ballot Open: Bylaw Update',
         recipientUserId: 'usr-m2',
-        recipientEmail: 'm2@amanah.org',
+        recipientEmail: 'm2@jiran.org',
         recipientName: 'Member Two',
         body: 'Assalamu Alaikum Member Two, please vote.',
       }),

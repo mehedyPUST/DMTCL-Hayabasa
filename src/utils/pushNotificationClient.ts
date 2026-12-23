@@ -17,8 +17,8 @@ import type {
 } from '../types/cooperative.ts';
 import { api } from './api.ts';
 
-const FCM_TOKEN_STORAGE_KEY = 'amanah_fcm_token_v1';
-const FCM_CLIENT_APP_NAME = 'amanah-fcm-client';
+const FCM_TOKEN_STORAGE_KEY = 'jiran_fcm_token_v1';
+const FCM_CLIENT_APP_NAME = 'jiran-fcm-client';
 
 export interface PushClientCapabilities {
   supported: boolean;
@@ -313,7 +313,7 @@ export async function subscribeForegroundFcmMessages(
       payload.data?.url ||
       payload.fcmOptions?.link ||
       '/dashboard?page=notifications';
-    const tag = payload.data?.tag || 'amanah-push';
+    const tag = payload.data?.tag || 'jiran-push';
     onIncoming({
       title,
       body,

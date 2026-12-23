@@ -3,7 +3,7 @@ import Skeleton from 'react-loading-skeleton';
 export default function PublicContentLoading() {
   return (
     <div className="space-y-4 sm:space-y-6" role="status" aria-live="polite" aria-label="Loading page content">
-      <div className="amanah-route-progress" aria-hidden="true" />
+      <div className="jiran-route-progress" aria-hidden="true" />
       <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-slate-900/70 p-5 sm:p-7 space-y-4">
         <Skeleton width={160} height={18} />
         <Skeleton width="62%" height={36} />

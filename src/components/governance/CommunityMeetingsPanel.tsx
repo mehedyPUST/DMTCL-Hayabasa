@@ -168,7 +168,7 @@ const MAX_AGENDA_PDF_BYTES = 10 * 1024 * 1024;
 
 function buildMinutesPlainText(meeting: CoopMeeting): string {
   const lines: string[] = [
-    `AMANAH COOPERATIVE — OFFICIAL MEETING MINUTES`,
+    `JIRAN COOPERATIVE — OFFICIAL MEETING MINUTES`,
     `Title: ${meeting.title}`,
     `Date & Time: ${formatDateTime(meeting.scheduledFor)}`,
     `Hosted By: ${meeting.createdByName}`,
@@ -432,13 +432,13 @@ export function CommunityMeetingsPanel({
     const handleRefresh = () => {
       void loadMeetings();
     };
-    window.addEventListener('amanah:refresh', handleRefresh);
+    window.addEventListener('jiran:refresh', handleRefresh);
     const unsubscribe = subscribeRealtimeEvents({
       'meeting:scheduled': handleRefresh,
       'meeting:updated': handleRefresh,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', handleRefresh);
+      window.removeEventListener('jiran:refresh', handleRefresh);
       unsubscribe();
     };
   }, [hasExternalMeetings, loadMeetings]);
@@ -1223,25 +1223,25 @@ export function CommunityMeetingsPanel({
             label: 'Upcoming',
             value: upcoming.length,
             tone: 'text-emerald-700 dark:text-emerald-400',
-            surface: 'amanah-card-emerald',
+            surface: 'jiran-card-emerald',
           },
           {
             label: 'Completed',
             value: completedCount,
             tone: 'text-teal-700 dark:text-teal-400',
-            surface: 'amanah-card-teal',
+            surface: 'jiran-card-teal',
           },
           {
             label: 'Minutes Recorded',
             value: minutesCount,
             tone: 'text-sky-700 dark:text-sky-400',
-            surface: 'amanah-card-sky',
+            surface: 'jiran-card-sky',
           },
           {
             label: 'Cancelled',
             value: cancelledCount,
             tone: 'text-slate-700 dark:text-slate-300',
-            surface: 'amanah-card-slate',
+            surface: 'jiran-card-slate',
           },
         ].map((stat) => (
           <div
@@ -1326,7 +1326,7 @@ export function CommunityMeetingsPanel({
           Loading cooperative meetings…
         </div>
       ) : loadError && meetings.length === 0 ? (
-        <div className="amanah-card-rose rounded-2xl border px-5 py-8 text-center space-y-3">
+        <div className="jiran-card-rose rounded-2xl border px-5 py-8 text-center space-y-3">
           <div className="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800 inline-flex items-center justify-center mx-auto">
             <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
           </div>
@@ -1448,11 +1448,11 @@ export function CommunityMeetingsPanel({
             const meetingCardSurface =
               meetingStatus === 'scheduled'
                 ? countdownBar.isImminent && !countdownBar.isPast
-                  ? 'amanah-card-amber'
-                  : 'amanah-card-emerald'
+                  ? 'jiran-card-amber'
+                  : 'jiran-card-emerald'
                 : meetingStatus === 'completed'
-                  ? 'amanah-card-teal'
-                  : 'amanah-card-slate';
+                  ? 'jiran-card-teal'
+                  : 'jiran-card-slate';
 
             return (
               <article

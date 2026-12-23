@@ -1746,7 +1746,7 @@ export function CommitteeDeskView({
       count: activeP2pAssignmentsCount,
       Icon: ArrowRightLeft,
       activeClass: 'border-sky-500 dark:border-sky-500/80 bg-sky-50/85 dark:bg-sky-950/40 shadow-xs',
-      idleClass: 'amanah-card-sky border-sky-200/85 dark:border-sky-800/60',
+      idleClass: 'jiran-card-sky border-sky-200/85 dark:border-sky-800/60',
       activeTextClass: 'text-sky-800 dark:text-sky-300',
       activeIconClass: 'text-sky-600 dark:text-sky-400',
       hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
@@ -1757,7 +1757,7 @@ export function CommitteeDeskView({
       count: pendingSavings.length,
       Icon: CreditCard,
       activeClass: 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 shadow-xs',
-      idleClass: 'amanah-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
+      idleClass: 'jiran-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
       activeTextClass: 'text-emerald-800 dark:text-emerald-300',
       activeIconClass: 'text-emerald-600 dark:text-emerald-400',
       hoverClass: 'hover:border-emerald-400 dark:hover:border-emerald-700',
@@ -1768,7 +1768,7 @@ export function CommitteeDeskView({
       count: qardHasanActionCount,
       Icon: HandCoins,
       activeClass: 'border-teal-500 dark:border-teal-500/80 bg-teal-50/85 dark:bg-teal-950/40 shadow-xs',
-      idleClass: 'amanah-card-teal border-teal-200/85 dark:border-teal-800/60',
+      idleClass: 'jiran-card-teal border-teal-200/85 dark:border-teal-800/60',
       activeTextClass: 'text-teal-800 dark:text-teal-300',
       activeIconClass: 'text-teal-600 dark:text-teal-400',
       hoverClass: 'hover:border-teal-400 dark:hover:border-teal-700',
@@ -1779,7 +1779,7 @@ export function CommitteeDeskView({
       count: pendingInstallments.length,
       Icon: ShieldCheck,
       activeClass: 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 shadow-xs',
-      idleClass: 'amanah-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
+      idleClass: 'jiran-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
       activeTextClass: 'text-emerald-800 dark:text-emerald-300',
       activeIconClass: 'text-emerald-600 dark:text-emerald-400',
       hoverClass: 'hover:border-emerald-400 dark:hover:border-emerald-700',
@@ -1790,7 +1790,7 @@ export function CommitteeDeskView({
       count: ballotsCount,
       Icon: Vote,
       activeClass: 'border-amber-500 dark:border-amber-500/80 bg-amber-50/85 dark:bg-amber-950/40 shadow-xs',
-      idleClass: 'amanah-card-amber border-amber-200/85 dark:border-amber-800/60',
+      idleClass: 'jiran-card-amber border-amber-200/85 dark:border-amber-800/60',
       activeTextClass: 'text-amber-800 dark:text-amber-300',
       activeIconClass: 'text-amber-600 dark:text-amber-400',
       hoverClass: 'hover:border-amber-400 dark:hover:border-amber-700',
@@ -1801,7 +1801,7 @@ export function CommitteeDeskView({
       count: meetingsProfilesCount,
       Icon: CalendarPlus,
       activeClass: 'border-sky-500 dark:border-sky-500/80 bg-sky-50/85 dark:bg-sky-950/40 shadow-xs',
-      idleClass: 'amanah-card-sky border-sky-200/85 dark:border-sky-800/60',
+      idleClass: 'jiran-card-sky border-sky-200/85 dark:border-sky-800/60',
       activeTextClass: 'text-sky-800 dark:text-sky-300',
       activeIconClass: 'text-sky-600 dark:text-sky-400',
       hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
@@ -2068,7 +2068,7 @@ export function CommitteeDeskView({
 
       {/* Bank Desk: Central Fund Cheque Disbursements (ANY Bank Account Holder can enter & initiate) */}
       {isBankDeskRole && (
-        <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+        <section className="jiran-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
           <div className="space-y-0.5">
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
@@ -2582,7 +2582,7 @@ export function CommitteeDeskView({
           </section>
 
           {/* Stage 1: Awaiting Vote Initiation */}
-          <section className="amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="jiran-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage1Heading', { count: pendingReviewQardHasans.length })}
@@ -2665,7 +2665,7 @@ export function CommitteeDeskView({
             )}
           </section>
           {/* Stage 2: Ongoing Ballots */}
-          <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="jiran-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage2Heading', { count: votingQardHasans.length })}
@@ -2734,7 +2734,7 @@ export function CommitteeDeskView({
 
       {/* Shura Desk: Applications Returned by Accounts for Priority Re-Order */}
           {isShuraMember && returnedToShuraQardHasans.length > 0 && (
-            <section className="amanah-card-amber border border-amber-300/90 dark:border-amber-700/70 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
+            <section className="jiran-card-amber border border-amber-300/90 dark:border-amber-700/70 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
               <div className="space-y-1">
                 <h3 className="text-base font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -2796,7 +2796,7 @@ export function CommitteeDeskView({
           )}
 
           {/* Stage 3: Accounts Committee Allocation & Disbursement Confirmation */}
-          <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+          <section className="jiran-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('stage3Heading', { count: pendingDisbursementQardHasans.length })}
@@ -4560,7 +4560,7 @@ export function CommitteeDeskView({
           className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
         >
           {canCreatePoll && (
-            <section className="xl:col-span-5 amanah-card-teal border border-teal-200/85 dark:border-teal-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="xl:col-span-5 jiran-card-teal border border-teal-200/85 dark:border-teal-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
                 <Vote className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t('initiatePollEyebrow')}</span>
@@ -4584,7 +4584,7 @@ export function CommitteeDeskView({
             </section>
           )}
 
-          <section className={`${canCreatePoll ? 'xl:col-span-7' : 'xl:col-span-12'} amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}>
+          <section className={`${canCreatePoll ? 'xl:col-span-7' : 'xl:col-span-12'} jiran-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}>
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 {t('ongoingBallotsHeading', { count: ballotsCount })}
@@ -4733,7 +4733,7 @@ export function CommitteeDeskView({
           <section
             className={`${
               user.role === 'admin' ? 'xl:col-span-6' : 'xl:col-span-12'
-            } amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
+            } jiran-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]`}
           >
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
               <CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -4759,7 +4759,7 @@ export function CommitteeDeskView({
 
           {/* Meeting Reschedule Requests Queue (Scheduler / Admin) */}
           {pendingRescheduleRequests.length > 0 && (
-            <section className="xl:col-span-12 amanah-card-amber border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="xl:col-span-12 jiran-card-amber border border-amber-200/85 dark:border-amber-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2 text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -4834,7 +4834,7 @@ export function CommitteeDeskView({
           )}
 
           {user.role === 'admin' && (
-            <section className="xl:col-span-6 amanah-card-amber border border-amber-200/85 dark:border-amber-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+            <section className="xl:col-span-6 jiran-card-amber border border-amber-200/85 dark:border-amber-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
               <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
                 <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t('profileRequestsEyebrow')}</span>

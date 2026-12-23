@@ -10,7 +10,7 @@ Unified mapping between **user-facing domain language** (English, Bangla, Arabic
 | Bangla UI / Constitution | `জীরান` |
 | Arabic Emblem / Subtitle | `جيران` |
 | Full Title | `Jiran — Joint Capital & Housing Fund Group (2027–2031)` / `জীরান — যৌথ মূলধন ও আবাসন তহবিল গ্রুপ` |
-| Legacy Infrastructure Keys (kept for runtime compatibility) | `amanah_session`, `amanah_theme`, `amanah_locale`, `X-Amanah-Session`, `data/amanah-database.json`, `AmanahLogo`, `MyAmanahView` |
+| Infrastructure Keys | `jiran_session`, `jiran_theme`, `jiran_locale`, `X-Jiran-Session`, `data/jiran-database.json`, `JiranLogo`, `MyJiranView` |
 
 ## Core Financial Terms (Unified Frontend + Backend + DB)
 
@@ -25,5 +25,5 @@ Unified mapping between **user-facing domain language** (English, Bangla, Arabic
 
 ## Notes
 
-- **Clean DB rename completed:** `data/amanah-database.json`, MongoDB collection registry (`DATABASE_COLLECTIONS.savings`, `DATABASE_COLLECTIONS.qardHasans`), Express API routes (`/api/savings`, `/api/qard-hasan`), React Query keys, i18n keys (`Savings`, `QardHasans`), audit log actions (`SAVING_*`, `QARD_HASAN_*`), realtime SSE events (`saving:*`, `qardHasan:*`), upload filename categories (`saving-receipt-*`, `qard-hasan-repayment-slip-*`), and all 43 test suites use the unified semantic naming.
+- **Clean DB rename completed:** `data/jiran-database.json`, MongoDB collection registry (`DATABASE_COLLECTIONS.savings`, `DATABASE_COLLECTIONS.qardHasans`), Express API routes (`/api/savings`, `/api/qard-hasan`), React Query keys, i18n keys (`Savings`, `QardHasans`), audit log actions (`SAVING_*`, `QARD_HASAN_*`), realtime SSE events (`saving:*`, `qardHasan:*`), upload filename categories (`saving-receipt-*`, `qard-hasan-repayment-slip-*`), and all 43 test suites use the unified semantic naming.
 - **Stable file paths:** Existing `.ts`/`.tsx` filenames on disk (such as `contributionsAndP2p.ts`, `loans.ts`, `ContributionsView.tsx`, `LoansView.tsx`) were kept intact so module imports remain unchanged.

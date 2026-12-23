@@ -2,10 +2,10 @@
 
 import type { PublicUser, UserRole } from '../types/cooperative.ts';
 
-const REGISTERED_MOBILE_ACCOUNTS_KEY = 'amanah_registered_mobile_accounts_v1';
-const SELECTED_PIN_ACCOUNT_KEY = 'amanah_selected_pin_account_id_v1';
-const MOBILE_BG_HIDDEN_AT_KEY = 'amanah_mobile_bg_hidden_at_v1';
-const MOBILE_AUTO_LOGOUT_NOTICE_KEY = 'amanah_mobile_auto_logout_notice_v1';
+const REGISTERED_MOBILE_ACCOUNTS_KEY = 'jiran_registered_mobile_accounts_v1';
+const SELECTED_PIN_ACCOUNT_KEY = 'jiran_selected_pin_account_id_v1';
+const MOBILE_BG_HIDDEN_AT_KEY = 'jiran_mobile_bg_hidden_at_v1';
+const MOBILE_AUTO_LOGOUT_NOTICE_KEY = 'jiran_mobile_auto_logout_notice_v1';
 
 export interface LocalRegisteredAccount {
   userId: string;
@@ -60,7 +60,7 @@ function writeRegisteredMobileAccounts(accounts: LocalRegisteredAccount[]): void
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(REGISTERED_MOBILE_ACCOUNTS_KEY, JSON.stringify(accounts));
-    window.dispatchEvent(new CustomEvent('amanah:mobile-devices-updated'));
+    window.dispatchEvent(new CustomEvent('jiran:mobile-devices-updated'));
   } catch {
     // ignore storage quota/restrictions
   }

@@ -23,7 +23,7 @@ const DUMMY_ENVELOPE: EncryptedEnvelope = {
 function makeConfig(): FundConfig {
   return {
     id: 'default-config',
-    fundName: 'Amanah Cooperative',
+    fundName: 'Jiran Cooperative',
     currency: 'BDT',
     projectStartDate: '2026-10-01',
     monthlySavingAmount: 3000,
@@ -38,7 +38,7 @@ function makeConfig(): FundConfig {
     centralAccount: {
       channel: 'bank',
       bankOrProvider: 'Islami Bank Bangladesh PLC',
-      accountName: 'Amanah Cooperative Fund',
+      accountName: 'Jiran Cooperative Fund',
       accountNumber: '20501122334455',
       branch: 'Motijheel',
       routingNumber: '125271234',

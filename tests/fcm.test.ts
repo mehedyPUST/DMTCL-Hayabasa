@@ -13,7 +13,7 @@ function createMinimalVault(): DatabaseState {
     users: [],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 50000,

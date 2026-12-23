@@ -345,7 +345,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header Banner */}
-      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:amanah-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
+      <section className="border-0 bg-transparent p-0 shadow-none ring-0 backdrop-blur-none rounded-none lg:jiran-card-emerald lg:backdrop-blur-xl lg:border lg:ring-1 lg:ring-inset lg:ring-white/75 lg:dark:ring-white/5 lg:rounded-2xl lg:p-6 lg:shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] lg:dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs font-medium text-teal-700 dark:text-teal-400">
@@ -417,7 +417,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
             </div>
           </div>
 
-          <div className="rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] amanah-card-amber p-3.5 sm:p-4">
+          <div className="rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] jiran-card-amber p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-xs font-medium text-amber-800/80 dark:text-amber-300/80">
               <span>{t('kpiPendingRetrying')}</span>
               <Clock className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
@@ -427,7 +427,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
             </div>
           </div>
 
-          <div className="rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] amanah-card-rose p-3.5 sm:p-4">
+          <div className="rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] jiran-card-rose p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-xs font-medium text-rose-800/80 dark:text-rose-300/80">
               <span>{t('kpiFailed')}</span>
               <XCircle className="w-3.5 h-3.5 text-rose-600" aria-hidden="true" />
@@ -437,7 +437,7 @@ export function AdminEmailQueueView({ onRefreshWorkspace }: AdminEmailQueueViewP
             </div>
           </div>
 
-          <div className="rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] amanah-card-emerald p-3.5 sm:p-4">
+          <div className="rounded-2xl border backdrop-blur-xl ring-1 ring-inset ring-white/70 dark:ring-white/5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] jiran-card-emerald p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-xs font-medium text-emerald-800/80 dark:text-emerald-300/80">
               <span>{t('kpiRecovered')}</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />

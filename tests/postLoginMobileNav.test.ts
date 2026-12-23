@@ -12,7 +12,7 @@ function makeCleanMockVaultState(): DatabaseState {
     users: [],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah Co-op Treasury',
+      fundName: 'Jiran Co-op Treasury',
       currency: 'BDT',
       monthlySavingAmount: 3000,
       maxQardHasanAmount: 50000,
@@ -137,7 +137,7 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
     const prevMongo = process.env.MONGODB_URI;
     try {
       delete process.env.JWT_SECRET;
-      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.example.net/amanah';
+      process.env.MONGODB_URI = 'mongodb+srv://user:pass@cluster.example.net/jiran';
       const secretA = getJwtSecret();
       const secretB = getJwtSecret();
       expect(secretA).toBe(secretB);
@@ -166,7 +166,7 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
         referenceMemberName: 'Founding Charter',
         mobile: '01711000001',
         occupation: 'Engineer',
-        companyOrganization: 'Amanah',
+        companyOrganization: 'Jiran',
         nid: '19951234567890',
         presentAddress: 'Dhaka',
         permanentAddress: 'Dhaka',
@@ -176,9 +176,9 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
           accountName: 'Test Bootstrap Admin',
           accountNo: '20501234567890',
         },
-        photoUrl: 'https://ik.imagekit.io/amanah/test-avatar.jpg',
-        nidFrontUrl: 'https://ik.imagekit.io/amanah/test-nid-front.jpg',
-        nidBackUrl: 'https://ik.imagekit.io/amanah/test-nid-back.jpg',
+        photoUrl: 'https://ik.imagekit.io/jiran/test-avatar.jpg',
+        nidFrontUrl: 'https://ik.imagekit.io/jiran/test-nid-front.jpg',
+        nidBackUrl: 'https://ik.imagekit.io/jiran/test-nid-back.jpg',
         nominees: [
           {
             name: 'Nominee One',
@@ -189,9 +189,9 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
             sharePercentage: 100,
             nidOrBirthReg: '1998123456789',
             identityDocType: 'nid',
-            photoUrl: 'https://ik.imagekit.io/amanah/nom-photo.jpg',
-            identityFrontUrl: 'https://ik.imagekit.io/amanah/nom-front.jpg',
-            identityBackUrl: 'https://ik.imagekit.io/amanah/nom-back.jpg',
+            photoUrl: 'https://ik.imagekit.io/jiran/nom-photo.jpg',
+            identityFrontUrl: 'https://ik.imagekit.io/jiran/nom-front.jpg',
+            identityBackUrl: 'https://ik.imagekit.io/jiran/nom-back.jpg',
             mobile: '01711000002',
             address: 'Dhaka, Bangladesh',
           },
@@ -217,7 +217,7 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
     expect(loginData.user.role).toBe('admin');
 
     const meRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'X-Amanah-Session': loginData.sessionToken },
+      headers: { 'X-Jiran-Session': loginData.sessionToken },
     });
     expect(meRes.status).toBe(200);
 
@@ -225,7 +225,7 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Amanah-Session': loginData.sessionToken,
+        'X-Jiran-Session': loginData.sessionToken,
       },
       body: JSON.stringify({
         pin: '4829',
@@ -259,7 +259,7 @@ describe('Post-login mobile PWA & auth navigation reliability', () => {
     expect(verifiedUser?.id).toBe(loginData.user.id);
 
     const bundle = buildDashboardBundleFromState(mockState, verifiedUser!);
-    expect(bundle.overview.config.fundName).toBe('Amanah Co-op Treasury');
+    expect(bundle.overview.config.fundName).toBe('Jiran Co-op Treasury');
     expect(bundle.overview.treasury.activeMembersCount).toBe(1);
   });
 });

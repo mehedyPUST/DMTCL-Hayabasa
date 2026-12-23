@@ -119,9 +119,9 @@ export function MemberPublicProfileView({
     const handleGlobalRefresh = () => {
       void loadMemberProfile(true);
     };
-    window.addEventListener('amanah:refresh', handleGlobalRefresh);
+    window.addEventListener('jiran:refresh', handleGlobalRefresh);
     return () => {
-      window.removeEventListener('amanah:refresh', handleGlobalRefresh);
+      window.removeEventListener('jiran:refresh', handleGlobalRefresh);
     };
   }, [loadMemberProfile]);
 

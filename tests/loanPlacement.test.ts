@@ -48,7 +48,7 @@ function createTestVault(): DatabaseState {
   const shuraUsers = Array.from({ length: 5 }, (_, idx) => ({
     id: `u-shura-${idx + 1}`,
     name: `Shura Member ${idx + 1}`,
-    email: `shura${idx + 1}@amanahcoop.org`,
+    email: `shura${idx + 1}@jirancoop.org`,
     passwordHash: TEST_PASSWORD_HASH,
     role: 'member' as const,
     memberCode: `AC-S0${idx + 1}`,
@@ -59,7 +59,7 @@ function createTestVault(): DatabaseState {
   const acctUsers = Array.from({ length: 4 }, (_, idx) => ({
     id: `u-acct-${idx + 1}`,
     name: `Accounts Member ${idx + 1}`,
-    email: `acct${idx + 1}@amanahcoop.org`,
+    email: `acct${idx + 1}@jirancoop.org`,
     passwordHash: TEST_PASSWORD_HASH,
     role: 'member' as const,
     memberCode: `AC-A0${idx + 1}`,
@@ -72,7 +72,7 @@ function createTestVault(): DatabaseState {
       {
         id: 'u-admin',
         name: 'Amina Rahman',
-        email: 'amina@amanahcoop.org',
+        email: 'amina@jirancoop.org',
         passwordHash: TEST_PASSWORD_HASH,
         role: 'admin',
         memberCode: 'AC-001',
@@ -82,7 +82,7 @@ function createTestVault(): DatabaseState {
       {
         id: 'u-member-1',
         name: 'Bilal Hasan',
-        email: 'bilal@amanahcoop.org',
+        email: 'bilal@jirancoop.org',
         passwordHash: TEST_PASSWORD_HASH,
         role: 'member',
         memberCode: 'AC-002',
@@ -103,7 +103,7 @@ function createTestVault(): DatabaseState {
       {
         id: 'u-member-2',
         name: 'Fatima Zahra',
-        email: 'fatima@amanahcoop.org',
+        email: 'fatima@jirancoop.org',
         passwordHash: TEST_PASSWORD_HASH,
         role: 'member',
         memberCode: 'AC-003',
@@ -113,7 +113,7 @@ function createTestVault(): DatabaseState {
       {
         id: 'u-manager-1',
         name: 'Tariq Karim',
-        email: 'tariq@amanahcoop.org',
+        email: 'tariq@jirancoop.org',
         passwordHash: TEST_PASSWORD_HASH,
         role: 'member',
         memberCode: 'AC-004',
@@ -125,7 +125,7 @@ function createTestVault(): DatabaseState {
     ],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah',
+      fundName: 'Jiran',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 50000,
@@ -922,7 +922,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     const beforeRes = await fetch(`${baseUrl}/api/auth/me`, {
       headers: {
         Cookie: `${SESSION_COOKIE_NAME}=${activeToken}`,
-        'X-Amanah-Session': activeToken,
+        'X-Jiran-Session': activeToken,
       },
     });
     expect(beforeRes.status).toBe(200);
@@ -934,7 +934,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       headers: {
         'Content-Type': 'application/json',
         Cookie: `${SESSION_COOKIE_NAME}=${activeToken}`,
-        'X-Amanah-Session': activeToken,
+        'X-Jiran-Session': activeToken,
       },
       body: JSON.stringify({ sessionToken: activeToken }),
     });
@@ -950,21 +950,21 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       )
     ).toBe(true);
 
-    // Replaying the signed-out token via Cookie or X-Amanah-Session must return 401
+    // Replaying the signed-out token via Cookie or X-Jiran-Session must return 401
     const replayCookieRes = await fetch(`${baseUrl}/api/auth/me`, {
       headers: { Cookie: `${SESSION_COOKIE_NAME}=${activeToken}` },
     });
     expect(replayCookieRes.status).toBe(401);
 
     const replayHeaderRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'X-Amanah-Session': activeToken },
+      headers: { 'X-Jiran-Session': activeToken },
     });
     expect(replayHeaderRes.status).toBe(401);
 
     // A fresh login issues a distinct jti that authenticates cleanly
     const freshToken = signAuthToken(member);
     const freshRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'X-Amanah-Session': freshToken },
+      headers: { 'X-Jiran-Session': freshToken },
     });
     expect(freshRes.status).toBe(200);
   });
@@ -1119,7 +1119,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     const { pdf, filename, totalPages } = await buildQardHasanSignedDossierPdf({
       qardHasan: declined.qardHasan,
       docData: document,
-      fundName: 'Amanah',
+      fundName: 'Jiran',
     });
     expect(totalPages).toBeGreaterThanOrEqual(1);
     expect(filename.endsWith('.pdf')).toBe(true);

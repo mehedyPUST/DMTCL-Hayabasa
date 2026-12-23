@@ -18,7 +18,7 @@ function sampleRegistration(
     referenceMemberName: 'Bootstrap Member',
     mobile: '01700000000',
     occupation: 'Engineer',
-    companyOrganization: 'Amanah Grid',
+    companyOrganization: 'Jiran Grid',
     nid: '1234567890123',
     presentAddress: 'Dhaka',
     permanentAddress: 'Dhaka',
@@ -157,7 +157,7 @@ function makeTestVaultState(): DatabaseState {
     ],
     fundConfig: {
       id: 'default',
-      fundName: 'Amanah Shariah Cooperative (VISION-36)',
+      fundName: 'Jiran Shariah Cooperative (VISION-36)',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 50000,
@@ -185,12 +185,12 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
       memberCode: 'AMN-0007',
       status: 'active',
       submittedAt: '2026-11-22T10:00:00.000Z',
-      fundName: 'Amanah Cooperative',
+      fundName: 'Jiran Cooperative',
       registrationDetails: reg,
-      origin: 'https://amanah.example.org/',
+      origin: 'https://jiran.example.org/',
     });
 
-    expect(payload).toBe('https://amanah.example.org/verify/AGR-20261122-AB12CD34');
+    expect(payload).toBe('https://jiran.example.org/verify/AGR-20261122-AB12CD34');
     expect(payload).not.toContain('\n');
     expect(payload).not.toContain('1234567890123');
     expect(payload).not.toContain('01700000000');
@@ -203,7 +203,7 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
       memberCode: 'AMN-0007',
       status: 'active',
       registrationDetails: reg,
-      origin: 'https://amanah.example.org',
+      origin: 'https://jiran.example.org',
     });
 
     const dataUrl = await generateAgreementQrDataUrl(payload, 200);
@@ -222,9 +222,9 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
       status: 'active',
       submittedAt: '2026-01-01T00:00:00.000Z',
       registrationDetails: reg,
-      origin: 'https://amanah.example.org',
+      origin: 'https://jiran.example.org',
     });
-    expect(withCode).toBe('https://amanah.example.org/verify/AC001');
+    expect(withCode).toBe('https://jiran.example.org/verify/AC001');
 
     // Without assigned memberCode (PENDING) -> deterministic AGR-REC-... link
     const urlA = buildDigitalAgreementQrPayload({
@@ -254,7 +254,7 @@ describe('Digital Agreement QR link generator & verification lookup', () => {
 
     expect(byAgreementId).toEqual({
       found: true,
-      projectHeading: 'Amanah Shariah Cooperative (VISION-36)',
+      projectHeading: 'Jiran Shariah Cooperative (VISION-36)',
       name: 'Tariqul Islam',
       nameBn: 'তারিকুল ইসলাম',
       memberCode: 'AMN-0007',

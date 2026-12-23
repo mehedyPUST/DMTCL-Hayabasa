@@ -14,16 +14,16 @@ const VARIANT_CLASSES: Record<
   { ring: string; dot: string }
 > = {
   red: {
-    ring: 'bg-red-500/80 dark:bg-red-400/80 amanah-blink-ring-urgent',
-    dot: 'bg-red-600 dark:bg-red-500 shadow-[0_0_8px_rgba(220,38,38,0.65)] amanah-blink-dot-urgent',
+    ring: 'bg-red-500/80 dark:bg-red-400/80 jiran-blink-ring-urgent',
+    dot: 'bg-red-600 dark:bg-red-500 shadow-[0_0_8px_rgba(220,38,38,0.65)] jiran-blink-dot-urgent',
   },
   emerald: {
-    ring: 'bg-emerald-400/80 dark:bg-emerald-400/75 amanah-blink-ring',
-    dot: 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.55)] amanah-blink-dot',
+    ring: 'bg-emerald-400/80 dark:bg-emerald-400/75 jiran-blink-ring',
+    dot: 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.55)] jiran-blink-dot',
   },
   amber: {
-    ring: 'bg-amber-500/80 dark:bg-amber-400/80 amanah-blink-ring',
-    dot: 'bg-amber-500 dark:bg-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.55)] amanah-blink-dot',
+    ring: 'bg-amber-500/80 dark:bg-amber-400/80 jiran-blink-ring',
+    dot: 'bg-amber-500 dark:bg-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.55)] jiran-blink-dot',
   },
 };
 

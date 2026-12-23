@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { AmanahLogo } from './AmanahLogo.tsx';
+import { JiranLogo } from './JiranLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import { setMobileBrowseMode } from '../../utils/mobileSession.ts';
@@ -60,7 +60,7 @@ export function Footer() {
           {/* Column 1: Cooperative Brand & Charter Identity */}
           <div className="sm:col-span-2 lg:col-span-4 space-y-3.5 min-w-0">
             <div className="flex items-center gap-3">
-              <AmanahLogo size="sm" decorative className="shrink-0" />
+              <JiranLogo size="sm" decorative className="shrink-0" />
               <div className="min-w-0">
                 <span className="block font-display font-bold text-base tracking-tight text-slate-900 dark:text-white leading-tight truncate">
                   {tCommon('brandName')}
@@ -146,7 +146,7 @@ export function Footer() {
                   href="/signup-and-agreement"
                   className="min-h-[40px] w-full inline-flex items-center justify-between gap-2 px-4 py-2 rounded-xl border border-slate-300 dark:border-[#1c4b5e] bg-white/95 dark:bg-[#02232D] hover:bg-slate-50 dark:hover:bg-[#082B39] text-[13px] font-semibold text-slate-800 dark:text-slate-100 transition-colors whitespace-nowrap"
                 >
-                  <span>{tNav('joinAmanah')}</span>
+                  <span>{tNav('joinJiran')}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
                 </Link>
               )}

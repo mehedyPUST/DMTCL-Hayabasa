@@ -1681,7 +1681,7 @@ function ExpandedOrderDetails({
               onClick={onNavigateToMyPayment}
               className="inline-flex h-8 items-center gap-1 rounded-md bg-slate-900 dark:bg-emerald-500 px-2.5 text-[11px] font-medium text-white dark:text-slate-950 hover:opacity-90 transition-opacity"
             >
-              <span>{t('details.openMyAmanah')}</span>
+              <span>{t('details.openMyJiran')}</span>
               <ArrowUpRight className="h-3 w-3" />
             </button>
           )}

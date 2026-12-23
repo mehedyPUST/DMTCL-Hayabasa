@@ -103,8 +103,8 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
     const handleLocalRefresh = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
     };
-    window.addEventListener('amanah:faq-updated', handleLocalRefresh);
-    window.addEventListener('amanah:refresh', handleLocalRefresh);
+    window.addEventListener('jiran:faq-updated', handleLocalRefresh);
+    window.addEventListener('jiran:refresh', handleLocalRefresh);
     const unsubscribe = isActiveMember
       ? subscribeRealtimeEvents({
           'faq:updated': handleLocalRefresh,
@@ -112,8 +112,8 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
       : () => {};
 
     return () => {
-      window.removeEventListener('amanah:faq-updated', handleLocalRefresh);
-      window.removeEventListener('amanah:refresh', handleLocalRefresh);
+      window.removeEventListener('jiran:faq-updated', handleLocalRefresh);
+      window.removeEventListener('jiran:refresh', handleLocalRefresh);
       unsubscribe();
     };
   }, [isActiveMember, queryClient]);
@@ -265,7 +265,7 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
       setActionError(null);
       setComposerOpen(false);
       setEditingFaq(null);
-      window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
+      window.dispatchEvent(new CustomEvent('jiran:faq-updated'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : tFaq('saveFailed'));
     } finally {
@@ -292,7 +292,7 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
         setEditingFaq(null);
       }
       setDeleteTarget(null);
-      window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
+      window.dispatchEvent(new CustomEvent('jiran:faq-updated'));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : tFaq('deleteFailed'));
       setDeleteTarget(null);
@@ -366,7 +366,7 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
             onSubmit={handleSaveFaq}
-            className="amanah-card-emerald border rounded-xl p-4 sm:p-5 space-y-4 shadow-xs"
+            className="jiran-card-emerald border rounded-xl p-4 sm:p-5 space-y-4 shadow-xs"
           >
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -634,7 +634,7 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
           ))}
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="amanah-card-emerald border rounded-xl p-8 text-center space-y-3">
+        <div className="jiran-card-emerald border rounded-xl p-8 text-center space-y-3">
           <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
             {faqs.length === 0 ? tFaq('emptyNone') : tFaq('emptyFiltered')}
           </p>
@@ -789,7 +789,7 @@ export function FaqSection({ embedded = true }: { embedded?: boolean }) {
             href={user ? '/dashboard' : '/signup-and-agreement'}
             className="group min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-xs shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
           >
-            <span>{user ? tNav('dashboard') : tNav('joinAmanah')}</span>
+            <span>{user ? tNav('dashboard') : tNav('joinJiran')}</span>
             <ArrowRight
               className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
               aria-hidden="true"

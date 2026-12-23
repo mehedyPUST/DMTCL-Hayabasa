@@ -136,7 +136,7 @@ export function buildBellAlerts({
   const canAccessRegistry = canAccessDashboardSection('member-registry', roleAccess);
   const canAccessMemberQard = canAccessDashboardSection('qard-hasan', roleAccess);
   const canAccessMemberSavings = canAccessDashboardSection('monthly-savings', roleAccess);
-  const canAccessMyAmanah = canAccessDashboardSection('my-amanah', roleAccess);
+  const canAccessMyJiran = canAccessDashboardSection('my-jiran', roleAccess);
   const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
   const coveredQardHasanIds = new Set<string>();
@@ -370,7 +370,7 @@ export function buildBellAlerts({
         title: tNotif('types.profit_distribution_notice'),
         detail: n.subject,
         timestampLabel,
-        targetTab: canAccessMyAmanah ? 'my-amanah' : 'fund-overview',
+        targetTab: canAccessMyJiran ? 'my-jiran' : 'fund-overview',
       });
     } else if (n.type === 'meeting_scheduled') {
       list.push({

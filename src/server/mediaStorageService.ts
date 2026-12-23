@@ -179,11 +179,11 @@ function hasValidRasterSignature(buffer: Buffer, mimeType: string): boolean {
 let warnedPartialImageKitConfig = false;
 
 export function normalizeImageKitFolder(rawFolder?: string): string {
-  const cleaned = stripWrappingQuotes(rawFolder || '/amanah')
+  const cleaned = stripWrappingQuotes(rawFolder || '/jiran')
     .replace(/\\/g, '/')
     .replace(/\/+/g, '/')
     .replace(/^\/+|\/+$/g, '');
-  return cleaned ? `/${cleaned}` : '/amanah';
+  return cleaned ? `/${cleaned}` : '/jiran';
 }
 
 export function buildImageKitTargetFolder(

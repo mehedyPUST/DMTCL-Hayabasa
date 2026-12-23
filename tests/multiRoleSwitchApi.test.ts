@@ -14,7 +14,7 @@ function buildMultiRoleVaultState(): DatabaseState {
   return {
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah Cooperative Society',
+      fundName: 'Jiran Cooperative Society',
       currency: 'BDT',
       projectStartDate: '2026-01-01',
       monthlySavingAmount: 3000,
@@ -33,7 +33,7 @@ function buildMultiRoleVaultState(): DatabaseState {
       {
         id: 'u-multi',
         name: 'Multi Role Member',
-        email: 'multi@amanah.test',
+        email: 'multi@jiran.test',
         role: 'admin',
         roles: ['admin', 'member'],
         memberCode: 'AC-101',
@@ -47,7 +47,7 @@ function buildMultiRoleVaultState(): DatabaseState {
       {
         id: 'u-borrower',
         name: 'Applicant Member',
-        email: 'applicant@amanah.test',
+        email: 'applicant@jiran.test',
         role: 'member',
         roles: ['member'],
         memberCode: 'AC-102',
@@ -61,7 +61,7 @@ function buildMultiRoleVaultState(): DatabaseState {
       {
         id: 'u-bank-plain',
         name: 'Second Bank Holder',
-        email: 'bank2@amanah.test',
+        email: 'bank2@jiran.test',
         role: 'member',
         roles: ['member'],
         memberCode: 'AC-103',
@@ -337,7 +337,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-amanah-session': currentToken,
+        'x-jiran-session': currentToken,
       },
       body: JSON.stringify({ role: 'accounts_committee' }),
     });
@@ -360,42 +360,42 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Replaying the pre-switch admin token must fail with 401
     const replayAdminPendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
-      headers: { 'x-amanah-session': originalAdminToken },
+      headers: { 'x-jiran-session': originalAdminToken },
     });
     expect(replayAdminPendingRes.status).toBe(401);
 
     const replayAdminMeRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'x-amanah-session': originalAdminToken },
+      headers: { 'x-jiran-session': originalAdminToken },
     });
     expect(replayAdminMeRes.status).toBe(401);
 
     // Switched non-admin session must be blocked from all admin-only endpoints with 403
     const switchedAdminPendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(switchedAdminPendingRes.status).toBe(403);
 
     const switchedSystemStatusRes = await fetch(`${baseUrl}/api/admin/system-status`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(switchedSystemStatusRes.status).toBe(403);
 
     const switchedAdminConfigRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ monthlySavingAmount: 9999 }),
     });
     expect(switchedAdminConfigRes.status).toBe(403);
 
     const switchedCreateMemberRes = await fetch(`${baseUrl}/api/admin/members`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ name: 'Unauthorized', email: 'unauth@example.com' }),
     });
     expect(switchedCreateMemberRes.status).toBe(403);
 
     const accountsOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(accountsOverviewRes.status).toBe(200);
     const accountsOverview = (await accountsOverviewRes.json()) as {
@@ -422,14 +422,14 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     // Blocked on Shura review, Shura priority change, and SMS-receiver-only central contribution verification
     const blockedShuraRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/shura-review`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(blockedShuraRes.status).toBe(403);
 
     const blockedPriorityRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/priority`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ urgencyLevel: 'emergency' }),
     });
     expect(blockedPriorityRes.status).toBe(403);
@@ -438,7 +438,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
@@ -446,7 +446,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const blockedPollByAccounts = await fetch(`${baseUrl}/api/polls`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({
         title: 'Accounts Poll Attempt',
         category: 'general',
@@ -458,7 +458,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     // 3. Switch to shura_member -> can sign loan, adjust priority, and call Shura-only meeting; blocked on Accounts decision
     const switchShuraRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ role: 'shura_member' }),
     });
     expect(switchShuraRes.status).toBe(200);
@@ -468,7 +468,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const allowedPriorityRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/priority`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ urgencyLevel: 'emergency', note: 'Urgent medical care' }),
     });
     expect(allowedPriorityRes.status).toBe(200);
@@ -477,14 +477,14 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const allowedShuraRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/shura-review`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(allowedShuraRes.status).toBe(200);
 
     const shuraMeetingRes = await fetch(`${baseUrl}/api/meetings`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({
         title: 'Shura Private Deliberation',
         scheduledFor: '2026-05-01T19:00',
@@ -497,7 +497,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(shuraMeetingBody.meeting.audience).toBe('shura_committee');
 
     const shuraMeetingsListRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(shuraMeetingsListRes.status).toBe(200);
     const shuraMeetingsList = (await shuraMeetingsListRes.json()) as { meetings: CoopMeeting[] };
@@ -507,7 +507,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-shura-test/accounts-decision`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
         body: JSON.stringify({ action: 'approve_allocate' }),
       }
     );
@@ -515,7 +515,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const allowedPollByShura = await fetch(`${baseUrl}/api/polls`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({
         title: 'Shura Initiated Poll',
         category: 'policy',
@@ -527,7 +527,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const adminToken = signAuthToken(multiUser, 'admin', 'admin');
     const blockedPollByAdmin = await fetch(`${baseUrl}/api/polls`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': adminToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': adminToken },
       body: JSON.stringify({
         title: 'Admin Poll Attempt',
         category: 'general',
@@ -539,7 +539,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     // 4. Switch to bank_holder (as designated SMS receiver u-multi) -> can verify central deposit, denied governance routes
     const switchBankRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ role: 'bank_holder' }),
     });
     expect(switchBankRes.status).toBe(200);
@@ -548,7 +548,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     currentToken = bankBody.sessionToken;
 
     const bankOverviewRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(bankOverviewRes.status).toBe(200);
     const bankOverview = (await bankOverviewRes.json()) as {
@@ -566,7 +566,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Bank holder only sees central cooperative account contributions (P2P transfers excluded)
     const bankSavingsRes = await fetch(`${baseUrl}/api/savings`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(bankSavingsRes.status).toBe(200);
     const bankSavingsBody = (await bankSavingsRes.json()) as {
@@ -579,7 +579,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
@@ -587,18 +587,18 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Bank holder is BLOCKED from governance endpoints & Shura-only meetings
     const blockedMembersRes = await fetch(`${baseUrl}/api/admin/members`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(blockedMembersRes.status).toBe(403);
 
     const blockedAuditRes = await fetch(`${baseUrl}/api/audit-logs`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(blockedAuditRes.status).toBe(403);
 
     const blockedPollCreateRes = await fetch(`${baseUrl}/api/polls`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({
         title: 'Unauthorized Poll',
         category: 'general',
@@ -609,7 +609,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Shura member switched to bank_holder STILL sees meetings targeting their actual Shura committee
     const bankMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': currentToken },
+      headers: { 'x-jiran-session': currentToken },
     });
     expect(bankMeetingsRes.status).toBe(200);
     const bankMeetingsBody = (await bankMeetingsRes.json()) as { meetings: CoopMeeting[] };
@@ -619,7 +619,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     // Non-SMS-receiver Bank Account Holder cannot verify central deposits & also only sees central account deposits
     const secondBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
     const secondBankSavingsRes = await fetch(`${baseUrl}/api/savings`, {
-      headers: { 'x-amanah-session': secondBankToken },
+      headers: { 'x-jiran-session': secondBankToken },
     });
     expect(secondBankSavingsRes.status).toBe(200);
     const secondBankSavingsBody = (await secondBankSavingsRes.json()) as {
@@ -632,7 +632,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': secondBankToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': secondBankToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
@@ -641,7 +641,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     // 5. Switch to plain member -> all committee flags disabled, availableSessionRoles retained, Shura meetings hidden
     const switchMemberRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': currentToken },
       body: JSON.stringify({ role: 'member' }),
     });
     expect(switchMemberRes.status).toBe(200);
@@ -656,7 +656,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     ]);
 
     const memberMeRes = await fetch(`${baseUrl}/api/auth/me`, {
-      headers: { 'x-amanah-session': memberBody.sessionToken },
+      headers: { 'x-jiran-session': memberBody.sessionToken },
     });
     expect(memberMeRes.status).toBe(200);
     const memberMeBody = (await memberMeRes.json()) as { user: PublicUser };
@@ -670,7 +670,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     ]);
 
     const memberDashboardRes = await fetch(`${baseUrl}/api/dashboard`, {
-      headers: { 'x-amanah-session': memberBody.sessionToken },
+      headers: { 'x-jiran-session': memberBody.sessionToken },
     });
     expect(memberDashboardRes.status).toBe(200);
     const memberDashboard = (await memberDashboardRes.json()) as {
@@ -696,7 +696,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Shura member switched to plain member STILL sees meetings targeting their actual Shura committee
     const memberMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': memberBody.sessionToken },
+      headers: { 'x-jiran-session': memberBody.sessionToken },
     });
     expect(memberMeetingsRes.status).toBe(200);
     const memberMeetingsBody = (await memberMeetingsRes.json()) as { meetings: CoopMeeting[] };
@@ -707,7 +707,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': memberBody.sessionToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': memberBody.sessionToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
@@ -717,7 +717,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     //    AND cannot see Shura-only meetings
     const borrowerToken = signAuthToken(borrowerUser, 'member', 'member');
     const borrowerMeetingsRes = await fetch(`${baseUrl}/api/meetings`, {
-      headers: { 'x-amanah-session': borrowerToken },
+      headers: { 'x-jiran-session': borrowerToken },
     });
     expect(borrowerMeetingsRes.status).toBe(200);
     const borrowerMeetingsBody = (await borrowerMeetingsRes.json()) as { meetings: CoopMeeting[] };
@@ -725,7 +725,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const deniedSwitchRes = await fetch(`${baseUrl}/api/auth/switch-role`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': borrowerToken },
       body: JSON.stringify({ role: 'shura_member' }),
     });
     expect(deniedSwitchRes.status).toBe(403);
@@ -812,7 +812,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     // 1. Only Accounts Committee can return applications to Shura for priority re-ordering
     const shuraReturnBlocked = await fetch(`${baseUrl}/api/qard-hasan/accounts-return-to-shura`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': shuraToken },
       body: JSON.stringify({
         qardHasanIds: ['qard-hasan-cheque-flow', 'qard-hasan-waitlist-flow'],
         reason: 'Total exceeds goal',
@@ -822,7 +822,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const bankReturnBlocked = await fetch(`${baseUrl}/api/qard-hasan/accounts-return-to-shura`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': plainBankToken },
       body: JSON.stringify({
         qardHasanIds: ['qard-hasan-cheque-flow', 'qard-hasan-waitlist-flow'],
         reason: 'Total exceeds goal',
@@ -832,7 +832,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     const returnRes = await fetch(`${baseUrl}/api/qard-hasan/accounts-return-to-shura`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+      headers: { 'Content-Type': 'application/json', 'x-jiran-session': accountsToken },
       body: JSON.stringify({
         qardHasanIds: ['qard-hasan-cheque-flow', 'qard-hasan-waitlist-flow'],
         reason: 'Monthly demand exceeds collection target',
@@ -853,7 +853,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-waitlist-flow/shura-priority-action`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': accountsToken },
         body: JSON.stringify({ action: 'waitlist_next_month' }),
       }
     );
@@ -863,7 +863,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/shura-priority-action`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': plainBankToken },
         body: JSON.stringify({ action: 'mark_central_cheque' }),
       }
     );
@@ -873,7 +873,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-waitlist-flow/shura-priority-action`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': shuraToken },
         body: JSON.stringify({ action: 'waitlist_next_month', note: 'Move to next cycle' }),
       }
     );
@@ -885,7 +885,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/shura-priority-action`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': shuraToken },
         body: JSON.stringify({ action: 'mark_central_cheque', note: 'Pay via cheque from central fund' }),
       }
     );
@@ -900,7 +900,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': accountsToken },
         body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
       }
     );
@@ -910,7 +910,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': shuraToken },
         body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
       }
     );
@@ -920,7 +920,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': borrowerToken },
         body: JSON.stringify({ chequeNumber: 'CHQ-1001' }),
       }
     );
@@ -931,7 +931,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
+        headers: { 'Content-Type': 'application/json', 'x-jiran-session': plainBankToken },
         body: JSON.stringify({
           chequeNumber: 'CHQ-2026-0042',
           bankName: 'Islami Bank PLC',

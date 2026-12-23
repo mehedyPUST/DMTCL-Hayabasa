@@ -303,7 +303,7 @@ export function AdminMemberSheetTable({
     const link = document.createElement('a');
     const dateStamp = new Date().toISOString().slice(0, 10);
     link.href = url;
-    link.download = `amanah-member-sheet-${dateStamp}.csv`;
+    link.download = `jiran-member-sheet-${dateStamp}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -333,7 +333,7 @@ export function AdminMemberSheetTable({
     const link = document.createElement('a');
     const dateStamp = new Date().toISOString().slice(0, 10);
     link.href = url;
-    link.download = `amanah-members-${dateStamp}.json`;
+    link.download = `jiran-members-${dateStamp}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();

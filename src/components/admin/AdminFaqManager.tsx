@@ -85,14 +85,14 @@ export function AdminFaqManager() {
     const handleSync = () => {
       void loadFaqs(true);
     };
-    window.addEventListener('amanah:faq-updated', handleSync);
-    window.addEventListener('amanah:refresh', handleSync);
+    window.addEventListener('jiran:faq-updated', handleSync);
+    window.addEventListener('jiran:refresh', handleSync);
     const unsubscribe = subscribeRealtimeEvents({
       'faq:updated': handleSync,
     });
     return () => {
-      window.removeEventListener('amanah:faq-updated', handleSync);
-      window.removeEventListener('amanah:refresh', handleSync);
+      window.removeEventListener('jiran:faq-updated', handleSync);
+      window.removeEventListener('jiran:refresh', handleSync);
       unsubscribe();
     };
   }, [loadFaqs]);
@@ -213,7 +213,7 @@ export function AdminFaqManager() {
       setComposerOpen(false);
       setEditingFaq(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
-      window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
+      window.dispatchEvent(new CustomEvent('jiran:faq-updated'));
     } catch (err) {
       setFormError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
@@ -240,7 +240,7 @@ export function AdminFaqManager() {
       }
       setDeleteTarget(null);
       void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
-      window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
+      window.dispatchEvent(new CustomEvent('jiran:faq-updated'));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('deleteFailed'));
       setDeleteTarget(null);
@@ -250,7 +250,7 @@ export function AdminFaqManager() {
   }
 
   return (
-    <section className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
+    <section className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/75 dark:border-slate-800">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">

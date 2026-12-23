@@ -419,13 +419,13 @@ export function AdminSiteSettingsView({
     const handleSync = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.systemStatus() });
     };
-    window.addEventListener('amanah:refresh', handleSync);
+    window.addEventListener('jiran:refresh', handleSync);
     const unsubscribe = subscribeRealtimeEvents({
       'config:updated': handleSync,
       'members:updated': handleSync,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', handleSync);
+      window.removeEventListener('jiran:refresh', handleSync);
       unsubscribe();
     };
   }, [isAdmin, queryClient]);

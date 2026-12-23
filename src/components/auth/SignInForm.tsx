@@ -52,7 +52,7 @@ import {
   resolveEffectiveActiveSessionRole,
 } from '../../utils/roles.ts';
 import { ActionModal } from '../forms/ActionModal.tsx';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { LoginSuccessModal } from './LoginSuccessModal.tsx';
 import { LoginUtilityBar } from './LoginUtilityBar.tsx';
@@ -314,9 +314,9 @@ export function SignInForm() {
       }
     };
     syncRegistered();
-    window.addEventListener('amanah:mobile-devices-updated', syncRegistered);
+    window.addEventListener('jiran:mobile-devices-updated', syncRegistered);
     return () => {
-      window.removeEventListener('amanah:mobile-devices-updated', syncRegistered);
+      window.removeEventListener('jiran:mobile-devices-updated', syncRegistered);
     };
   }, []);
 
@@ -936,10 +936,10 @@ export function SignInForm() {
 
           <div className="h-px bg-slate-200/80 dark:bg-[#163948]" aria-hidden="true" />
 
-          {/* New to Amanah Section */}
+          {/* New to Jiran Section */}
           <div className="space-y-2.5">
             <div className="text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
-              {tAuth('mobileGate.newToAmanah')}
+              {tAuth('mobileGate.newToJiran')}
             </div>
 
             <div className="space-y-2">
@@ -979,12 +979,12 @@ export function SignInForm() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="hidden lg:grid amanah-card-emerald backdrop-blur-xl border rounded-2xl p-6 sm:p-9 grid-cols-12 gap-8 lg:gap-12 items-center"
+        className="hidden lg:grid jiran-card-emerald backdrop-blur-xl border rounded-2xl p-6 sm:p-9 grid-cols-12 gap-8 lg:gap-12 items-center"
       >
         {/* Left Welcome Column */}
         <div className="lg:col-span-6 self-stretch flex flex-col items-center justify-between text-center pt-6 pb-1 px-4 animate__animated animate__fadeIn">
           <div className="my-auto flex flex-col items-center space-y-5">
-            <AmanahLogo
+            <JiranLogo
               size="lg"
               decorative
               className="shadow-md shadow-emerald-900/15"

@@ -11,7 +11,7 @@ function makeUser(overrides: Partial<PublicUser>): PublicUser {
   return {
     id: 'usr-1',
     name: 'Test User',
-    email: 'test@amanah.org',
+    email: 'test@jiran.org',
     memberCode: 'AC-001',
     role: 'member',
     status: 'active',
@@ -28,7 +28,7 @@ function makeNotif(
   return {
     id,
     type,
-    recipientEmail: 'test@amanah.org',
+    recipientEmail: 'test@jiran.org',
     recipientName: 'Test User',
     recipientUserId: 'usr-1',
     subject: `Subject for ${type}`,
@@ -123,35 +123,35 @@ describe('Role-based notification classification & filtering', () => {
   });
 
   it('shows a single-role general member only member-relevant notifications', () => {
-    const member = makeUser({ id: 'm1', email: 'm1@amanah.org', role: 'member' });
+    const member = makeUser({ id: 'm1', email: 'm1@jiran.org', role: 'member' });
     const list: EmailNotification[] = [
       makeNotif('signup-admin', 'signup_pending_admin', {
         recipientUserId: 'm1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif('shura-review', 'qard_hasan_shura_review_requested', {
         recipientUserId: 'm1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif('deposit-verify', 'saving_placed_manager', {
         recipientUserId: 'm1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif('saving-ok', 'saving_accepted', {
         recipientUserId: 'm1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif('meeting', 'meeting_scheduled', {
         recipientUserId: 'm1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif('poll', 'decision_vote_requested', {
         recipientUserId: 'm1',
-        recipientEmail: 'm1@amanah.org',
+        recipientEmail: 'm1@jiran.org',
       }),
       makeNotif('other-outbox', 'monthly_saving_reminder', {
         recipientUserId: 'm2',
-        recipientEmail: 'm2@amanah.org',
+        recipientEmail: 'm2@jiran.org',
       }),
     ];
 
@@ -162,7 +162,7 @@ describe('Role-based notification classification & filtering', () => {
   it('isolates notifications per role for a multi-role user and combines them in all_my_roles', () => {
     const multiUser = makeUser({
       id: 'u-multi',
-      email: 'multi@amanah.org',
+      email: 'multi@jiran.org',
       role: 'admin',
       roles: ['admin', 'member'],
       availableSessionRoles: ['admin', 'shura_member', 'accounts_committee', 'bank_holder', 'member'],
@@ -171,36 +171,36 @@ describe('Role-based notification classification & filtering', () => {
     const list: EmailNotification[] = [
       makeNotif('n-signup-admin', 'signup_pending_admin', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
       }),
       makeNotif('n-shura', 'qard_hasan_shura_review_requested', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
       }),
       makeNotif('n-saving-verify', 'saving_placed_manager', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
       }),
       makeNotif('n-cheque', 'qard_hasan_accounts_handover', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
         subject: 'Cheque Disbursement Ready: LN-1 (5000 BDT)',
       }),
       makeNotif('n-personal-rem', 'monthly_saving_reminder', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
       }),
       makeNotif('n-other-rem', 'monthly_saving_reminder', {
         recipientUserId: 'u-other',
-        recipientEmail: 'other@amanah.org',
+        recipientEmail: 'other@jiran.org',
       }),
       makeNotif('n-meeting', 'meeting_scheduled', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
       }),
       makeNotif('n-decision-poll', 'decision_vote_requested', {
         recipientUserId: 'u-multi',
-        recipientEmail: 'multi@amanah.org',
+        recipientEmail: 'multi@jiran.org',
       }),
     ];
 
@@ -240,10 +240,10 @@ describe('Role-based notification classification & filtering', () => {
   });
 
   it('never allows filtering to a role the user does not hold', () => {
-    const member = makeUser({ id: 'm1', email: 'm1@amanah.org', role: 'member' });
+    const member = makeUser({ id: 'm1', email: 'm1@jiran.org', role: 'member' });
     const notif = makeNotif('n1', 'signup_pending_admin', {
       recipientUserId: 'm1',
-      recipientEmail: 'm1@amanah.org',
+      recipientEmail: 'm1@jiran.org',
     });
 
     expect(doesNotificationMatchSessionRole(notif, 'admin', member, ['member'])).toBe(false);
@@ -253,14 +253,14 @@ describe('Role-based notification classification & filtering', () => {
   it('keeps direct personal notices visible as a safety net for pure-admin accounts', () => {
     const pureAdmin = makeUser({
       id: 'adm-only',
-      email: 'admin@amanah.org',
+      email: 'admin@jiran.org',
       role: 'admin',
       roles: ['admin'],
       availableSessionRoles: ['admin'],
     });
     const directNotice = makeNotif('n-direct', 'member_code_updated', {
       recipientUserId: 'adm-only',
-      recipientEmail: 'admin@amanah.org',
+      recipientEmail: 'admin@jiran.org',
     });
 
     expect(
@@ -273,14 +273,14 @@ describe('Role-based notification classification & filtering', () => {
   it('resolves primary action role favoring active role when it matches or most specific granted role', () => {
     const multiUser = makeUser({
       id: 'u-shura',
-      email: 'shura@amanah.org',
+      email: 'shura@jiran.org',
       role: 'member',
       availableSessionRoles: ['shura_member', 'member'],
     });
 
     const shuraNotif = makeNotif('n-shura', 'qard_hasan_shura_review_requested', {
       recipientUserId: 'u-shura',
-      recipientEmail: 'shura@amanah.org',
+      recipientEmail: 'shura@jiran.org',
     });
     expect(
       resolvePrimaryNotificationRoleForUser(shuraNotif, multiUser, ['shura_member', 'member'], 'member')
@@ -288,7 +288,7 @@ describe('Role-based notification classification & filtering', () => {
 
     const meetingNotif = makeNotif('n-mtg', 'meeting_scheduled', {
       recipientUserId: 'u-shura',
-      recipientEmail: 'shura@amanah.org',
+      recipientEmail: 'shura@jiran.org',
     });
     expect(
       resolvePrimaryNotificationRoleForUser(meetingNotif, multiUser, ['shura_member', 'member'], 'member')

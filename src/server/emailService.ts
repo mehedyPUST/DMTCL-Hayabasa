@@ -90,7 +90,7 @@ function getSmtpConfig(env: NodeJS.ProcessEnv = process.env) {
   const secure = String(env.SMTP_SECURE || '').trim().toLowerCase() === 'true' || port === 465;
   const user = env.SMTP_USER?.trim() || '';
   const pass = normalizeSmtpPass(env.SMTP_PASS || '', host);
-  const from = env.SMTP_FROM?.trim() || user || 'noreply@amanah-coop.local';
+  const from = env.SMTP_FROM?.trim() || user || 'noreply@jiran-coop.local';
 
   return { host, port, secure, user, pass, from };
 }
@@ -791,13 +791,13 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
   monthKey: string;
   fundName: string;
   currency: string;
-  amanahHeight: number;
+  jiranHeight: number;
   currentBalance: number;
   monthlyCollected: number;
   activeQardHasanTotal: number;
   templateOverrides?: EmailTemplateCollection;
 }): { subject: string; text: string; html: string } {
-  const amanahHeightText = formatMoneyText(options.amanahHeight, options.currency);
+  const jiranHeightText = formatMoneyText(options.jiranHeight, options.currency);
   const currentBalanceText = formatMoneyText(options.currentBalance, options.currency);
   const activeQardHasanTotalText = formatMoneyText(options.activeQardHasanTotal, options.currency);
   const monthlyCollectedText = formatMoneyText(options.monthlyCollected, options.currency);
@@ -808,7 +808,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     monthKey: options.monthKey,
     fundName: options.fundName,
     currency: options.currency,
-    amanahHeight: amanahHeightText,
+    jiranHeight: jiranHeightText,
     currentBalance: currentBalanceText,
     monthlyCollected: monthlyCollectedText,
     activeQardHasanTotal: activeQardHasanTotalText,
@@ -824,7 +824,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     rendered.introBody,
     '',
     `Key Treasury Figures (${options.currency}):`,
-    `- Jiran Height (Total Raised): ${amanahHeightText}`,
+    `- Jiran Height (Total Raised): ${jiranHeightText}`,
     `- Current Treasury Balance: ${currentBalanceText}`,
     `- Active Qard Hasan Principal: ${activeQardHasanTotalText}`,
     `- Savings Collected (${options.monthKey}): ${monthlyCollectedText}`,
@@ -843,7 +843,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
       <p style="margin:0 0 12px;font-weight:600;color:#0f172a;">${escapeHtmlWithBreaks(rendered.greeting)}</p>
       <p style="margin:0 0 16px;text-align:justify;">${escapeHtmlWithBreaks(rendered.introBody)}</p>
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Jiran Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Jiran Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(jiranHeightText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeQardHasanTotalText)}</td></tr>
         <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>
@@ -864,7 +864,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
   monthKey: string;
   fundName: string;
   currency: string;
-  amanahHeight: number;
+  jiranHeight: number;
   currentBalance: number;
   monthlyCollected: number;
   activeQardHasanTotal: number;
@@ -880,7 +880,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
     return { totalRecipients: 0, sentCount: 0, failedCount: 0, errors: [] };
   }
 
-  const filename = `amanah-monthly-summary-${options.monthKey}.pdf`;
+  const filename = `jiran-monthly-summary-${options.monthKey}.pdf`;
 
   let sentCount = 0;
   let failedCount = 0;
@@ -893,7 +893,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
       monthKey: options.monthKey,
       fundName: options.fundName,
       currency: options.currency,
-      amanahHeight: options.amanahHeight,
+      jiranHeight: options.jiranHeight,
       currentBalance: options.currentBalance,
       monthlyCollected: options.monthlyCollected,
       activeQardHasanTotal: options.activeQardHasanTotal,
@@ -934,7 +934,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
             monthKey: options.monthKey,
             fundName: options.fundName,
             currency: options.currency,
-            amanahHeight: options.amanahHeight,
+            jiranHeight: options.jiranHeight,
             currentBalance: options.currentBalance,
             monthlyCollected: options.monthlyCollected,
             activeQardHasanTotal: options.activeQardHasanTotal,
@@ -1286,7 +1286,7 @@ export function buildEmailTemplatePreview(options: {
     case 'transactionSummary':
       return buildTransactionSummaryEmailPayload(
         {
-          to: 'preview@amanahcoop.org',
+          to: 'preview@jirancoop.org',
           recipientName: sample.recipientName,
           fundName,
           currency,
@@ -1343,7 +1343,7 @@ export function buildEmailTemplatePreview(options: {
         monthKey: sample.monthKey,
         fundName,
         currency,
-        amanahHeight: 485000,
+        jiranHeight: 485000,
         currentBalance: 390000,
         monthlyCollected: 65000,
         activeQardHasanTotal: 95000,

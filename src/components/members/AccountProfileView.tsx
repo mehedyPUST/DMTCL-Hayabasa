@@ -93,7 +93,7 @@ import {
 } from '../../utils/profileChanges.ts';
 import { MAX_IDENTITY_DOC_BYTES } from '../../utils/imageOptimize.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { BangladeshBankBranchFields } from '../forms/BangladeshBankBranchFields.tsx';
 import { DateInput } from '../forms/DateInput.tsx';
@@ -570,13 +570,13 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     const onSyncEvent = () => {
       void handleBackgroundSync();
     };
-    window.addEventListener('amanah:refresh', onSyncEvent);
+    window.addEventListener('jiran:refresh', onSyncEvent);
     const unsubscribe = subscribeRealtimeEvents({
       'profile:updated': onSyncEvent,
       'members:updated': onSyncEvent,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', onSyncEvent);
+      window.removeEventListener('jiran:refresh', onSyncEvent);
       unsubscribe();
     };
   }, [loadProfile, user.id]);
@@ -617,8 +617,8 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       setDeviceNameInput((prev) => prev || local?.deviceName || detectDefaultMobileDeviceName());
     };
     syncLocal();
-    window.addEventListener('amanah:mobile-devices-updated', syncLocal);
-    return () => window.removeEventListener('amanah:mobile-devices-updated', syncLocal);
+    window.addEventListener('jiran:mobile-devices-updated', syncLocal);
+    return () => window.removeEventListener('jiran:mobile-devices-updated', syncLocal);
   }, [user.id]);
 
   function updateNomineeField<K extends keyof NomineeDraft>(
@@ -1863,7 +1863,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
   if (loading) {
     return (
       <div className="space-y-6">
-        <section className="amanah-card-emerald border rounded-2xl p-5 sm:p-6 space-y-4">
+        <section className="jiran-card-emerald border rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-4">
             <Skeleton width={64} height={64} borderRadius={12} />
             <div className="space-y-1.5">
@@ -1888,7 +1888,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       className="space-y-6"
     >
       {/* Membership Status & Identity Summary */}
-      <section className="amanah-card-emerald border rounded-2xl p-5 sm:p-6 space-y-5">
+      <section className="jiran-card-emerald border rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
             {toSafeHref(portraitUrl) && !photoBroken ? (
@@ -2404,7 +2404,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                       <div className="p-4 sm:p-5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/25 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-xs sm:text-[13px] font-semibold text-emerald-900 dark:text-emerald-200">
-                            <AmanahLogo size="xs" variant="mark" decorative className="w-5 h-5 rounded-md" />
+                            <JiranLogo size="xs" variant="mark" decorative className="w-5 h-5 rounded-md" />
                             <span>{t('digitalAgreementTitle')}</span>
                           </div>
                           <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400">

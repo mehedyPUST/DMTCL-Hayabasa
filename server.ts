@@ -160,7 +160,7 @@ async function startServer() {
 
   const httpServer = app.listen(port, '0.0.0.0', () => {
     console.log(
-      `Amanah Co-op Treasury (Next.js + Express) listening on http://0.0.0.0:${port} (Local: http://localhost:${port}) [${dev ? 'dev' : 'prod'}]`
+      `Jiran Co-op Treasury (Next.js + Express) listening on http://0.0.0.0:${port} (Local: http://localhost:${port}) [${dev ? 'dev' : 'prod'}]`
     );
   });
 

@@ -508,7 +508,7 @@ export function buildDashboardOverview(
     totalSavingsPool - approvedQardHasansDeducted + totalRepaid - preFundedNotDisbursedP2p
   );
   const availableLiquidity = round2(Math.max(0, centralBalance));
-  const amanahHeight = totalSavingsPool;
+  const jiranHeight = totalSavingsPool;
   const qardHasanTotalCurrent = activeQardHasansOutstanding;
 
   const pendingQardHasansReviewCount = projectQardHasans.filter(
@@ -1144,7 +1144,7 @@ export function buildDashboardOverview(
     treasury: {
       totalSavingsPool,
       approvedSavingsCount: approvedSavings.length,
-      amanahHeight,
+      jiranHeight,
       currentBalance: centralBalance,
       qardHasanTotalCurrent,
       totalQardHasansDisbursed,
@@ -2811,7 +2811,7 @@ export function buildMonthlySheetData(
       finalInstDue = 0;
     }
 
-    const netAmanahBalance = round2(closingSavingRounded - closingDueRounded);
+    const netJiranBalance = round2(closingSavingRounded - closingDueRounded);
 
     return {
       serialNo: index + 1,
@@ -2839,7 +2839,7 @@ export function buildMonthlySheetData(
       overallQardDueMonths,
       overallSavingDueMonths,
       overallSavingDueAmount: round2(overallSavingDueAmount),
-      netAmanahBalance,
+      netJiranBalance,
       previousSummary: {
         savingAmount: prevSavingRounded,
         qardHasanAmount: prevQardRounded,

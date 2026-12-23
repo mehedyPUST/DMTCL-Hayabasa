@@ -38,7 +38,7 @@ import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import { AuditLogView } from '../ledger/AuditLogView.tsx';
 import { AdminSiteSettingsView, type SettingsTabId } from '../admin/AdminSiteSettingsView.tsx';
-import { AmanahLogo } from './AmanahLogo.tsx';
+import { JiranLogo } from './JiranLogo.tsx';
 import { useCoopSession } from './AppProviders.tsx';
 import { DirectoryView, type DirectoryTab } from '../public/DirectoryView.tsx';
 import { FinancialLedgerView, type FinancialLedgerTab } from '../ledger/FinancialLedgerView.tsx';
@@ -55,11 +55,11 @@ import { MobileDashboardHome } from './MobileDashboardHome.tsx';
 import {
   BalanceSheetIcon,
   HomeTabIcon,
-  MyAmanahIcon,
+  MyJiranIcon,
   NotificationBellIcon,
   TransactionHistoryIcon,
 } from '../dashboard/MobileTileIcons.tsx';
-import { MyAmanahView, type MyAmanahTab } from '../dashboard/MyAmanahView.tsx';
+import { MyJiranView, type MyJiranTab } from '../dashboard/MyJiranView.tsx';
 import {
   NotificationBlinkMarker,
   isMeetingOrNoticeBoardNotification,
@@ -151,7 +151,7 @@ interface NavItemConfig {
 
 const MEMBER_NAV_ITEMS: NavItemConfig[] = [
   { id: 'fund-overview', label: 'Overview', Icon: LayoutDashboard, group: 'moneyTreasury', iconColor: 'emerald' },
-  { id: 'my-amanah', label: 'My Jiran', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
+  { id: 'my-jiran', label: 'My Jiran', Icon: Wallet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'balance-sheet', label: 'Balance Sheet', Icon: FileSpreadsheet, group: 'moneyTreasury', iconColor: 'teal' },
   { id: 'statistics', label: 'Analytics', Icon: ChartColumn, group: 'moneyTreasury', iconColor: 'emerald' },
   { id: 'voting', label: 'Voting', Icon: Vote, group: 'cooperativeShura', iconColor: 'amber' },
@@ -192,7 +192,7 @@ const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> 
   'fund-overview': 'emerald',
   'monthly-savings': 'emerald',
   'qard-hasan': 'amber',
-  'my-amanah': 'teal',
+  'my-jiran': 'teal',
   'transaction-history': 'violet',
   'balance-sheet': 'teal',
   'monthly-payment-orders': 'sky',
@@ -245,7 +245,7 @@ type SectionAccentTone = 'emerald' | 'amber';
 const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'fund-overview': 'emerald',
   'monthly-savings': 'emerald',
-  'my-amanah': 'emerald',
+  'my-jiran': 'emerald',
   'qard-hasan': 'emerald',
   statistics: 'emerald',
   'transaction-history': 'emerald',
@@ -406,8 +406,8 @@ export function DashboardShell() {
   const [profileReturnSection, setProfileReturnSection] =
     useState<DashboardSectionId>('fund-overview');
   const [preselectedBillingMonth, setPreselectedBillingMonth] = useState<string | null>(null);
-  const [myAmanahTabRequest, setMyAmanahTabRequest] = useState<{
-    tab: MyAmanahTab;
+  const [myJiranTabRequest, setMyJiranTabRequest] = useState<{
+    tab: MyJiranTab;
     key: number;
   } | null>(null);
   const [ledgerTabRequest, setLedgerTabRequest] = useState<{
@@ -432,7 +432,7 @@ export function DashboardShell() {
     targetSection: DashboardSectionId;
     deskSlug?: CommitteeDeskUrlSlug;
     deskTab?: CommitteeDeskTab;
-    myAmanahTab?: MyAmanahTab;
+    myJiranTab?: MyJiranTab;
     targetLabel: string;
     allowedRoles: SessionRole[];
     switchableRoles: SessionRole[];
@@ -477,7 +477,7 @@ export function DashboardShell() {
 
   useEffect(() => {
     try {
-      if (window.localStorage.getItem('amanah.dashboard.sidebarCollapsed') === '1') {
+      if (window.localStorage.getItem('jiran.dashboard.sidebarCollapsed') === '1') {
         setSidebarCollapsed(true);
       }
     } catch {
@@ -489,7 +489,7 @@ export function DashboardShell() {
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem('amanah.dashboard.sidebarCollapsed', next ? '1' : '0');
+        window.localStorage.setItem('jiran.dashboard.sidebarCollapsed', next ? '1' : '0');
       } catch {
         // ignore storage errors
       }
@@ -678,7 +678,7 @@ export function DashboardShell() {
     enabled: workspaceEnabled,
     refetchInterval:
       activeSection === 'monthly-savings' ||
-      activeSection === 'my-amanah' ||
+      activeSection === 'my-jiran' ||
       activeSection === 'committee-desk' ||
       activeSection === 'balance-sheet' ||
       activeSection === 'transaction-history' ||
@@ -696,7 +696,7 @@ export function DashboardShell() {
       activeSection === 'voting' ||
       activeSection === 'committee-desk' ||
       activeSection === 'balance-sheet' ||
-      activeSection === 'my-amanah' ||
+      activeSection === 'my-jiran' ||
       activeSection === 'fund-overview'
         ? activeSectionPollMs
         : false,
@@ -766,7 +766,7 @@ export function DashboardShell() {
     enabled: workspaceEnabled,
     refetchInterval:
       activeSection === 'committee-desk' ||
-      activeSection === 'my-amanah' ||
+      activeSection === 'my-jiran' ||
       activeSection === 'monthly-savings' ||
       activeSection === 'qard-hasan' ||
       activeSection === 'fund-overview'
@@ -1026,12 +1026,12 @@ export function DashboardShell() {
     const handleFaqSync = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.public.faqs() });
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('amanah:faq-updated'));
+        window.dispatchEvent(new CustomEvent('jiran:faq-updated'));
       }
     };
     const handlePreApprovedPhonesSync = () => {
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
+        window.dispatchEvent(new CustomEvent('jiran:preapproved-phones-updated'));
       }
     };
     const handleQardHasanCreated = (evt: MessageEvent) => {
@@ -1082,7 +1082,7 @@ export function DashboardShell() {
       if (awayMs >= 45_000) {
         handleSyncAll();
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('amanah:refresh'));
+          window.dispatchEvent(new CustomEvent('jiran:refresh'));
         }
       }
     };
@@ -1184,7 +1184,7 @@ export function DashboardShell() {
       const mobileOrder: DashboardSectionId[] = [
         'fund-overview',
         !isAdmin && !roleSidebarSections
-          ? 'my-amanah'
+          ? 'my-jiran'
           : activeSessionRole === 'bank_holder'
             ? 'committee-desk'
             : 'balance-sheet',
@@ -1213,7 +1213,7 @@ export function DashboardShell() {
       options?: {
         deskSlug?: CommitteeDeskUrlSlug;
         deskTab?: CommitteeDeskTab;
-        myAmanahTab?: MyAmanahTab;
+        myJiranTab?: MyJiranTab;
       }
     ) => {
       const deskTab = options?.deskTab;
@@ -1261,7 +1261,7 @@ export function DashboardShell() {
         targetSection,
         deskSlug,
         deskTab,
-        myAmanahTab: options?.myAmanahTab,
+        myJiranTab: options?.myJiranTab,
         targetLabel,
         allowedRoles: effectiveAllowedRoles,
         switchableRoles,
@@ -1278,12 +1278,12 @@ export function DashboardShell() {
       preserveBillingMonth = false,
       deskTabOverride?: CommitteeDeskTab
     ) => {
-      const requestedAmanahTab: MyAmanahTab | null =
+      const requestedJiranTab: MyJiranTab | null =
         !isAdmin && sectionId === 'monthly-savings'
           ? 'savings'
           : !isAdmin && sectionId === 'qard-hasan'
             ? 'qard-hasan'
-            : !isAdmin && sectionId === 'my-amanah'
+            : !isAdmin && sectionId === 'my-jiran'
               ? 'payment-assignment'
               : null;
       const requestedLedgerTab: FinancialLedgerTab | null =
@@ -1303,13 +1303,13 @@ export function DashboardShell() {
 
       if (!canActiveRoleOpenSection(sectionId, roleAccess)) {
         openAccessDeniedModal(sectionId, {
-          myAmanahTab: requestedAmanahTab ?? undefined,
+          myJiranTab: requestedJiranTab ?? undefined,
         });
         return;
       }
 
-      const mappedSectionId: DashboardSectionId = requestedAmanahTab
-        ? 'my-amanah'
+      const mappedSectionId: DashboardSectionId = requestedJiranTab
+        ? 'my-jiran'
         : requestedLedgerTab
           ? 'balance-sheet'
           : requestedDirectoryTab
@@ -1322,8 +1322,8 @@ export function DashboardShell() {
       triggerHaptic('nav');
       setNavDirection(resolveNavDirection(activeSectionRef.current, targetId));
       setActiveSection(targetId);
-      if (targetId === 'my-amanah' && requestedAmanahTab) {
-        setMyAmanahTabRequest({ tab: requestedAmanahTab, key: Date.now() });
+      if (targetId === 'my-jiran' && requestedJiranTab) {
+        setMyJiranTabRequest({ tab: requestedJiranTab, key: Date.now() });
       }
       if (targetId === 'balance-sheet' && requestedLedgerTab) {
         setActiveLedgerTab(requestedLedgerTab);
@@ -1332,7 +1332,7 @@ export function DashboardShell() {
       if (targetId === 'members' && requestedDirectoryTab) {
         setDirectoryTabRequest({ tab: requestedDirectoryTab, key: Date.now() });
       }
-      if (!preserveBillingMonth || requestedAmanahTab !== 'savings') {
+      if (!preserveBillingMonth || requestedJiranTab !== 'savings') {
         setPreselectedBillingMonth(null);
       }
       if (closeMobile) {
@@ -1347,10 +1347,10 @@ export function DashboardShell() {
         const expectedTabParam =
           targetId === 'committee-desk' && deskTabOverride
             ? deskTabOverride
-            : targetId === 'my-amanah' &&
-                requestedAmanahTab &&
-                requestedAmanahTab !== 'payment-assignment'
-              ? requestedAmanahTab
+            : targetId === 'my-jiran' &&
+                requestedJiranTab &&
+                requestedJiranTab !== 'payment-assignment'
+              ? requestedJiranTab
               : targetId === 'balance-sheet' &&
                   requestedLedgerTab &&
                   requestedLedgerTab !== 'sheet'
@@ -1637,12 +1637,12 @@ export function DashboardShell() {
                   : canActiveRoleOpenSection(mappedNextSection, nextAccess)
                     ? mappedNextSection
                     : 'fund-overview';
-              const nextMyAmanahTab: MyAmanahTab | null =
-                targetSection === 'my-amanah' ? normalizedForNextRole.myAmanahTab : null;
+              const nextMyJiranTab: MyJiranTab | null =
+                targetSection === 'my-jiran' ? normalizedForNextRole.myJiranTab : null;
               const canonicalTab =
                 nextDeskTab ??
-                (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment'
-                  ? nextMyAmanahTab
+                (nextMyJiranTab && nextMyJiranTab !== 'payment-assignment'
+                  ? nextMyJiranTab
                   : targetSection === 'balance-sheet' &&
                       nextLedgerTab &&
                       nextLedgerTab !== 'sheet'
@@ -1680,8 +1680,8 @@ export function DashboardShell() {
               setAccessDeniedState(null);
               setViewingMemberId(targetSection === 'member-profile' ? requestedMemberId : null);
               setManagerDeskTabRequest(nextDeskTab ? { tab: nextDeskTab, key: Date.now() } : null);
-              setMyAmanahTabRequest(
-                nextMyAmanahTab ? { tab: nextMyAmanahTab, key: Date.now() } : null
+              setMyJiranTabRequest(
+                nextMyJiranTab ? { tab: nextMyJiranTab, key: Date.now() } : null
               );
               setLedgerTabRequest(
                 targetSection === 'balance-sheet' && nextLedgerTab
@@ -1702,7 +1702,7 @@ export function DashboardShell() {
               ) {
                 setSettingsTabRequest({ tab: 'email', key: Date.now() });
               }
-              if (targetSection !== 'my-amanah' || nextMyAmanahTab !== 'savings') {
+              if (targetSection !== 'my-jiran' || nextMyJiranTab !== 'savings') {
                 setPreselectedBillingMonth(null);
               }
               setNavDirection(resolveNavDirection(activeSectionRef.current, targetSection));
@@ -1776,8 +1776,8 @@ export function DashboardShell() {
           ALL_COMMITTEE_DESK_TABS.includes(rawTab as CommitteeDeskTab)
             ? (rawTab as CommitteeDeskTab)
             : undefined;
-        const deniedAmanahTab: MyAmanahTab | undefined =
-          aliasedSection === 'my-amanah'
+        const deniedJiranTab: MyJiranTab | undefined =
+          aliasedSection === 'my-jiran'
             ? rawRequested === 'monthly-savings' || rawTab === 'savings'
               ? 'savings'
               : rawRequested === 'qard-hasan' ||
@@ -1793,7 +1793,7 @@ export function DashboardShell() {
         openAccessDeniedModal(aliasedSection, {
           deskSlug: requestedDeskSlug ?? undefined,
           deskTab: deniedDeskTab,
-          myAmanahTab: deniedAmanahTab,
+          myJiranTab: deniedJiranTab,
         });
         return;
       }
@@ -1882,10 +1882,10 @@ export function DashboardShell() {
       );
 
       const canonicalSubTab: string | null =
-        valid === 'my-amanah' &&
-        normalizedTarget.myAmanahTab &&
-        normalizedTarget.myAmanahTab !== 'payment-assignment'
-          ? normalizedTarget.myAmanahTab
+        valid === 'my-jiran' &&
+        normalizedTarget.myJiranTab &&
+        normalizedTarget.myJiranTab !== 'payment-assignment'
+          ? normalizedTarget.myJiranTab
           : keepDeskTabParam && requestedDeskTab
             ? requestedDeskTab
             : valid === 'balance-sheet' && urlLedgerTab && urlLedgerTab !== 'sheet'
@@ -1931,8 +1931,8 @@ export function DashboardShell() {
 
       setNavDirection(resolveNavDirection(activeSectionRef.current, valid));
       setActiveSection(valid);
-      if (valid === 'my-amanah' && normalizedTarget.myAmanahTab) {
-        setMyAmanahTabRequest({ tab: normalizedTarget.myAmanahTab, key: Date.now() });
+      if (valid === 'my-jiran' && normalizedTarget.myJiranTab) {
+        setMyJiranTabRequest({ tab: normalizedTarget.myJiranTab, key: Date.now() });
       }
       if (valid === 'balance-sheet' && urlLedgerTab) {
         setActiveLedgerTab(urlLedgerTab);
@@ -1947,7 +1947,7 @@ export function DashboardShell() {
       if (normalizedTarget.settingsTab === 'email' && valid === 'site-settings') {
         setSettingsTabRequest({ tab: 'email', key: Date.now() });
       }
-      if (valid !== 'my-amanah' || normalizedTarget.myAmanahTab !== 'savings') {
+      if (valid !== 'my-jiran' || normalizedTarget.myJiranTab !== 'savings') {
         setPreselectedBillingMonth(null);
       }
     };
@@ -1975,10 +1975,10 @@ export function DashboardShell() {
       }
     };
     window.addEventListener('popstate', syncFromUrl);
-    window.addEventListener('amanah:push-navigate', handlePushNavigate);
+    window.addEventListener('jiran:push-navigate', handlePushNavigate);
     return () => {
       window.removeEventListener('popstate', syncFromUrl);
-      window.removeEventListener('amanah:push-navigate', handlePushNavigate);
+      window.removeEventListener('jiran:push-navigate', handlePushNavigate);
     };
   }, [
     activeSessionRole,
@@ -2004,7 +2004,7 @@ export function DashboardShell() {
       try {
         await switchSessionRole(nextRole);
         setManagerDeskTabRequest(null);
-        setMyAmanahTabRequest(null);
+        setMyJiranTabRequest(null);
         setLedgerTabRequest(null);
         setActiveLedgerTab('sheet');
         setDirectoryTabRequest(null);
@@ -2088,16 +2088,16 @@ export function DashboardShell() {
         const effectiveTarget: DashboardSectionId =
           !nextIsAdmin &&
           (target.targetSection === 'monthly-savings' || target.targetSection === 'qard-hasan')
-            ? 'my-amanah'
+            ? 'my-jiran'
             : target.targetSection === 'transaction-history' ||
                 target.targetSection === 'monthly-payment-orders'
               ? 'balance-sheet'
               : target.targetSection === 'committees'
                 ? 'members'
                 : target.targetSection;
-        const nextMyAmanahTab: MyAmanahTab | null =
-          effectiveTarget === 'my-amanah'
-            ? target.myAmanahTab ??
+        const nextMyJiranTab: MyJiranTab | null =
+          effectiveTarget === 'my-jiran'
+            ? target.myJiranTab ??
               (target.targetSection === 'monthly-savings'
                 ? 'savings'
                 : target.targetSection === 'qard-hasan'
@@ -2116,8 +2116,8 @@ export function DashboardShell() {
           effectiveTarget === 'committee-desk' && target.deskTab ? target.deskTab : null;
         const expectedTabParam =
           nextDeskTab ??
-          (nextMyAmanahTab && nextMyAmanahTab !== 'payment-assignment'
-            ? nextMyAmanahTab
+          (nextMyJiranTab && nextMyJiranTab !== 'payment-assignment'
+            ? nextMyJiranTab
             : nextLedgerTab ?? nextDirectoryTab);
 
         const effectivePageParam =
@@ -2144,7 +2144,7 @@ export function DashboardShell() {
         setAccessDeniedState(null);
         setViewingMemberId(null);
         setManagerDeskTabRequest(nextDeskTab ? { tab: nextDeskTab, key: Date.now() } : null);
-        setMyAmanahTabRequest(nextMyAmanahTab ? { tab: nextMyAmanahTab, key: Date.now() } : null);
+        setMyJiranTabRequest(nextMyJiranTab ? { tab: nextMyJiranTab, key: Date.now() } : null);
         setLedgerTabRequest(nextLedgerTab ? { tab: nextLedgerTab, key: Date.now() } : null);
         if (nextLedgerTab) {
           setActiveLedgerTab(nextLedgerTab);
@@ -2185,8 +2185,8 @@ export function DashboardShell() {
     setManagerDeskTabRequest(null);
     const deskSection: DashboardSectionId =
       activeSessionRole === 'member'
-        ? canActiveRoleOpenSection('my-amanah', roleAccess)
-          ? 'my-amanah'
+        ? canActiveRoleOpenSection('my-jiran', roleAccess)
+          ? 'my-jiran'
           : 'fund-overview'
         : canActiveRoleOpenSection('committee-desk', roleAccess)
           ? 'committee-desk'
@@ -2230,7 +2230,7 @@ export function DashboardShell() {
       queryClient.invalidateQueries({ queryKey: queryKeys.public.all }),
     ]);
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('amanah:refresh'));
+      window.dispatchEvent(new CustomEvent('jiran:refresh'));
     }
     await triggerAutoSheetSyncIfEnabled(freshOverview);
   }, [queryClient, refreshUser, refreshWorkspace, triggerAutoSheetSyncIfEnabled]);
@@ -2320,7 +2320,7 @@ export function DashboardShell() {
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
-        new CustomEvent('amanah:notification-read', { detail: { id: notificationId } })
+        new CustomEvent('jiran:notification-read', { detail: { id: notificationId } })
       );
     }
     try {
@@ -2339,16 +2339,16 @@ export function DashboardShell() {
   if (authChecking || !user) {
     return (
       <div
-        className="h-dvh overflow-hidden w-full amanah-ambient-canvas p-0 lg:p-3 flex flex-col gap-0 lg:grid lg:grid-cols-[252px_minmax(0,1fr)] lg:grid-rows-[60px_minmax(0,1fr)] lg:gap-3"
+        className="h-dvh overflow-hidden w-full jiran-ambient-canvas p-0 lg:p-3 flex flex-col gap-0 lg:grid lg:grid-cols-[252px_minmax(0,1fr)] lg:grid-rows-[60px_minmax(0,1fr)] lg:gap-3"
         role="status"
         aria-live="polite"
         aria-label={authChecking ? tCommon('verifyingSession') : tCommon('redirectingSignIn')}
       >
-        <div className="amanah-route-progress" aria-hidden="true" />
+        <div className="jiran-route-progress" aria-hidden="true" />
         <MobileDashboardShellSkeleton />
 
         <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 px-4 items-center gap-2.5 bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200/85 dark:border-slate-800/85 shadow-2xs">
-          <AmanahLogo size="sm" decorative />
+          <JiranLogo size="sm" decorative />
           <div className="min-w-0 flex-1 space-y-1">
             <Skeleton width={96} height={14} />
             <Skeleton width={72} height={10} />
@@ -2442,7 +2442,7 @@ export function DashboardShell() {
       }
       return 0;
     }
-    if ((sectionId === 'monthly-savings' || sectionId === 'my-amanah') && !isAdmin) {
+    if ((sectionId === 'monthly-savings' || sectionId === 'my-jiran') && !isAdmin) {
       const assignedP2pCount = p2pAssignments.filter(
         (a) => a.payerUserId === user?.id && a.status === 'assigned'
       ).length;
@@ -2903,13 +2903,13 @@ export function DashboardShell() {
             onClick: () => navigateToPage('fund-overview', true),
           },
           {
-            id: 'my-amanah',
-            label: tNav('myAmanah'),
+            id: 'my-jiran',
+            label: tNav('myJiran'),
             Icon: Wallet,
             iconColor: 'teal' as NavIconColor,
-            badge: pendingBadgeCount('my-amanah'),
-            active: activeSection === 'my-amanah',
-            onClick: () => navigateToPage('my-amanah', true),
+            badge: pendingBadgeCount('my-jiran'),
+            active: activeSection === 'my-jiran',
+            onClick: () => navigateToPage('my-jiran', true),
           },
           {
             id: 'balance-sheet',
@@ -3038,7 +3038,7 @@ export function DashboardShell() {
     <div
       inert={notificationModalOpen}
       aria-hidden={notificationModalOpen || undefined}
-      className={`h-dvh overflow-hidden amanah-ambient-canvas text-slate-900 dark:text-slate-100 p-0 lg:p-3 flex flex-col lg:grid ${
+      className={`h-dvh overflow-hidden jiran-ambient-canvas text-slate-900 dark:text-slate-100 p-0 lg:p-3 flex flex-col lg:grid ${
         sidebarCollapsed
           ? 'lg:grid-cols-[76px_minmax(0,1fr)]'
           : 'lg:grid-cols-[252px_minmax(0,1fr)]'
@@ -3048,7 +3048,7 @@ export function DashboardShell() {
     >
       {/* GRID 1 */}
       <div className="hidden lg:flex lg:col-start-1 lg:row-start-1 h-[60px] shrink-0 items-center justify-start gap-2.5 px-[21px] overflow-hidden bg-white/98 dark:bg-[#001E2B]/96 classic:bg-white rounded-2xl border border-slate-300/80 dark:border-[#163948] classic:border-[#e5e7eb] shadow-[0_4px_16px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_-12px_rgba(0,10,15,0.62)] z-30">
-        <AmanahLogo size="sm" decorative />
+        <JiranLogo size="sm" decorative />
         <div
           aria-hidden={sidebarCollapsed || undefined}
           className={`min-w-0 flex-1 transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -3354,7 +3354,7 @@ export function DashboardShell() {
                 exit={{ opacity: 0, x: -24 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 aria-label={tCommon('dashboardMenuAria')}
-                className="fixed left-[max(0.75rem,env(safe-area-inset-left))] sm:left-[max(1rem,env(safe-area-inset-left))] top-[calc(60px+env(safe-area-inset-top))] sm:top-[calc(64px+env(safe-area-inset-top))] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-76px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] z-[50] lg:hidden amanah-card-emerald backdrop-blur-xl rounded-2xl border p-2.5 flex flex-col gap-1.5 shadow-xl"
+                className="fixed left-[max(0.75rem,env(safe-area-inset-left))] sm:left-[max(1rem,env(safe-area-inset-left))] top-[calc(60px+env(safe-area-inset-top))] sm:top-[calc(64px+env(safe-area-inset-top))] w-[72vw] max-w-[300px] max-h-[calc(100dvh-70px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-76px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] z-[50] lg:hidden jiran-card-emerald backdrop-blur-xl rounded-2xl border p-2.5 flex flex-col gap-1.5 shadow-xl"
               >
               {/* Compact User Profile Header */}
               <button
@@ -3791,9 +3791,9 @@ export function DashboardShell() {
                 </section>
               )}
 
-              {!isAdmin && activeSection === 'my-amanah' && (
-                <section id="my-amanah" className="space-y-4">
-                  <MyAmanahView
+              {!isAdmin && activeSection === 'my-jiran' && (
+                <section id="my-jiran" className="space-y-4">
+                  <MyJiranView
                     overview={overview}
                     savings={savings}
                     qardHasans={qardHasans}
@@ -3802,20 +3802,20 @@ export function DashboardShell() {
                     savingsLoading={savingsLoading}
                     qardHasansLoading={qardHasansLoading || overviewLoading}
                     initialBillingMonth={preselectedBillingMonth}
-                    requestedTab={myAmanahTabRequest}
+                    requestedTab={myJiranTabRequest}
                     onTabChange={(tab) => {
                       if (tab !== 'savings') {
                         setPreselectedBillingMonth(null);
                       }
                       if (typeof window !== 'undefined') {
                         const url = new URL(window.location.href);
-                        url.searchParams.set('page', 'my-amanah');
+                        url.searchParams.set('page', 'my-jiran');
                         if (tab === 'payment-assignment') {
                           url.searchParams.delete('tab');
                         } else {
                           url.searchParams.set('tab', tab);
                         }
-                        window.history.replaceState({ page: 'my-amanah', tab }, '', url);
+                        window.history.replaceState({ page: 'my-jiran', tab }, '', url);
                       }
                     }}
                     onOpenQardHasanModal={() => void openQardHasanRequestModal()}
@@ -3935,7 +3935,7 @@ export function DashboardShell() {
                     }}
                     onNavigate={(sec) => navigateToPage(sec, false)}
                     onNavigateToMyPayment={
-                      !isAdmin ? () => navigateToPage('my-amanah', false) : undefined
+                      !isAdmin ? () => navigateToPage('my-jiran', false) : undefined
                     }
                     onNavigateToCommittees={
                       canAccessDashboardSection('committees', roleAccess)
@@ -4120,11 +4120,11 @@ export function DashboardShell() {
               },
               !isAdmin && !roleSidebarSections
                 ? {
-                    id: 'my-amanah',
-                    label: tNav('myAmanah'),
-                    Icon: MyAmanahIcon,
-                    target: 'my-amanah' as DashboardSectionId,
-                    active: activeSection === 'my-amanah',
+                    id: 'my-jiran',
+                    label: tNav('myJiran'),
+                    Icon: MyJiranIcon,
+                    target: 'my-jiran' as DashboardSectionId,
+                    active: activeSection === 'my-jiran',
                     badge: 0,
                     priorityBlink: false,
                   }
@@ -4189,8 +4189,8 @@ export function DashboardShell() {
                 aria-current={tab.active ? 'page' : undefined}
                 className={`relative overflow-hidden min-h-[44px] h-full flex items-center justify-center px-1.5 transition-[color,background-color,transform] duration-150 cursor-pointer select-none active:scale-[0.95] active:bg-slate-900/[0.06] dark:active:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/60 ${
                   tab.active
-                    ? 'text-emerald-700 dark:text-[#00ED64] [--amanah-icon-accent:#059669] dark:[--amanah-icon-accent:#13AA52]'
-                    : 'text-slate-500 dark:text-[#9FB3C0] hover:text-slate-700 dark:hover:text-[#E3FCF7] [--amanah-icon-accent:currentColor]'
+                    ? 'text-emerald-700 dark:text-[#00ED64] [--jiran-icon-accent:#059669] dark:[--jiran-icon-accent:#13AA52]'
+                    : 'text-slate-500 dark:text-[#9FB3C0] hover:text-slate-700 dark:hover:text-[#E3FCF7] [--jiran-icon-accent:currentColor]'
                 }`}
               >
                 <AnimatePresence>
@@ -4230,8 +4230,8 @@ export function DashboardShell() {
                             aria-hidden="true"
                             className={`absolute inset-0 rounded-full pointer-events-none ${
                               tab.priorityBlink
-                                ? 'bg-red-500 amanah-blink-ring-urgent'
-                                : 'bg-amber-500 amanah-blink-ring'
+                                ? 'bg-red-500 jiran-blink-ring-urgent'
+                                : 'bg-amber-500 jiran-blink-ring'
                             }`}
                           />
                         )}

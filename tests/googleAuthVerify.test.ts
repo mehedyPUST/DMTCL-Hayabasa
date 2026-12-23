@@ -27,7 +27,7 @@ function signTestJwt(
   return `${headerB64}.${payloadB64}.${signatureB64}`;
 }
 
-const TEST_PROJECT = 'amanah-test-project';
+const TEST_PROJECT = 'jiran-test-project';
 const TEST_NOW = 1_800_000_000;
 
 function baseValidPayload(overrides: Record<string, unknown> = {}) {

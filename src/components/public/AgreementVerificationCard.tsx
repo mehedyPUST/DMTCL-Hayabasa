@@ -17,7 +17,7 @@ import {
 import { motion } from 'motion/react';
 import type { PublicAgreementVerification } from '../../types/cooperative.ts';
 import { formatShortDate } from '../../utils/format.ts';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 
 interface AgreementVerificationCardProps {
   verification: PublicAgreementVerification | null;
@@ -165,10 +165,10 @@ export function AgreementVerificationCard({
       >
         <div className="h-1.5 w-full bg-emerald-700 dark:bg-emerald-600" aria-hidden="true" />
 
-        {/* Modal Header: Logo aside Amanah */}
+        {/* Modal Header: Logo aside Jiran */}
         <div className="px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <AmanahLogo size="sm" variant="mark" decorative className="shrink-0" />
+            <JiranLogo size="sm" variant="mark" decorative className="shrink-0" />
             <div className="min-w-0">
               <h1
                 id="verify-brand-heading"
@@ -367,7 +367,7 @@ export function AgreementVerificationCard({
           </div>
         )}
 
-        {/* Modal CTA Footer: Join Amanah or Sign In */}
+        {/* Modal CTA Footer: Join Jiran or Sign In */}
         <div className="px-5 sm:px-6 py-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 space-y-3">
           <p className="text-[13px] font-medium text-slate-600 dark:text-slate-300 text-center">
             {t('moreDetailsPrompt')}

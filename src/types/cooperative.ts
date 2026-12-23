@@ -11,7 +11,7 @@ export type DashboardSectionId =
   | 'fund-overview'
   | 'monthly-savings'
   | 'qard-hasan'
-  | 'my-amanah'
+  | 'my-jiran'
   | 'my-profile'
   | 'notifications'
   | 'statistics'
@@ -47,7 +47,7 @@ export type MobileMemberTileId =
   | 'pay-monthly-savings'
   | 'qard-hasan'
   | 'request-qard-hasan'
-  | 'my-amanah'
+  | 'my-jiran'
   | 'members'
   | 'balance-sheet'
   | 'transaction-history'
@@ -1514,7 +1514,7 @@ export interface DashboardOverview {
   treasury: {
     totalSavingsPool: number;
     approvedSavingsCount?: number;
-    amanahHeight: number;
+    jiranHeight: number;
     currentBalance: number;
     qardHasanTotalCurrent: number;
     totalQardHasansDisbursed: number;
@@ -1881,7 +1881,7 @@ export interface MonthlySheetMemberRow {
   overallQardDueMonths?: number;
   overallSavingDueMonths?: number;
   overallSavingDueAmount?: number;
-  netAmanahBalance?: number;
+  netJiranBalance?: number;
   previousSummary: MonthlySheetSummaryMetrics;
   thisMonth: MonthlySheetUserThisMonthMetrics;
   thisMonthSummary: MonthlySheetSummaryMetrics;

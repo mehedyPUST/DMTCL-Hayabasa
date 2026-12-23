@@ -60,7 +60,7 @@ export function RulesMobileActionStrip() {
             className="min-h-[44px] px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-[#00684A] dark:hover:bg-[#05875C] text-white text-xs font-semibold flex items-center justify-center gap-1.5 text-center active:scale-[0.99]"
           >
             <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{tNav('joinAmanah')}</span>
+            <span>{tNav('joinJiran')}</span>
           </Link>
         </div>
       )}

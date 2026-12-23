@@ -16,14 +16,14 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
   it('filters unknown IDs, enforces uniqueness across sections, and strips manager-only icons unless permitted', () => {
     const cleanedMember = sanitizeMobileMemberOverviewIcons(
       {
-        services: ['my-amanah', 'unknown-tile', 'qard-hasan', 'committee-desk', 'my-amanah'],
+        services: ['my-jiran', 'unknown-tile', 'qard-hasan', 'committee-desk', 'my-jiran'],
         more: ['qard-hasan', 'notifications', 'member-registry', 'voting'],
       },
       { allowManagerTiles: false }
     );
 
     expect(cleanedMember).toEqual({
-      services: ['my-amanah', 'qard-hasan'],
+      services: ['my-jiran', 'qard-hasan'],
       more: ['notifications', 'voting'],
     });
 
@@ -125,13 +125,13 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     const coopOverride = resolveMemberMobileOverviewIcons({
       userIcons: null,
       coopIcons: {
-        services: ['my-amanah', 'pay-monthly-savings'],
+        services: ['my-jiran', 'pay-monthly-savings'],
         more: ['voting', 'notifications'],
       },
       isManager: false,
     });
     expect(coopOverride).toEqual({
-      services: ['my-amanah', 'pay-monthly-savings'],
+      services: ['my-jiran', 'pay-monthly-savings'],
       more: ['voting', 'notifications'],
     });
 
@@ -141,7 +141,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
         more: ['my-profile'],
       },
       coopIcons: {
-        services: ['my-amanah', 'pay-monthly-savings'],
+        services: ['my-jiran', 'pay-monthly-savings'],
         more: ['voting', 'notifications'],
       },
       isManager: true,
@@ -175,7 +175,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
     const cleanedForAdmin = sanitizeMobileMemberOverviewIcons(
       {
         services: ['site-settings', 'pay-monthly-savings', 'committee-desk', 'qard-hasan'],
-        more: ['site-activity', 'request-qard-hasan', 'my-amanah', 'verify-savings'],
+        more: ['site-activity', 'request-qard-hasan', 'my-jiran', 'verify-savings'],
       },
       { allowManagerTiles: true, allowAdminTiles: true }
     );
@@ -204,7 +204,7 @@ describe('mobileOverviewTiles sanitization & resolution', () => {
       userIcons: null,
       coopIcons: {
         services: ['pay-monthly-savings', 'qard-hasan'],
-        more: ['my-amanah'],
+        more: ['my-jiran'],
       },
       isManager: false,
       isAdmin: true,

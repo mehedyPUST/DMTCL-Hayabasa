@@ -70,7 +70,7 @@ import { PwaBootSplash } from './PwaBootSplash.tsx';
 import { ToastProvider } from './ToastProvider.tsx';
 
 
-const PWA_LAST_CHECK_KEY = 'amanah_pwa_last_update_check';
+const PWA_LAST_CHECK_KEY = 'jiran_pwa_last_update_check';
 const PWA_DAILY_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export interface PwaUpdateContextState {
@@ -333,11 +333,11 @@ export function AppProviders({
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('amanah_visited', '1');
+      window.localStorage.setItem('jiran_visited', '1');
     } catch {
       // ignore storage errors
     }
-    document.cookie = 'amanah_visited=1; path=/; max-age=31536000; SameSite=Lax';
+    document.cookie = 'jiran_visited=1; path=/; max-age=31536000; SameSite=Lax';
     setHasVisitedBefore(true);
   }, []);
 
@@ -350,7 +350,7 @@ export function AppProviders({
     };
     let saved: string | null = null;
     try {
-      saved = window.localStorage.getItem('amanah_theme');
+      saved = window.localStorage.getItem('jiran_theme');
     } catch {
       saved = null;
     }
@@ -368,7 +368,7 @@ export function AppProviders({
     applyThemeClasses(resolvedTheme);
 
     const handleThemeStorage = (event: StorageEvent) => {
-      if (event.key !== 'amanah_theme') return;
+      if (event.key !== 'jiran_theme') return;
       if (isValid(event.newValue)) {
         setThemeState(event.newValue);
         themeRef.current = event.newValue;
@@ -384,7 +384,7 @@ export function AppProviders({
     if (serverPref !== 'light' && serverPref !== 'dark' && serverPref !== 'classic') return;
     let saved: string | null = null;
     try {
-      saved = window.localStorage.getItem('amanah_theme');
+      saved = window.localStorage.getItem('jiran_theme');
     } catch {
       saved = null;
     }
@@ -394,11 +394,11 @@ export function AppProviders({
     document.documentElement.classList.toggle('dark', serverPref === 'dark');
     document.documentElement.classList.toggle('classic', serverPref === 'classic');
     try {
-      window.localStorage.setItem('amanah_theme', serverPref);
+      window.localStorage.setItem('jiran_theme', serverPref);
     } catch {
       // ignore storage errors
     }
-    document.cookie = `amanah_theme=${serverPref}; path=/; max-age=31536000; SameSite=Lax`;
+    document.cookie = `jiran_theme=${serverPref}; path=/; max-age=31536000; SameSite=Lax`;
   }, [user?.id, user?.themePreference]);
 
   useEffect(() => {
@@ -427,16 +427,16 @@ export function AppProviders({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.__amanahInstallPrompt = window.__amanahInstallPrompt ?? null;
+    window.__jiranInstallPrompt = window.__jiranInstallPrompt ?? null;
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      window.__amanahInstallPrompt = e as unknown as typeof window.__amanahInstallPrompt;
-      window.dispatchEvent(new CustomEvent('amanah:pwa-prompt-updated'));
+      window.__jiranInstallPrompt = e as unknown as typeof window.__jiranInstallPrompt;
+      window.dispatchEvent(new CustomEvent('jiran:pwa-prompt-updated'));
     };
     const handleAppInstalled = () => {
-      window.__amanahInstallPrompt = null;
-      window.__amanahAppInstalled = true;
-      window.dispatchEvent(new CustomEvent('amanah:pwa-prompt-updated'));
+      window.__jiranInstallPrompt = null;
+      window.__jiranAppInstalled = true;
+      window.dispatchEvent(new CustomEvent('jiran:pwa-prompt-updated'));
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
@@ -455,11 +455,11 @@ export function AppProviders({
       document.documentElement.classList.toggle('dark', nextTheme === 'dark');
       document.documentElement.classList.toggle('classic', nextTheme === 'classic');
       try {
-        window.localStorage.setItem('amanah_theme', nextTheme);
+        window.localStorage.setItem('jiran_theme', nextTheme);
       } catch {
         // ignore storage errors
       }
-      document.cookie = `amanah_theme=${nextTheme}; path=/; max-age=31536000; SameSite=Lax`;
+      document.cookie = `jiran_theme=${nextTheme}; path=/; max-age=31536000; SameSite=Lax`;
 
       if (userRef.current) {
         setUserState((current) =>
@@ -674,7 +674,7 @@ export function AppProviders({
     sessionVersionRef.current += 1;
     resetRealtimeClient();
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('amanah:logout'));
+      window.dispatchEvent(new CustomEvent('jiran:logout'));
     }
     setMobileBackgroundHiddenAt(null);
     setMobileAutoLogoutNotice(null);
@@ -711,7 +711,7 @@ export function AppProviders({
           keepalive: true,
           headers: {
             'Content-Type': 'application/json',
-            'X-Amanah-Session': tokenSnapshot,
+            'X-Jiran-Session': tokenSnapshot,
           },
           body: JSON.stringify({ token: cachedFcmToken }),
         }).catch(() => undefined)
@@ -841,13 +841,13 @@ export function AppProviders({
       }
     }
 
-    window.addEventListener('amanah:unauthorized', handleUnauthorized);
+    window.addEventListener('jiran:unauthorized', handleUnauthorized);
     window.addEventListener('storage', handleStorage);
     window.addEventListener('pageshow', handlePageShow);
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      window.removeEventListener('amanah:unauthorized', handleUnauthorized);
+      window.removeEventListener('jiran:unauthorized', handleUnauthorized);
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('pageshow', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -1116,7 +1116,7 @@ export function AppProviders({
     }
     if (window.location.pathname.startsWith('/dashboard')) {
       window.dispatchEvent(
-        new CustomEvent('amanah:push-navigate', { detail: { url: targetUrl } })
+        new CustomEvent('jiran:push-navigate', { detail: { url: targetUrl } })
       );
     } else {
       window.location.assign(targetUrl);
@@ -1153,11 +1153,11 @@ export function AppProviders({
           }
         | undefined;
       if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'AMANAH_PUSH_RECEIVED' && msg.notification) {
+      if (msg.type === 'JIRAN_PUSH_RECEIVED' && msg.notification) {
         handleIncomingForegroundPush(msg.notification);
-      } else if (msg.type === 'AMANAH_PUSH_NAVIGATE' && msg.url) {
+      } else if (msg.type === 'JIRAN_PUSH_NAVIGATE' && msg.url) {
         navigateFromPushUrl(msg.url);
-      } else if (msg.type === 'AMANAH_PUSH_RESUBSCRIBE') {
+      } else if (msg.type === 'JIRAN_PUSH_RESUBSCRIBE') {
         if ('Notification' in window && Notification.permission === 'granted') {
           void syncFcmPushSubscription({ requestPermission: false });
         }

@@ -173,12 +173,12 @@ export function HomeNoticeBoardSection({ embedded = false }: { embedded?: boolea
     const handleGlobalRefresh = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.public.notices() });
     };
-    window.addEventListener('amanah:refresh', handleGlobalRefresh);
+    window.addEventListener('jiran:refresh', handleGlobalRefresh);
     const unsubscribe = subscribeRealtimeEvents({
       'notice:updated': handleGlobalRefresh,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', handleGlobalRefresh);
+      window.removeEventListener('jiran:refresh', handleGlobalRefresh);
       unsubscribe();
     };
   }, [isActiveMember, queryClient]);

@@ -68,14 +68,14 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
     const handleSync = () => {
       void loadPhones(true);
     };
-    window.addEventListener('amanah:refresh', handleSync);
-    window.addEventListener('amanah:preapproved-phones-updated', handleSync);
+    window.addEventListener('jiran:refresh', handleSync);
+    window.addEventListener('jiran:preapproved-phones-updated', handleSync);
     const unsubscribe = subscribeRealtimeEvents({
       'preapproved-phones:updated': handleSync,
     });
     return () => {
-      window.removeEventListener('amanah:refresh', handleSync);
-      window.removeEventListener('amanah:preapproved-phones-updated', handleSync);
+      window.removeEventListener('jiran:refresh', handleSync);
+      window.removeEventListener('jiran:preapproved-phones-updated', handleSync);
       unsubscribe();
     };
   }, [loadPhones]);
@@ -119,7 +119,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
         toast.success(t('addedSuccessToast', { count: res.added.length }));
         setRawInput('');
         setLabelInput('');
-        window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
+        window.dispatchEvent(new CustomEvent('jiran:preapproved-phones-updated'));
       }
       if (res.duplicates.length > 0) {
         toast.info(t('duplicatesToast', { phones: res.duplicates.join(', ') }));
@@ -143,7 +143,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       setPhones(res.phones || []);
       toast.success(t('removedToast', { phone: confirmTarget.phone }));
       setConfirmTarget(null);
-      window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
+      window.dispatchEvent(new CustomEvent('jiran:preapproved-phones-updated'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('actionError'));
     } finally {
@@ -159,7 +159,7 @@ export function PreApprovedPhonesPanel({ user }: PreApprovedPhonesPanelProps) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+      className="jiran-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-6 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
     >
       {/* Header Row (Always visible, acts as expand/collapse summary bar) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

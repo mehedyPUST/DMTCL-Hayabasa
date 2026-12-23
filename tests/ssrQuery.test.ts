@@ -18,7 +18,7 @@ function makeTestVaultState(): DatabaseState {
     users: [],
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah Co-op Treasury',
+      fundName: 'Jiran Co-op Treasury',
       currency: 'BDT',
       monthlySavingAmount: 5000,
       maxQardHasanAmount: 50000,
@@ -56,7 +56,7 @@ function makeTestVaultState(): DatabaseState {
 describe('TanStack Query SSR dehydration & CSR hydration', () => {
   it('prefetches public SSR queries and hydrates identically on the client QueryClient', async () => {
     const state = makeTestVaultState();
-    state.fundConfig.constitutionPdfUrl = 'https://ik.imagekit.io/amanah/governance/charter.pdf';
+    state.fundConfig.constitutionPdfUrl = 'https://ik.imagekit.io/jiran/governance/charter.pdf';
     state.fundConfig.constitutionPdfName = 'charter-2027.pdf';
 
     const serverClient = makeQueryClient();
@@ -101,7 +101,7 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
 
     expect(hydratedFaqs?.faqs.length).toBeGreaterThan(0);
     expect(hydratedConstitution?.constitutionPdfUrl).toBe(
-      'https://ik.imagekit.io/amanah/governance/charter.pdf'
+      'https://ik.imagekit.io/jiran/governance/charter.pdf'
     );
     expect(hydratedConstitution?.constitutionPdfName).toBe('charter-2027.pdf');
     expect(hydratedRefs?.hasMembers).toBe(false);
@@ -113,7 +113,7 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
     state.users.push({
       id: 'user-ssr-1',
       name: 'Founding Admin',
-      email: 'admin@amanah.test',
+      email: 'admin@jiran.test',
       passwordHash: 'hashed',
       role: 'admin',
       memberCode: 'AMN-001',
@@ -157,7 +157,7 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
       queryKeys.public.notices()
     );
 
-    expect(hydratedOverview?.config.fundName).toBe('Amanah Co-op Treasury');
+    expect(hydratedOverview?.config.fundName).toBe('Jiran Co-op Treasury');
     expect(hydratedOverview?.treasury.activeMembersCount).toBe(1);
     expect(hydratedNotices?.notices).toHaveLength(1);
     expect(hydratedNotices?.notices[0]?.title).toBe('January Savings Open');

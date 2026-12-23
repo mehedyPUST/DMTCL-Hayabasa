@@ -445,9 +445,9 @@ export function NotificationsView({
         prev.map((n) => (n.id === id ? { ...n, readByRecipient: true } : n))
       );
     };
-    window.addEventListener('amanah:notification-read', handleReadSync);
+    window.addEventListener('jiran:notification-read', handleReadSync);
     return () => {
-      window.removeEventListener('amanah:notification-read', handleReadSync);
+      window.removeEventListener('jiran:notification-read', handleReadSync);
     };
   }, [loadNotifications, loadPushStatus]);
 
@@ -1899,7 +1899,7 @@ export function NotificationsView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="amanah-card-slate border rounded-2xl p-4 sm:p-6"
+            className="jiran-card-slate border rounded-2xl p-4 sm:p-6"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
               {/* Alert Preferences */}
@@ -2088,7 +2088,7 @@ export function NotificationsView({
       {/* Unified Single-Elevation Inbox Workspace (Master-Detail Split on lg+, Accordion on < lg) */}
       <section
         aria-label={t('eyebrow')}
-        className="amanah-card-slate border rounded-2xl overflow-hidden"
+        className="jiran-card-slate border rounded-2xl overflow-hidden"
       >
         {/* Optional Multi-Role Scope Strip */}
         {isMultiRoleUser && (

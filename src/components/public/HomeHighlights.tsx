@@ -98,7 +98,7 @@ export function HomeHighlights() {
   return (
     <div className="w-full space-y-8 sm:space-y-10">
       {/* Monthly Constitutional Cadence (Articles 5, 13–16) */}
-      <section className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-7 space-y-5">
+      <section className="jiran-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">

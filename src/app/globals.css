@@ -23,11 +23,11 @@
   will-change: transform, opacity;
 }
 
-.amanah-stagger-1 { --animate-delay: 45ms; animation-delay: 45ms; }
-.amanah-stagger-2 { --animate-delay: 90ms; animation-delay: 90ms; }
-.amanah-stagger-3 { --animate-delay: 135ms; animation-delay: 135ms; }
-.amanah-stagger-4 { --animate-delay: 180ms; animation-delay: 180ms; }
-.amanah-stagger-5 { --animate-delay: 225ms; animation-delay: 225ms; }
+.jiran-stagger-1 { --animate-delay: 45ms; animation-delay: 45ms; }
+.jiran-stagger-2 { --animate-delay: 90ms; animation-delay: 90ms; }
+.jiran-stagger-3 { --animate-delay: 135ms; animation-delay: 135ms; }
+.jiran-stagger-4 { --animate-delay: 180ms; animation-delay: 180ms; }
+.jiran-stagger-5 { --animate-delay: 225ms; animation-delay: 225ms; }
 
 @keyframes fadeIn {
   from {
@@ -95,7 +95,7 @@
 
 html.dark {
   color-scheme: dark;
-  --amanah-icon-accent: #13aa52;
+  --jiran-icon-accent: #13aa52;
   --color-slate-950: #001118;
   --color-slate-900: #001e2b;
   --color-slate-800: #082b39;
@@ -121,7 +121,7 @@ html.dark {
 
 html.classic {
   color-scheme: light;
-  --amanah-icon-accent: #f85606;
+  --jiran-icon-accent: #f85606;
   --color-slate-950: #111827;
   --color-slate-900: #212121;
   --color-slate-800: #333740;
@@ -319,7 +319,7 @@ html.classic {
   }
 }
 
-.amanah-ambient-canvas {
+.jiran-ambient-canvas {
   background-color: #ebf3f0;
   background-image:
     radial-gradient(1100px 640px at 8% -4%, rgba(16, 185, 129, 0.14), transparent 56%),
@@ -328,7 +328,7 @@ html.classic {
     linear-gradient(180deg, #f3faf7 0%, #ebf4f0 48%, #e2f1eb 100%);
 }
 
-html.classic .amanah-ambient-canvas {
+html.classic .jiran-ambient-canvas {
   background-color: #eff0f5;
   background-image:
     radial-gradient(1080px 580px at 8% -6%, rgba(248, 86, 6, 0.085), transparent 55%),
@@ -337,7 +337,7 @@ html.classic .amanah-ambient-canvas {
     linear-gradient(180deg, #f5f5f5 0%, #eff0f5 52%, #eaecf2 100%);
 }
 
-html.dark .amanah-ambient-canvas {
+html.dark .jiran-ambient-canvas {
   background-color: #001118;
   background-image:
     radial-gradient(1080px 640px at 8% -6%, rgba(0, 237, 100, 0.09), transparent 56%),
@@ -347,7 +347,7 @@ html.dark .amanah-ambient-canvas {
 }
 
 /* Crisp elevated pearl-white neutral card + 6 distinct semantic surfaces in light mode + MongoDB Forest Slate dark mode */
-@utility amanah-card-slate {
+@utility jiran-card-slate {
   background-color: #ffffff;
   background-image: linear-gradient(160deg, rgba(255, 255, 255, 1) 0%, rgba(248, 251, 254, 0.99) 70%, rgba(243, 247, 251, 0.98) 100%);
   border-color: rgba(148, 163, 184, 0.34);
@@ -390,7 +390,7 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-@utility amanah-card-emerald {
+@utility jiran-card-emerald {
   background-color: #f2fdf8;
   background-image: linear-gradient(145deg, rgba(220, 252, 238, 0.85) 0%, rgba(242, 253, 248, 0.96) 52%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(16, 185, 129, 0.36);
@@ -454,7 +454,7 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-@utility amanah-card-teal {
+@utility jiran-card-teal {
   background-color: #f2fbfa;
   background-image: linear-gradient(145deg, rgba(214, 250, 243, 0.85) 0%, rgba(240, 253, 250, 0.96) 52%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(13, 148, 136, 0.34);
@@ -514,7 +514,7 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-@utility amanah-card-amber {
+@utility jiran-card-amber {
   background-color: #fffcf2;
   background-image: linear-gradient(145deg, rgba(254, 243, 210, 0.85) 0%, rgba(255, 251, 238, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(217, 119, 6, 0.34);
@@ -574,7 +574,7 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-@utility amanah-card-sky {
+@utility jiran-card-sky {
   background-color: #f3f8ff;
   background-image: linear-gradient(145deg, rgba(224, 236, 254, 0.86) 0%, rgba(242, 247, 255, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(37, 99, 235, 0.32);
@@ -634,7 +634,7 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-@utility amanah-card-violet {
+@utility jiran-card-violet {
   background-color: #f7f5ff;
   background-image: linear-gradient(145deg, rgba(239, 236, 254, 0.86) 0%, rgba(247, 245, 255, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(124, 58, 237, 0.32);
@@ -694,7 +694,7 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-@utility amanah-card-rose {
+@utility jiran-card-rose {
   background-color: #fff4f5;
   background-image: linear-gradient(145deg, rgba(255, 232, 234, 0.86) 0%, rgba(255, 244, 245, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
   border-color: rgba(225, 29, 72, 0.32);
@@ -754,14 +754,14 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-/* Natural left/start typography alignment across Amanah cards for clean scanning in both EN & BN */
+/* Natural left/start typography alignment across Jiran cards for clean scanning in both EN & BN */
 :is(
-  .amanah-card-emerald,
-  .amanah-card-teal,
-  .amanah-card-amber,
-  .amanah-card-sky,
-  .amanah-card-violet,
-  .amanah-card-rose
+  .jiran-card-emerald,
+  .jiran-card-teal,
+  .jiran-card-amber,
+  .jiran-card-sky,
+  .jiran-card-violet,
+  .jiran-card-rose
 ) {
   text-align: start;
 }
@@ -769,13 +769,13 @@ html.dark .amanah-ambient-canvas {
 /* Tighter section spacing & unified radius on small screens inside app surfaces */
 @media (max-width: 639px) {
   [data-surface='app'] :is(
-    .amanah-card-slate,
-    .amanah-card-emerald,
-    .amanah-card-teal,
-    .amanah-card-amber,
-    .amanah-card-sky,
-    .amanah-card-violet,
-    .amanah-card-rose
+    .jiran-card-slate,
+    .jiran-card-emerald,
+    .jiran-card-teal,
+    .jiran-card-amber,
+    .jiran-card-sky,
+    .jiran-card-violet,
+    .jiran-card-rose
   ) {
     border-radius: 1rem;
   }
@@ -830,85 +830,85 @@ html.dark .amanah-ambient-canvas {
   }
 }
 
-.amanah-icon-duotone {
+.jiran-icon-duotone {
   fill: currentColor;
   fill-opacity: 0.14;
 }
 
-.amanah-icon-duotone-strong {
+.jiran-icon-duotone-strong {
   fill: currentColor;
   fill-opacity: 0.22;
 }
 
-.amanah-icon-accent-stroke {
+.jiran-icon-accent-stroke {
   stroke: currentColor;
 }
 
-.amanah-icon-accent-fill {
+.jiran-icon-accent-fill {
   fill: currentColor;
   fill-opacity: 0.22;
   stroke: currentColor;
 }
 
-html.dark .amanah-icon-duotone {
-  fill: var(--amanah-icon-accent, currentColor);
+html.dark .jiran-icon-duotone {
+  fill: var(--jiran-icon-accent, currentColor);
   fill-opacity: 0.14;
 }
 
-html.dark .amanah-icon-duotone-strong {
-  fill: var(--amanah-icon-accent, currentColor);
+html.dark .jiran-icon-duotone-strong {
+  fill: var(--jiran-icon-accent, currentColor);
   fill-opacity: 0.22;
-  stroke: var(--amanah-icon-accent, currentColor);
+  stroke: var(--jiran-icon-accent, currentColor);
 }
 
-html.dark .amanah-icon-accent-stroke {
-  stroke: var(--amanah-icon-accent, currentColor);
+html.dark .jiran-icon-accent-stroke {
+  stroke: var(--jiran-icon-accent, currentColor);
 }
 
-html.dark .amanah-icon-accent-fill {
-  fill: var(--amanah-icon-accent, currentColor);
+html.dark .jiran-icon-accent-fill {
+  fill: var(--jiran-icon-accent, currentColor);
   fill-opacity: 0.2;
-  stroke: var(--amanah-icon-accent, currentColor);
+  stroke: var(--jiran-icon-accent, currentColor);
 }
 
 html.dark .mdb-icon-emerald {
   color: #00ed64;
-  --amanah-icon-accent: #13aa52;
+  --jiran-icon-accent: #13aa52;
 }
 
 html.dark .mdb-icon-teal {
   color: #2dd4bf;
-  --amanah-icon-accent: #0d9488;
+  --jiran-icon-accent: #0d9488;
 }
 
 html.dark .mdb-icon-gold {
   color: #ffc010;
-  --amanah-icon-accent: #d97706;
+  --jiran-icon-accent: #d97706;
 }
 
 html.dark .mdb-icon-sapphire {
   color: #60a5fa;
-  --amanah-icon-accent: #016bf8;
+  --jiran-icon-accent: #016bf8;
 }
 
 html.dark .mdb-icon-violet {
   color: #c4b5fd;
-  --amanah-icon-accent: #7c3aed;
+  --jiran-icon-accent: #7c3aed;
 }
 
 html.dark .mdb-icon-sky {
   color: #38bdf8;
-  --amanah-icon-accent: #0284c7;
+  --jiran-icon-accent: #0284c7;
 }
 
 html.dark .mdb-icon-slate {
   color: #c1c7c6;
-  --amanah-icon-accent: #889397;
+  --jiran-icon-accent: #889397;
 }
 
 html.dark .mdb-icon-rose {
   color: #ff6960;
-  --amanah-icon-accent: #dc2626;
+  --jiran-icon-accent: #dc2626;
 }
 
 .mfs-tile .mfs-tile-icon-box {
@@ -955,7 +955,7 @@ html.dark .mfs-tile-compact .mfs-tile-icon-box {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes amanah-logo-orbit-spin {
+@keyframes jiran-logo-orbit-spin {
   from {
     transform: rotate(0deg);
   }
@@ -964,7 +964,7 @@ html.dark .mfs-tile-compact .mfs-tile-icon-box {
   }
 }
 
-.amanah-logo-orbit-sweep {
+.jiran-logo-orbit-sweep {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
@@ -974,11 +974,11 @@ html.dark .mfs-tile-compact .mfs-tile-icon-box {
     rgba(110, 231, 183, 0.92) 348deg,
     transparent 360deg
   );
-  animation: amanah-logo-orbit-spin 1.65s linear infinite;
+  animation: jiran-logo-orbit-spin 1.65s linear infinite;
   will-change: transform;
 }
 
-html.classic .amanah-logo-orbit-sweep {
+html.classic .jiran-logo-orbit-sweep {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
@@ -990,7 +990,7 @@ html.classic .amanah-logo-orbit-sweep {
   );
 }
 
-html.dark .amanah-logo-orbit-sweep {
+html.dark .jiran-logo-orbit-sweep {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
@@ -1003,7 +1003,7 @@ html.dark .amanah-logo-orbit-sweep {
 }
 
 /* Native-grade PWA Launch Splash (visible on initial frame only when html[data-pwa-launch="1"]) */
-@keyframes amanah-progress-slide {
+@keyframes jiran-progress-slide {
   0% {
     transform: translate3d(-115%, 0, 0) scaleX(0.45);
   }
@@ -1015,7 +1015,7 @@ html.dark .amanah-logo-orbit-sweep {
   }
 }
 
-@keyframes amanah-splash-ring-pulse {
+@keyframes jiran-splash-ring-pulse {
   0%,
   100% {
     opacity: 0.24;
@@ -1027,7 +1027,7 @@ html.dark .amanah-logo-orbit-sweep {
   }
 }
 
-@keyframes amanah-splash-enter {
+@keyframes jiran-splash-enter {
   from {
     opacity: 0;
     transform: translate3d(0, 8px, 0) scale(0.985);
@@ -1038,7 +1038,7 @@ html.dark .amanah-logo-orbit-sweep {
   }
 }
 
-@keyframes amanah-interface-settle {
+@keyframes jiran-interface-settle {
   from {
     opacity: 0.92;
     transform: translate3d(0, 6px, 0);
@@ -1049,7 +1049,7 @@ html.dark .amanah-logo-orbit-sweep {
   }
 }
 
-#amanah-boot-splash {
+#jiran-boot-splash {
   display: none;
 }
 
@@ -1061,7 +1061,7 @@ html[data-pwa-launch="1"].dark {
   background-color: #001e2b;
 }
 
-html[data-pwa-launch="1"] #amanah-boot-splash {
+html[data-pwa-launch="1"] #jiran-boot-splash {
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -1082,31 +1082,31 @@ html[data-pwa-launch="1"] #amanah-boot-splash {
   -webkit-user-select: none;
 }
 
-html.dark[data-pwa-launch="1"] #amanah-boot-splash {
+html.dark[data-pwa-launch="1"] #jiran-boot-splash {
   background:
     radial-gradient(64% 50% at 50% 38%, rgba(4, 120, 87, 0.36) 0%, rgba(0, 30, 43, 0) 72%),
     linear-gradient(180deg, #002736 0%, #001e2b 58%, #00141e 100%);
 }
 
-html[data-pwa-launch="1"] #amanah-boot-splash.is-exiting {
+html[data-pwa-launch="1"] #jiran-boot-splash.is-exiting {
   opacity: 0;
   transform: scale(1.035);
   pointer-events: none;
 }
 
-html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
-  animation: amanah-interface-settle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+html[data-pwa-entered="1"] body > :not(#jiran-boot-splash) {
+  animation: jiran-interface-settle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.amanah-boot-splash-inner {
+.jiran-boot-splash-inner {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  animation: amanah-splash-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: jiran-splash-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.amanah-boot-emblem-wrap {
+.jiran-boot-emblem-wrap {
   position: relative;
   display: flex;
   align-items: center;
@@ -1116,26 +1116,26 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
   margin-bottom: 1.5rem;
 }
 
-.amanah-boot-ring {
+.jiran-boot-ring {
   position: absolute;
   border-radius: 30px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   pointer-events: none;
 }
 
-.amanah-boot-ring-inner {
+.jiran-boot-ring-inner {
   inset: 2px;
-  animation: amanah-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: jiran-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
-.amanah-boot-ring-outer {
+.jiran-boot-ring-outer {
   inset: -10px;
   border-radius: 38px;
   border-color: rgba(255, 255, 255, 0.12);
-  animation: amanah-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.35s infinite;
+  animation: jiran-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.35s infinite;
 }
 
-.amanah-boot-emblem {
+.jiran-boot-emblem {
   position: relative;
   width: 92px;
   height: 92px;
@@ -1147,14 +1147,14 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
     0 20px 44px -16px rgba(0, 24, 18, 0.55);
 }
 
-.amanah-boot-copy {
+.jiran-boot-copy {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.3rem;
 }
 
-.amanah-boot-title {
+.jiran-boot-title {
   font-size: 1.375rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1162,7 +1162,7 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
   color: #ffffff;
 }
 
-.amanah-boot-subtitle {
+.jiran-boot-subtitle {
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.45;
@@ -1171,7 +1171,7 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
   text-wrap: balance;
 }
 
-.amanah-boot-progress {
+.jiran-boot-progress {
   position: relative;
   width: 132px;
   height: 2.5px;
@@ -1181,17 +1181,17 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-.amanah-boot-progress-bar {
+.jiran-boot-progress-bar {
   position: absolute;
   inset: 0;
   width: 48%;
   border-radius: 9999px;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0%, #ffffff 55%, rgba(255, 255, 255, 0.2) 100%);
-  animation: amanah-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: jiran-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
-.amanah-boot-footer {
+.jiran-boot-footer {
   position: fixed;
   bottom: max(2rem, env(safe-area-inset-bottom));
   left: 1.5rem;
@@ -1204,7 +1204,7 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
 }
 
 /* Inline hairline progress track for AppLoading splash */
-.amanah-progress-track {
+.jiran-progress-track {
   position: relative;
   height: 2.5px;
   border-radius: 9999px;
@@ -1212,30 +1212,30 @@ html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
   background-color: rgba(15, 23, 42, 0.1);
 }
 
-html.dark .amanah-progress-track {
+html.dark .jiran-progress-track {
   background-color: rgba(255, 255, 255, 0.12);
 }
 
-.amanah-progress-indicator {
+.jiran-progress-indicator {
   position: absolute;
   inset: 0;
   width: 46%;
   border-radius: 9999px;
   background: linear-gradient(90deg, rgba(5, 150, 105, 0.18) 0%, #047857 55%, rgba(5, 150, 105, 0.18) 100%);
-  animation: amanah-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: jiran-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
-html.dark .amanah-progress-indicator {
+html.dark .jiran-progress-indicator {
   background: linear-gradient(90deg, rgba(0, 237, 100, 0.15) 0%, #00ed64 55%, rgba(0, 237, 100, 0.15) 100%);
 }
 
-html.classic .amanah-progress-indicator {
+html.classic .jiran-progress-indicator {
   background: linear-gradient(90deg, rgba(248, 86, 6, 0.18) 0%, #f85606 55%, rgba(248, 86, 6, 0.18) 100%);
 }
 
 /* Top edge route loading indicator */
-.amanah-route-progress {
+.jiran-route-progress {
   position: fixed;
   top: 0;
   left: 0;
@@ -1247,29 +1247,29 @@ html.classic .amanah-progress-indicator {
   background-color: rgba(4, 120, 87, 0.1);
 }
 
-html.dark .amanah-route-progress {
+html.dark .jiran-route-progress {
   background-color: rgba(0, 237, 100, 0.1);
 }
 
-.amanah-route-progress::after {
+.jiran-route-progress::after {
   content: '';
   position: absolute;
   inset: 0;
   width: 42%;
   background: linear-gradient(90deg, transparent 0%, #047857 45%, #10b981 70%, transparent 100%);
-  animation: amanah-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: jiran-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform;
 }
 
-html.dark .amanah-route-progress::after {
+html.dark .jiran-route-progress::after {
   background: linear-gradient(90deg, transparent 0%, #00684a 35%, #00ed64 70%, transparent 100%);
 }
 
-html.classic .amanah-route-progress::after {
+html.classic .jiran-route-progress::after {
   background: linear-gradient(90deg, transparent 0%, #c43c00 40%, #f85606 70%, transparent 100%);
 }
 
-@keyframes amanah-notif-blink {
+@keyframes jiran-notif-blink {
   0%,
   100% {
     opacity: 1;
@@ -1281,7 +1281,7 @@ html.classic .amanah-route-progress::after {
   }
 }
 
-@keyframes amanah-notif-blink-urgent {
+@keyframes jiran-notif-blink-urgent {
   0%,
   100% {
     opacity: 1;
@@ -1293,7 +1293,7 @@ html.classic .amanah-route-progress::after {
   }
 }
 
-@keyframes amanah-notif-ring {
+@keyframes jiran-notif-ring {
   0% {
     opacity: 0.85;
     transform: scale(1);
@@ -1305,23 +1305,23 @@ html.classic .amanah-route-progress::after {
   }
 }
 
-.amanah-blink-dot {
-  animation: amanah-notif-blink 1.45s ease-in-out infinite;
+.jiran-blink-dot {
+  animation: jiran-notif-blink 1.45s ease-in-out infinite;
   will-change: opacity, transform;
 }
 
-.amanah-blink-dot-urgent {
-  animation: amanah-notif-blink-urgent 1s ease-in-out infinite;
+.jiran-blink-dot-urgent {
+  animation: jiran-notif-blink-urgent 1s ease-in-out infinite;
   will-change: opacity, transform;
 }
 
-.amanah-blink-ring {
-  animation: amanah-notif-ring 1.65s cubic-bezier(0, 0, 0.2, 1) infinite;
+.jiran-blink-ring {
+  animation: jiran-notif-ring 1.65s cubic-bezier(0, 0, 0.2, 1) infinite;
   will-change: opacity, transform;
 }
 
-.amanah-blink-ring-urgent {
-  animation: amanah-notif-ring 1.15s cubic-bezier(0, 0, 0.2, 1) infinite;
+.jiran-blink-ring-urgent {
+  animation: jiran-notif-ring 1.15s cubic-bezier(0, 0, 0.2, 1) infinite;
   will-change: opacity, transform;
 }
 
@@ -1500,13 +1500,13 @@ html.dark .scrollbar-subtle::-webkit-scrollbar-thumb:active {
 }
 
 /* Performance: opaque tinted cards do not benefit from heavy GPU backdrop-blur layers */
-.amanah-card-emerald,
-.amanah-card-sky,
-.amanah-card-teal,
-.amanah-card-amber,
-.amanah-card-indigo,
-.amanah-card-rose,
-.amanah-card-slate {
+.jiran-card-emerald,
+.jiran-card-sky,
+.jiran-card-teal,
+.jiran-card-amber,
+.jiran-card-indigo,
+.jiran-card-rose,
+.jiran-card-slate {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

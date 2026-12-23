@@ -173,10 +173,10 @@ export const DATABASE_COLLECTIONS = {
 export const DEFAULT_FUND_CONFIG_ID = 'default-config';
 
 const LOCAL_DATABASE_DIR = process.env.VERCEL
-  ? path.join(os.tmpdir(), 'amanah-data')
+  ? path.join(os.tmpdir(), 'jiran-data')
   : path.resolve(/* turbopackIgnore: true */ process.cwd(), 'data');
-const LOCAL_DATABASE_FILE = path.join(/* turbopackIgnore: true */ LOCAL_DATABASE_DIR, 'amanah-database.json');
-const LEGACY_LOCAL_DATABASE_FILE = path.join(/* turbopackIgnore: true */ LOCAL_DATABASE_DIR, 'amanah-coop-vault.json');
+const LOCAL_DATABASE_FILE = path.join(/* turbopackIgnore: true */ LOCAL_DATABASE_DIR, 'jiran-database.json');
+const LEGACY_LOCAL_DATABASE_FILE = path.join(/* turbopackIgnore: true */ LOCAL_DATABASE_DIR, 'jiran-coop-vault.json');
 
 export type StorageEngine = 'mongodb_atlas' | 'encrypted_local_vault';
 
@@ -241,12 +241,12 @@ const PUBLIC_SLICE_CACHE_TTL_MS = IS_SERVERLESS ? 10_000 : 15_000;
 const SCHEMA_INIT_VERSION = 3;
 
 const globalForDatabase = globalThis as typeof globalThis & {
-  __amanahDatabaseRuntime?: DatabaseRuntimeState;
+  __jiranDatabaseRuntime?: DatabaseRuntimeState;
 };
 
 const runtime: DatabaseRuntimeState =
-  globalForDatabase.__amanahDatabaseRuntime ??
-  (globalForDatabase.__amanahDatabaseRuntime = {
+  globalForDatabase.__jiranDatabaseRuntime ??
+  (globalForDatabase.__jiranDatabaseRuntime = {
     databaseClient: null,
     database: null,
     storageEngine: 'encrypted_local_vault',
@@ -922,7 +922,7 @@ export async function initializeDatabase(options?: {
   }
 
   const runInit = async (): Promise<StorageEngine> => {
-    const dbName = (process.env.MONGODB_DB_NAME || '').trim() || 'amanah_coop';
+    const dbName = (process.env.MONGODB_DB_NAME || '').trim() || 'jiran_coop';
 
     if (parsedUri.uri) {
       runtime.lastConnectionAttemptAt = Date.now();

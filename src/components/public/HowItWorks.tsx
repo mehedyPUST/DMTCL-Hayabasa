@@ -288,7 +288,7 @@ export function HowItWorks({ embedded = true }: { embedded?: boolean }) {
               href={user ? '/dashboard' : '/signup-and-agreement'}
               className="group min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 dark:from-[#00684A] dark:to-[#05875C] dark:hover:from-[#05875C] dark:hover:to-[#13AA52] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 active:scale-[0.98] transition-all whitespace-nowrap"
             >
-              <span>{user ? tNav('dashboard') : tNav('joinAmanah')}</span>
+              <span>{user ? tNav('dashboard') : tNav('joinJiran')}</span>
               <ArrowRight
                 className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                 aria-hidden="true"

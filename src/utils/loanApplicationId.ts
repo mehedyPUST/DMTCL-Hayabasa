@@ -10,7 +10,7 @@ const OLD_QH_APP_ID_REGEX = /^QH(\d+)Y(\d{4})M(\d{2})/i;
 export function normalizeQardHasanApplicantCode(memberCode?: string): string {
   const cleaned = String(memberCode || '')
     .trim()
-    .replace(/^AMANAH[-_\s]*/i, '')
+    .replace(/^JIRAN[-_\s]*/i, '')
     .replace(/[^A-Za-z0-9]/g, '')
     .toUpperCase();
   return cleaned || 'AC000';

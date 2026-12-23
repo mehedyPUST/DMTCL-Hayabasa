@@ -9,7 +9,7 @@ import {
   SELF_REG_MEMBER_CODE_MAX,
   SELF_REG_MEMBER_CODE_MIN,
   generateNextAdminCreatedMemberId,
-  generateNextAmanahMemberId,
+  generateNextJiranMemberId,
 } from '../src/server/activationService.ts';
 import type { StoredUser, DatabaseState } from '../src/server/database.ts';
 import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
@@ -35,7 +35,7 @@ function buildTestVaultState(): DatabaseState {
   return {
     fundConfig: {
       id: 'default-config',
-      fundName: 'Amanah Cooperative Society',
+      fundName: 'Jiran Cooperative Society',
       currency: 'BDT',
       projectStartDate: '2026-01-01',
       monthlySavingAmount: 3000,
@@ -184,17 +184,17 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       makeStoredUser('x1', 'ADMIN-TEST', 'admin'),
     ];
 
-    expect(generateNextAmanahMemberId(mixedUsers)).toBe('AC003');
+    expect(generateNextJiranMemberId(mixedUsers)).toBe('AC003');
 
     // Fills gaps in AC001..AC025 when AC025 is assigned
     const withGap = [...mixedUsers, makeStoredUser('u25', 'AC025')];
-    expect(generateNextAmanahMemberId(withGap)).toBe('AC003');
+    expect(generateNextJiranMemberId(withGap)).toBe('AC003');
 
     // Throws when all 25 self-reg slots (AC001..AC025) are exhausted
     const fullSelfRegPool = Array.from({ length: 25 }, (_, i) =>
       makeStoredUser(`sr-${i + 1}`, `AC${String(i + 1).padStart(3, '0')}`)
     );
-    expect(() => generateNextAmanahMemberId(fullSelfRegPool)).toThrow(
+    expect(() => generateNextJiranMemberId(fullSelfRegPool)).toThrow(
       'SELF_REG_MEMBER_CODE_EXHAUSTED'
     );
   });
@@ -279,7 +279,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-session': adminToken,
+          'x-jiran-session': adminToken,
         },
         body: JSON.stringify({
           name: 'Admin Provisioned One',
@@ -298,7 +298,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-session': adminToken,
+          'x-jiran-session': adminToken,
         },
         body: JSON.stringify({
           name: 'Admin Provisioned Two',
@@ -342,7 +342,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       ];
 
       const pendingRes = await fetch(`${baseUrl}/api/admin/registrations/pending`, {
-        headers: { 'x-amanah-session': adminToken },
+        headers: { 'x-jiran-session': adminToken },
       });
       expect(pendingRes.status).toBe(200);
       const pendingJson = await pendingRes.json();
@@ -352,7 +352,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-session': adminToken,
+          'x-jiran-session': adminToken,
         },
         body: JSON.stringify({
           name: 'Overflow Admin User',
@@ -430,7 +430,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         },
         signedApplicationJson: {
           schemaVersion: '1.0',
-          fundName: 'Amanah Cooperative Society',
+          fundName: 'Jiran Cooperative Society',
           applicationId: 'QH-202601-0001',
           qardHasanId: 'qard-hasan-1',
           generatedAt: '2026-01-10T00:00:00.000Z',
@@ -537,7 +537,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-session': adminToken,
+          'x-jiran-session': adminToken,
         },
         body: JSON.stringify({ memberCode: 'PENDING' }),
       });
@@ -548,7 +548,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-session': adminToken,
+          'x-jiran-session': adminToken,
         },
         body: JSON.stringify({ memberCode: 'ac001' }),
       });
@@ -559,7 +559,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-amanah-session': adminToken,
+          'x-jiran-session': adminToken,
         },
         body: JSON.stringify({ memberCode: ' ac-077 ' }),
       });
@@ -600,7 +600,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         previousMemberCode: 'AC002',
         newMemberCode: 'AC-077',
         adminName: 'Site Administrator',
-        fundName: 'Amanah Cooperative Society',
+        fundName: 'Jiran Cooperative Society',
       });
       expect(emailPayload.subject).toContain('AC002');
       expect(emailPayload.subject).toContain('AC-077');

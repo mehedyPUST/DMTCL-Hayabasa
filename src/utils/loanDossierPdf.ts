@@ -419,7 +419,7 @@ export async function buildQardHasanSignedDossierPdf(params: {
       400
     ),
     generateAgreementQrDataUrl(
-      `AMANAH-QARD-HASAN|APP:${docData.applicationId}|QARD_HASAN:${docData.qardHasanId}|SHA256:${docData.documentSha256}`,
+      `JIRAN-QARD-HASAN|APP:${docData.applicationId}|QARD_HASAN:${docData.qardHasanId}|SHA256:${docData.documentSha256}`,
       200
     ).catch(() => null),
   ]);

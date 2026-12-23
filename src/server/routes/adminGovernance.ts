@@ -29,7 +29,7 @@ import {
   formatBillingMonth,
   fs,
   generateNextAdminCreatedMemberId,
-  generateNextAmanahMemberId,
+  generateNextJiranMemberId,
   getDhakaCurrentYearMonth,
   getEncryptionKeyStatus,
   getFirebaseVapidPublicKey,
@@ -439,7 +439,7 @@ apiRouter.get(
         });
       let suggestedNextMemberCode: string | undefined;
       try {
-        suggestedNextMemberCode = generateNextAmanahMemberId(state.users);
+        suggestedNextMemberCode = generateNextJiranMemberId(state.users);
       } catch {
         suggestedNextMemberCode = undefined;
       }
@@ -563,7 +563,7 @@ apiRouter.post(
 
       let suggestedNextMemberCode: string | undefined;
       try {
-        suggestedNextMemberCode = generateNextAmanahMemberId(nextState.users);
+        suggestedNextMemberCode = generateNextJiranMemberId(nextState.users);
       } catch {
         suggestedNextMemberCode = undefined;
       }

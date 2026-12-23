@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amanah-pwa-v20';
+const CACHE_NAME = 'jiran-pwa-v20';
 const APP_SHELL_URLS = [
   '/manifest.webmanifest',
   '/brand-logo.png',
@@ -26,7 +26,7 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#047857" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#001E2B" />
-  <title>Amanah — Connection Required</title>
+  <title>Jiran — Connection Required</title>
   <style>
     *,*::before,*::after{box-sizing:border-box}
     body{margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(64% 50% at 50% 30%,rgba(5,150,105,.24) 0%,rgba(4,120,87,0) 70%),linear-gradient(180deg,#058560 0%,#047857 52%,#035f46 100%);color:#f8fafc;font-family:"Manrope","Anek Bangla",system-ui,-apple-system,sans-serif;text-align:center;-webkit-font-smoothing:antialiased}
@@ -56,14 +56,14 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
 </head>
 <body>
   <main class="card">
-    <img class="emblem" src="/brand-logo.png" alt="Amanah" width="84" height="84" referrerpolicy="no-referrer" />
-    <h1>Unable to Reach Amanah</h1>
+    <img class="emblem" src="/brand-logo.png" alt="Jiran" width="84" height="84" referrerpolicy="no-referrer" />
+    <h1>Unable to Reach Jiran</h1>
     <p class="sub">Check your internet connection and reload to sync your cooperative ledger and active session.</p>
     <div class="actions">
       <button type="button" onclick="window.location.reload()">Reload</button>
       <button type="button" class="secondary" onclick="window.location.replace('/')">Home</button>
     </div>
-    <p class="note">Amanah Cooperative Treasury</p>
+    <p class="note">Jiran Cooperative Treasury</p>
   </main>
 </body>
 </html>`;
@@ -259,7 +259,7 @@ self.addEventListener('push', (event) => {
     payload = event.data.json();
   } catch {
     try {
-      payload = { notification: { title: 'Amanah Co-op Treasury', body: event.data.text() } };
+      payload = { notification: { title: 'Jiran Co-op Treasury', body: event.data.text() } };
     } catch {
       payload = {};
     }
@@ -270,11 +270,11 @@ self.addEventListener('push', (event) => {
   const fcmOptions =
     (payload && typeof payload.fcmOptions === 'object' && payload.fcmOptions) || {};
 
-  const title = notif.title || data.title || 'Amanah Co-op Treasury';
+  const title = notif.title || data.title || 'Jiran Co-op Treasury';
   const body = notif.body || data.body || '';
   const targetUrl =
     data.url || fcmOptions.link || notif.click_action || '/dashboard?page=notifications';
-  const tag = notif.tag || data.tag || 'amanah-push';
+  const tag = notif.tag || data.tag || 'jiran-push';
 
   event.waitUntil(
     self.clients
@@ -287,7 +287,7 @@ self.addEventListener('push', (event) => {
           }
           try {
             client.postMessage({
-              type: 'AMANAH_PUSH_RECEIVED',
+              type: 'JIRAN_PUSH_RECEIVED',
               notification: {
                 title,
                 body,
@@ -350,7 +350,7 @@ self.addEventListener('notificationclick', (event) => {
               if (clientUrl.origin === self.location.origin) {
                 await client.focus();
                 client.postMessage({
-                  type: 'AMANAH_PUSH_NAVIGATE',
+                  type: 'JIRAN_PUSH_NAVIGATE',
                   url: targetUrl,
                   data: rawData,
                 });
@@ -376,7 +376,7 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       .then((windowClients) => {
         for (const client of windowClients) {
           try {
-            client.postMessage({ type: 'AMANAH_PUSH_RESUBSCRIBE' });
+            client.postMessage({ type: 'JIRAN_PUSH_RESUBSCRIBE' });
           } catch {
             // ignore client postMessage error
           }

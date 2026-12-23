@@ -526,7 +526,7 @@ export function OverviewView({
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-5 lg:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
+        className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-5 lg:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]"
       >
         <div className="space-y-3 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
@@ -590,7 +590,7 @@ export function OverviewView({
                 type="button"
                 onClick={() =>
                   onNavigate(
-                    personal.dueSavingAmount > 0 ? 'monthly-savings' : 'my-amanah'
+                    personal.dueSavingAmount > 0 ? 'monthly-savings' : 'my-jiran'
                   )
                 }
                 className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
@@ -599,7 +599,7 @@ export function OverviewView({
                 <span>
                   {personal.dueSavingAmount > 0
                     ? tOv('paySavingBtn')
-                    : tOv('openMyAmanahBtn')}
+                    : tOv('openMyJiranBtn')}
                 </span>
               </button>
               <button
@@ -867,14 +867,14 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('balance-sheet')}
-          className="amanah-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-emerald-400/70 dark:hover:border-[#00ED64]/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
+          className="jiran-card-emerald backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-emerald-400/70 dark:hover:border-[#00ED64]/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-800 dark:text-emerald-300">
-            <span className="truncate">{tOv('amanahHeightTitle')}</span>
+            <span className="truncate">{tOv('jiranHeightTitle')}</span>
             <Wallet className="w-4 h-4 text-emerald-700 dark:text-[#00ED64] shrink-0" aria-hidden="true" />
           </div>
           <div className="text-2xl font-bold tracking-tight font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
-            {formatMoney(treasury.amanahHeight, ccy)}
+            {formatMoney(treasury.jiranHeight, ccy)}
           </div>
           <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums truncate">
             {tOv('savingMembersPending', {
@@ -887,7 +887,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('transaction-history')}
-          className="amanah-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-teal-400/70 dark:hover:border-teal-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
+          className="jiran-card-teal backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-teal-400/70 dark:hover:border-teal-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-800 dark:text-teal-300">
             <span className="truncate">{t('kpi.currentBalance')}</span>
@@ -904,7 +904,7 @@ export function OverviewView({
         <button
           type="button"
           onClick={() => onNavigate('qard-hasan')}
-          className="amanah-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-amber-400/70 dark:hover:border-amber-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
+          className="jiran-card-amber backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 text-left hover:border-amber-400/70 dark:hover:border-amber-500/45 transition-all cursor-pointer flex flex-col justify-between gap-3 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)]"
         >
           <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-amber-800 dark:text-amber-300">
             <span className="truncate">{tOv('qardHasanTotalCurrent')}</span>
@@ -1564,10 +1564,10 @@ export function OverviewView({
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('my-amanah')}
+                onClick={() => onNavigate('my-jiran')}
                 className="flex-1 min-h-[40px] py-2 px-3.5 rounded-xl border border-slate-200/90 dark:border-[#1c4b5e] bg-slate-50/70 dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <span>{tOv('openMyAmanahBtn')}</span>
+                <span>{tOv('openMyJiranBtn')}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>

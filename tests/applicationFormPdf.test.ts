@@ -37,7 +37,7 @@ function makeInput(
     referenceMemberName: 'Abdur Rahman Siddiqui',
     mobile: '01711223344',
     occupation: 'Senior Software Engineer',
-    companyOrganization: 'Amanah Digital Solutions Bangladesh Ltd.',
+    companyOrganization: 'Jiran Digital Solutions Bangladesh Ltd.',
     nid: '19942691234567890',
     presentAddress:
       'House 24, Road 9/A, Dhanmondi R/A, Dhaka-1209, Bangladesh',
@@ -68,7 +68,7 @@ function makeInput(
       charterVersion: 'Constitution Articles 1-22 (Rev. Dec 2026 · VISION-36)',
       signedAt: '2026-12-15T10:30:00.000Z',
       declarationText:
-        'I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with Amanah Shariah Cooperative (VISION-36) and agree to abide by the Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.',
+        'I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with Jiran Shariah Cooperative (VISION-36) and agree to abide by the Constitution Charter (Articles 1–22 · Rev. Dec 2026 · VISION-36) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.',
       sha256Hash: '9f4a2b1c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a',
       storageFormat: 'encrypted_json',
     },
@@ -97,7 +97,7 @@ function makeInput(
     memberCode: 'AMN-0042',
     status: 'pending_approval',
     submittedAt: '2026-12-15T10:30:00.000Z',
-    fundName: 'Amanah Shariah Cooperative (VISION-36)',
+    fundName: 'Jiran Shariah Cooperative (VISION-36)',
     registrationDetails: baseReg,
     ...inputOverrides,
   };
@@ -145,7 +145,7 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
     const input = makeInput({
       socialMedia: {
         whatsapp: '+8801711223344',
-        facebook: 'https://www.facebook.com/mohammad.tariqul.islam.amanah',
+        facebook: 'https://www.facebook.com/mohammad.tariqul.islam.jiran',
         linkedin: 'https://www.linkedin.com/in/mohammad-tariqul-islam-software-engineer',
       },
       primaryBankInfo: undefined,
@@ -173,7 +173,7 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
       },
       socialMedia: {
         whatsapp: '+8801711223344',
-        facebook: 'https://www.facebook.com/mohammad.tariqul.islam.amanah.cooperative.dhaka',
+        facebook: 'https://www.facebook.com/mohammad.tariqul.islam.jiran.cooperative.dhaka',
         linkedin: 'https://www.linkedin.com/in/mohammad-tariqul-islam-senior-software-engineer-dhaka',
       },
       nidFrontUrl: undefined,

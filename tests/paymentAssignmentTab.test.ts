@@ -25,7 +25,7 @@ const DUMMY_ENVELOPE: EncryptedEnvelope = {
 function makeFundConfig(): FundConfig {
   return {
     id: 'default-config',
-    fundName: 'Amanah Co-op',
+    fundName: 'Jiran Co-op',
     currency: 'BDT',
     monthlySavingAmount: 3000,
     maxQardHasanAmount: 50000,
@@ -40,7 +40,7 @@ function makeFundConfig(): FundConfig {
     centralAccount: {
       channel: 'bank',
       bankOrProvider: 'Islami Bank Bangladesh PLC',
-      accountName: 'Amanah Co-op Central Fund',
+      accountName: 'Jiran Co-op Central Fund',
       accountNumber: '205012345678901',
       branch: 'Dhanmondi',
       routingNumber: '125261183',
@@ -61,39 +61,39 @@ function makeMember(id = 'u-member-1'): PublicUser {
   };
 }
 
-describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
-  it('defaults ?page=my-amanah without ?tab= to payment-assignment while preserving explicit tabs', () => {
+describe('My Jiran Monthly Payment Assignment tab & defaults', () => {
+  it('defaults ?page=my-jiran without ?tab= to payment-assignment while preserving explicit tabs', () => {
     const memberAccess = resolveRoleAccessForSessionRole('member');
 
     expect(
-      normalizeRequestedDashboardSection('my-amanah', null, memberAccess)
+      normalizeRequestedDashboardSection('my-jiran', null, memberAccess)
     ).toMatchObject({
-      section: 'my-amanah',
-      myAmanahTab: 'payment-assignment',
+      section: 'my-jiran',
+      myJiranTab: 'payment-assignment',
       wasRedirected: false,
     });
 
     expect(
-      normalizeRequestedDashboardSection('my-amanah', 'overview', memberAccess)
+      normalizeRequestedDashboardSection('my-jiran', 'overview', memberAccess)
     ).toMatchObject({
-      section: 'my-amanah',
-      myAmanahTab: 'overview',
+      section: 'my-jiran',
+      myJiranTab: 'overview',
       wasRedirected: false,
     });
 
     expect(
-      normalizeRequestedDashboardSection('my-amanah', 'savings', memberAccess)
+      normalizeRequestedDashboardSection('my-jiran', 'savings', memberAccess)
     ).toMatchObject({
-      section: 'my-amanah',
-      myAmanahTab: 'savings',
+      section: 'my-jiran',
+      myJiranTab: 'savings',
       wasRedirected: false,
     });
 
     expect(
-      normalizeRequestedDashboardSection('my-amanah', 'qard-hasan', memberAccess)
+      normalizeRequestedDashboardSection('my-jiran', 'qard-hasan', memberAccess)
     ).toMatchObject({
-      section: 'my-amanah',
-      myAmanahTab: 'qard-hasan',
+      section: 'my-jiran',
+      myJiranTab: 'qard-hasan',
       wasRedirected: false,
     });
   });
@@ -286,13 +286,13 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
     expect(summary.totalRemainingCentralPayable).toBe(1000);
   });
 
-  it('keeps EN and BN translation keys in parity for MyAmanah and paymentAssignment', () => {
-    const enRoot = Object.keys(enMessages.MyAmanah).sort();
-    const bnRoot = Object.keys(bnMessages.MyAmanah).sort();
+  it('keeps EN and BN translation keys in parity for MyJiran and paymentAssignment', () => {
+    const enRoot = Object.keys(enMessages.MyJiran).sort();
+    const bnRoot = Object.keys(bnMessages.MyJiran).sort();
     expect(enRoot).toEqual(bnRoot);
 
-    const enPanel = Object.keys(enMessages.MyAmanah.paymentAssignment).sort();
-    const bnPanel = Object.keys(bnMessages.MyAmanah.paymentAssignment).sort();
+    const enPanel = Object.keys(enMessages.MyJiran.paymentAssignment).sort();
+    const bnPanel = Object.keys(bnMessages.MyJiran.paymentAssignment).sort();
     expect(enPanel).toEqual(bnPanel);
   });
 });

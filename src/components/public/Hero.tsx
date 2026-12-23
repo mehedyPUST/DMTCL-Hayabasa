@@ -6,7 +6,7 @@ import { ArrowRight, HandCoins, LayoutDashboard } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { FundConfig } from '../../types/cooperative.ts';
 import { formatMoney } from '../../utils/format.ts';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import { MotionCard } from '../layout/MotionCard.tsx';
 
@@ -119,20 +119,20 @@ export function Hero({
                 <span>{tHero('kickerCap')}</span>
               </div>
 
-              <h1 className="text-[1.85rem] sm:text-[2.45rem] lg:text-[clamp(2.2rem,3.3vw,3.1rem)] font-bold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.12] text-balance max-w-2xl animate__animated animate__fadeInUp amanah-stagger-1">
+              <h1 className="text-[1.85rem] sm:text-[2.45rem] lg:text-[clamp(2.2rem,3.3vw,3.1rem)] font-bold tracking-[-0.025em] text-slate-900 dark:text-white leading-[1.12] text-balance max-w-2xl animate__animated animate__fadeInUp jiran-stagger-1">
                 {tHero('headline')}
               </h1>
 
-              <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-[1.7] max-w-2xl animate__animated animate__fadeInUp amanah-stagger-2">
+              <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-[1.7] max-w-2xl animate__animated animate__fadeInUp jiran-stagger-2">
                 {tHero('subheadline', { monthlyAmount: liveMonthlySaving })}
               </p>
 
-              <p className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-300/95 animate__animated animate__fadeInUp amanah-stagger-2">
+              <p className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-300/95 animate__animated animate__fadeInUp jiran-stagger-2">
                 {tHero('officialNameBadge')}
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-3 pt-5 border-t border-slate-200/80 dark:border-[#163948] animate__animated animate__fadeInUp amanah-stagger-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-4 gap-y-3 pt-5 border-t border-slate-200/80 dark:border-[#163948] animate__animated animate__fadeInUp jiran-stagger-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <Link
                   href={user ? '/dashboard' : '/signup-and-agreement'}
@@ -149,7 +149,7 @@ export function Hero({
                     </>
                   ) : (
                     <>
-                      <span>{tNav('joinAmanah')}</span>
+                      <span>{tNav('joinJiran')}</span>
                       <ArrowRight
                         className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
                         aria-hidden="true"
@@ -201,7 +201,7 @@ export function Hero({
             <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:h-full min-h-[240px] sm:min-h-[290px] lg:min-h-[340px] rounded-xl overflow-hidden border border-slate-200/85 dark:border-[#163948] bg-slate-100 dark:bg-[#00151F] shadow-[0_10px_28px_-16px_rgba(15,23,42,0.18)]">
               {heroImgFailed ? (
                 <div className="w-full h-full p-6 bg-gradient-to-br from-emerald-100/70 via-emerald-50/70 to-emerald-200/45 dark:from-emerald-950/55 dark:via-[#02232D] dark:to-[#00151F] flex flex-col items-center justify-center text-center gap-3">
-                  <AmanahLogo size="lg" decorative className="shadow-md" />
+                  <JiranLogo size="lg" decorative className="shadow-md" />
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">
                     {tHero('fallbackTitle')}
                   </div>
@@ -324,7 +324,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-[#163948] pt-4 border-t border-slate-200/80 dark:border-[#163948]">
-            <div className="pb-4 sm:pb-0 sm:pr-6 space-y-2 animate__animated animate__fadeInUp amanah-stagger-1">
+            <div className="pb-4 sm:pb-0 sm:pr-6 space-y-2 animate__animated animate__fadeInUp jiran-stagger-1">
               <div className="font-mono text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
                 {tLife('stage1Index')}
               </div>
@@ -336,7 +336,7 @@ export function HeroLifecycle({ embedded = false }: { embedded?: boolean }) {
               </p>
             </div>
 
-            <div className="pt-4 sm:pt-0 sm:pl-6 space-y-2 animate__animated animate__fadeInUp amanah-stagger-2">
+            <div className="pt-4 sm:pt-0 sm:pl-6 space-y-2 animate__animated animate__fadeInUp jiran-stagger-2">
               <div className="font-mono text-[13px] font-semibold text-teal-700 dark:text-teal-300">
                 {tLife('stage2Index')}
               </div>

@@ -25,7 +25,7 @@ function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: b
     {
       id: 'mem-1',
       name: 'Tariq Mahmud',
-      email: 'tariq@amanah.test',
+      email: 'tariq@jiran.test',
       memberCode: 'AC001',
       role: 'member',
       status: 'active',
@@ -204,7 +204,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(normalized.fundConfig.monthlySavingSchedule).toHaveLength(2);
   });
 
-  it('computes Balance Sheet member card metrics accurately (installment status, overall due/clear counts, net Amanah balance)', () => {
+  it('computes Balance Sheet member card metrics accurately (installment status, overall due/clear counts, net Jiran balance)', () => {
     const refJuly = new Date('2026-07-15T10:00:00.000Z');
     const state = createSixMonthFixture({ omitMonths: ['2026-05'], includeJuly5k: true });
     const applied = applyMonthlySavingRateChange(state.fundConfig, {
@@ -290,7 +290,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     // 5 * 3000 (Jan-Apr, Jun) + 5000 (Jul) = 20000
     expect(row.thisMonthSummary.savingAmount).toBe(20000);
     expect(row.thisMonthSummary.dueHasanaAmount).toBe(7500);
-    expect(row.netAmanahBalance).toBe(12500);
+    expect(row.netJiranBalance).toBe(12500);
     expect(row.savingStatus).toBe('paid');
     expect(row.thisMonthInstallmentStatus).toBe('due');
     expect(row.thisMonthInstallmentDue).toBe(2500);
@@ -333,7 +333,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     const clearedRow = clearedSheet.rows[0];
     expect(clearedRow.thisMonthSummary.savingAmount).toBe(23000);
     expect(clearedRow.thisMonthSummary.dueHasanaAmount).toBe(2500);
-    expect(clearedRow.netAmanahBalance).toBe(20500);
+    expect(clearedRow.netJiranBalance).toBe(20500);
     expect(clearedRow.thisMonthInstallmentStatus).toBe('paid');
     expect(clearedRow.overallSavingDueMonths).toBe(0);
     expect(clearedRow.overallQardDueMonths).toBe(0);

@@ -27,7 +27,7 @@ import {
   syncLocalAccountsWithServerUser,
   type LocalRegisteredAccount,
 } from '../../utils/mobileDeviceAuth.ts';
-import { AmanahLogo } from '../layout/AmanahLogo.tsx';
+import { JiranLogo } from '../layout/JiranLogo.tsx';
 
 interface MobilePinLoginPanelProps {
   onSuccess: (user: PublicUser) => void;
@@ -64,8 +64,8 @@ export function MobilePinLoginPanel({
       setAutoLogoutNotice(getMobileAutoLogoutNotice());
     };
     sync();
-    window.addEventListener('amanah:mobile-devices-updated', sync);
-    return () => window.removeEventListener('amanah:mobile-devices-updated', sync);
+    window.addEventListener('jiran:mobile-devices-updated', sync);
+    return () => window.removeEventListener('jiran:mobile-devices-updated', sync);
   }, []);
 
   const selectedAccount =
@@ -181,7 +181,7 @@ export function MobilePinLoginPanel({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-            <AmanahLogo size="xs" decorative className="w-5 h-5 rounded-md" />
+            <JiranLogo size="xs" decorative className="w-5 h-5 rounded-md" />
             <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{tAuth('pin.registeredDevice')}</span>
           </span>

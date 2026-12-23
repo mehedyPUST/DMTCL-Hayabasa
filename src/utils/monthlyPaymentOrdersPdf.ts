@@ -19,7 +19,7 @@ export interface MonthlyPaymentOrdersPdfOptions {
 
 type Rgb = [number, number, number];
 
-// Site light emerald theme palette (aligned with AmanahLogo #047857)
+// Site light emerald theme palette (aligned with JiranLogo #047857)
 const THEME = {
   emeraldDeep: [4, 120, 87] as Rgb, // #047857 — masthead, top table header, primary accent
   emeraldDark: [6, 78, 59] as Rgb, // #064E3B — high-contrast emerald ink

@@ -359,7 +359,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       </MotionCard>
 
       {/* Section 1: Founding Covenant (Articles 01–04) */}
-      <section className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-8 space-y-6">
+      <section className="jiran-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-8 space-y-6">
         <div className="space-y-1.5 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
             {t('covenant.eyebrow')}
@@ -471,7 +471,7 @@ export function About({ embedded = false }: { embedded?: boolean }) {
       </section>
 
       {/* Section 3: Statutory Member Protections (Articles 05–12, 17–18, 21–22) */}
-      <section className="amanah-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-8 space-y-6">
+      <section className="jiran-card-slate backdrop-blur-xl border rounded-2xl p-5 sm:p-8 space-y-6">
         <div className="space-y-1.5 pb-4 border-b border-slate-200/75 dark:border-[#163948]">
           <div className="text-[13px] font-semibold text-emerald-700 dark:text-[#00ED64]">
             {t('policies.eyebrow')}
