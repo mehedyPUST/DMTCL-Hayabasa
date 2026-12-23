@@ -1,0 +1,1524 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant classic (&:where(.classic, .classic *));
+
+@theme inline {
+  --font-sans: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --font-serif: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --font-mono: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --font-display: var(--font-manrope), var(--font-bangla-display), var(--font-bangla);
+  --default-font-family: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+  --default-mono-font-family: var(--font-manrope), var(--font-bangla), var(--font-bangla-display);
+}
+
+:root {
+  color-scheme: light;
+  --animate-duration: 0.34s;
+  --animate-delay: 0s;
+}
+
+.animate__animated {
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+.amanah-stagger-1 { --animate-delay: 45ms; animation-delay: 45ms; }
+.amanah-stagger-2 { --animate-delay: 90ms; animation-delay: 90ms; }
+.amanah-stagger-3 { --animate-delay: 135ms; animation-delay: 135ms; }
+.amanah-stagger-4 { --animate-delay: 180ms; animation-delay: 180ms; }
+.amanah-stagger-5 { --animate-delay: 225ms; animation-delay: 225ms; }
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeInDown {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeInLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes zoomIn {
+  from {
+    opacity: 0;
+    transform: scale3d(0.965, 0.965, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+html.dark {
+  color-scheme: dark;
+  --amanah-icon-accent: #13aa52;
+  --color-slate-950: #001118;
+  --color-slate-900: #001e2b;
+  --color-slate-800: #082b39;
+  --color-slate-700: #163948;
+  --color-slate-600: #2b586b;
+  --color-slate-500: #829eae;
+  --color-slate-400: #afc2ce;
+  --color-slate-300: #d4e0e7;
+  --color-slate-200: #e8f1f2;
+  --color-emerald-950: #001e17;
+  --color-emerald-900: #023b2c;
+  --color-emerald-800: #00543c;
+  --color-emerald-700: #00684a;
+  --color-emerald-600: #00684a;
+  --color-emerald-500: #13aa52;
+  --color-emerald-400: #00ed64;
+  --color-emerald-300: #71f6a8;
+  --color-teal-950: #022629;
+  --color-teal-900: #084448;
+  --color-teal-400: #2dd4bf;
+  --color-teal-300: #5eead4;
+}
+
+html.classic {
+  color-scheme: light;
+  --amanah-icon-accent: #f85606;
+  --color-slate-950: #111827;
+  --color-slate-900: #212121;
+  --color-slate-800: #333740;
+  --color-slate-700: #424242;
+  --color-slate-600: #5c6370;
+  --color-slate-500: #757575;
+  --color-slate-400: #9ca3af;
+  --color-slate-300: #d1d5db;
+  --color-slate-200: #e5e7eb;
+  --color-slate-100: #eff0f5;
+  --color-slate-50: #f5f5f5;
+  --color-emerald-950: #431204;
+  --color-emerald-900: #7c2808;
+  --color-emerald-800: #9e3000;
+  --color-emerald-700: #c43c00;
+  --color-emerald-600: #e04800;
+  --color-emerald-500: #f85606;
+  --color-emerald-400: #ff702e;
+  --color-emerald-300: #ff9f6d;
+  --color-emerald-200: #ffc6a6;
+  --color-emerald-100: #ffe4d4;
+  --color-emerald-50: #fff5ef;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  :root {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+  }
+
+  html.dark {
+    scrollbar-color: rgba(159, 179, 192, 0.26) transparent;
+  }
+
+  html.classic {
+    scrollbar-color: rgba(248, 86, 6, 0.34) transparent;
+  }
+}
+
+@layer base {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+
+  html,
+  body,
+  button,
+  input,
+  select,
+  textarea,
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-manrope), var(--font-bangla);
+  }
+
+  body {
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, h5, h6, .font-display {
+    font-family: var(--font-manrope), var(--font-bangla-display), var(--font-bangla);
+    letter-spacing: -0.018em;
+  }
+
+  .font-mono {
+    font-family: var(--font-manrope), var(--font-bangla);
+    font-variant-numeric: tabular-nums;
+  }
+
+  [lang="bn"],
+  [lang="bn"] body,
+  [lang="bn"] button,
+  [lang="bn"] input,
+  [lang="bn"] select,
+  [lang="bn"] textarea,
+  [lang="bn"] code,
+  [lang="bn"] kbd,
+  [lang="bn"] pre,
+  [lang="bn"] samp {
+    font-family: var(--font-manrope), var(--font-bangla);
+  }
+
+  [lang="bn"] h1,
+  [lang="bn"] h2,
+  [lang="bn"] h3,
+  [lang="bn"] h4,
+  [lang="bn"] h5,
+  [lang="bn"] h6,
+  [lang="bn"] .font-display {
+    font-family: var(--font-manrope), var(--font-bangla-display), var(--font-bangla);
+    letter-spacing: normal;
+  }
+
+  [lang="bn"] .font-mono {
+    font-family: var(--font-manrope), var(--font-bangla);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[lang="bn"] body {
+    line-height: 1.65;
+  }
+
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3 {
+    line-height: 1.34;
+  }
+
+  html[lang="bn"] .mfs-tile-label {
+    line-height: 1.34;
+    font-size: clamp(0.8125rem, 3.25vw, 0.9375rem);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+  select,
+  textarea {
+    color: #0f172a;
+    transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms ease;
+  }
+
+  html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
+  html.dark select,
+  html.dark textarea {
+    color: #e8f1f2;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #64748b;
+    opacity: 1;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #89a3b3;
+    opacity: 1;
+  }
+
+  select option {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  html.dark select option {
+    background-color: #001e2b;
+    color: #e8f1f2;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: #059669;
+  }
+
+  html.dark input[type="checkbox"],
+  html.dark input[type="radio"] {
+    accent-color: #00ed64;
+  }
+
+  html.classic input[type="checkbox"],
+  html.classic input[type="radio"] {
+    accent-color: #f85606;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(5, 150, 105, 0.65);
+    outline-offset: 2px;
+  }
+
+  html.dark button:focus-visible,
+  html.dark a:focus-visible,
+  html.dark input:focus-visible,
+  html.dark select:focus-visible,
+  html.dark textarea:focus-visible {
+    outline-color: rgba(0, 237, 100, 0.72);
+  }
+
+  html.classic button:focus-visible,
+  html.classic a:focus-visible,
+  html.classic input:focus-visible,
+  html.classic select:focus-visible,
+  html.classic textarea:focus-visible {
+    outline-color: rgba(248, 86, 6, 0.74);
+  }
+
+  html.classic ::selection {
+    background-color: #f85606;
+    color: #ffffff;
+  }
+}
+
+.amanah-ambient-canvas {
+  background-color: #ebf3f0;
+  background-image:
+    radial-gradient(1100px 640px at 8% -4%, rgba(16, 185, 129, 0.14), transparent 56%),
+    radial-gradient(920px 540px at 94% 4%, rgba(5, 150, 105, 0.09), transparent 54%),
+    radial-gradient(840px 520px at 50% 98%, rgba(110, 231, 183, 0.12), transparent 58%),
+    linear-gradient(180deg, #f3faf7 0%, #ebf4f0 48%, #e2f1eb 100%);
+}
+
+html.classic .amanah-ambient-canvas {
+  background-color: #eff0f5;
+  background-image:
+    radial-gradient(1080px 580px at 8% -6%, rgba(248, 86, 6, 0.085), transparent 55%),
+    radial-gradient(900px 520px at 92% 4%, rgba(255, 138, 43, 0.07), transparent 54%),
+    radial-gradient(760px 440px at 50% 100%, rgba(248, 86, 6, 0.04), transparent 58%),
+    linear-gradient(180deg, #f5f5f5 0%, #eff0f5 52%, #eaecf2 100%);
+}
+
+html.dark .amanah-ambient-canvas {
+  background-color: #001118;
+  background-image:
+    radial-gradient(1080px 640px at 8% -6%, rgba(0, 237, 100, 0.09), transparent 56%),
+    radial-gradient(900px 560px at 92% 6%, rgba(0, 104, 74, 0.16), transparent 54%),
+    radial-gradient(760px 440px at 50% 96%, rgba(19, 170, 82, 0.06), transparent 58%),
+    linear-gradient(180deg, #001118 0%, #001e2b 54%, #00151f 100%);
+}
+
+/* Crisp elevated pearl-white neutral card + 6 distinct semantic surfaces in light mode + MongoDB Forest Slate dark mode */
+@utility amanah-card-slate {
+  background-color: #ffffff;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 1) 0%, rgba(248, 251, 254, 0.99) 70%, rgba(243, 247, 251, 0.98) 100%);
+  border-color: rgba(148, 163, 184, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(15, 23, 42, 0.11);
+  &:hover {
+    border-color: rgba(5, 150, 105, 0.45);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 2px 6px -1px rgba(15, 23, 42, 0.06),
+      0 10px 22px -12px rgba(5, 150, 105, 0.14);
+  }
+  html.classic & {
+    background-color: #ffffff;
+    background-image: linear-gradient(160deg, #ffffff 0%, #fcfcfd 100%);
+    border-color: #dfe3ec;
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(15, 23, 42, 0.10);
+  }
+  html.classic &:hover {
+    border-color: rgba(248, 86, 6, 0.44);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 4px 12px -6px rgba(15, 23, 42, 0.08),
+      0 10px 22px -12px rgba(248, 86, 6, 0.18);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(155deg, rgba(4, 42, 54, 0.94) 0%, rgba(2, 35, 45, 0.97) 62%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(22, 57, 72, 0.95);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.58);
+  }
+  html.dark &:hover {
+    border-color: rgba(0, 237, 100, 0.4);
+    box-shadow: 0 10px 24px -12px rgba(0, 10, 15, 0.7);
+  }
+}
+
+@utility amanah-card-emerald {
+  background-color: #f2fdf8;
+  background-image: linear-gradient(145deg, rgba(220, 252, 238, 0.85) 0%, rgba(242, 253, 248, 0.96) 52%, rgba(255, 255, 255, 0.99) 100%);
+  border-color: rgba(16, 185, 129, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(5, 150, 105, 0.16);
+  &:hover {
+    border-color: rgba(5, 150, 105, 0.58);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px -4px rgba(15, 23, 42, 0.06),
+      0 10px 24px -12px rgba(5, 150, 105, 0.2);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.24) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(0, 237, 100, 0.26);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.6);
+  }
+  html.dark &:hover {
+    border-color: rgba(0, 237, 100, 0.46);
+    box-shadow: 0 10px 24px -12px rgba(0, 237, 100, 0.12);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(220, 252, 238, 0.82) 0%, rgba(242, 253, 248, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(16, 185, 129, 0.36);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(5, 150, 105, 0.15);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(5, 150, 105, 0.58);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(255, 237, 226, 0.85) 0%, rgba(255, 248, 244, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(248, 86, 6, 0.3);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(248, 86, 6, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(248, 86, 6, 0.56);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 4px 12px -6px rgba(15, 23, 42, 0.07),
+      0 10px 22px -12px rgba(248, 86, 6, 0.2);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(0, 104, 74, 0.22) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(0, 237, 100, 0.24);
+    box-shadow: 0 4px 14px -8px rgba(0, 10, 15, 0.55);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(0, 237, 100, 0.45);
+  }
+}
+
+@utility amanah-card-teal {
+  background-color: #f2fbfa;
+  background-image: linear-gradient(145deg, rgba(214, 250, 243, 0.85) 0%, rgba(240, 253, 250, 0.96) 52%, rgba(255, 255, 255, 0.99) 100%);
+  border-color: rgba(13, 148, 136, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(13, 148, 136, 0.16);
+  &:hover {
+    border-color: rgba(13, 148, 136, 0.58);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px -4px rgba(15, 23, 42, 0.06),
+      0 10px 24px -12px rgba(13, 148, 136, 0.2);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.22) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(45, 212, 191, 0.26);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.6);
+  }
+  html.dark &:hover {
+    border-color: rgba(45, 212, 191, 0.46);
+    box-shadow: 0 10px 24px -12px rgba(20, 184, 166, 0.14);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(214, 250, 243, 0.82) 0%, rgba(240, 253, 250, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(13, 148, 136, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(13, 148, 136, 0.15);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(13, 148, 136, 0.58);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(224, 247, 244, 0.85) 0%, rgba(240, 253, 250, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(13, 148, 136, 0.3);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(13, 148, 136, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(13, 148, 136, 0.56);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(13, 148, 136, 0.19) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(45, 212, 191, 0.24);
+    box-shadow: 0 4px 14px -8px rgba(0, 10, 15, 0.55);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(45, 212, 191, 0.45);
+  }
+}
+
+@utility amanah-card-amber {
+  background-color: #fffcf2;
+  background-image: linear-gradient(145deg, rgba(254, 243, 210, 0.85) 0%, rgba(255, 251, 238, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+  border-color: rgba(217, 119, 6, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(217, 119, 6, 0.16);
+  &:hover {
+    border-color: rgba(217, 119, 6, 0.58);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px -4px rgba(15, 23, 42, 0.06),
+      0 10px 24px -12px rgba(217, 119, 6, 0.2);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(251, 191, 36, 0.26);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.6);
+  }
+  html.dark &:hover {
+    border-color: rgba(251, 191, 36, 0.46);
+    box-shadow: 0 10px 24px -12px rgba(245, 158, 11, 0.14);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(254, 243, 210, 0.82) 0%, rgba(255, 251, 238, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(217, 119, 6, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(217, 119, 6, 0.15);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(217, 119, 6, 0.58);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(254, 243, 199, 0.85) 0%, rgba(255, 251, 235, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(217, 119, 6, 0.3);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(217, 119, 6, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(217, 119, 6, 0.56);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(217, 119, 6, 0.18) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(251, 191, 36, 0.24);
+    box-shadow: 0 4px 14px -8px rgba(0, 10, 15, 0.55);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(251, 191, 36, 0.45);
+  }
+}
+
+@utility amanah-card-sky {
+  background-color: #f3f8ff;
+  background-image: linear-gradient(145deg, rgba(224, 236, 254, 0.86) 0%, rgba(242, 247, 255, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
+  border-color: rgba(37, 99, 235, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(37, 99, 235, 0.15);
+  &:hover {
+    border-color: rgba(37, 99, 235, 0.54);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px -4px rgba(15, 23, 42, 0.06),
+      0 10px 24px -12px rgba(37, 99, 235, 0.18);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(96, 165, 250, 0.26);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.6);
+  }
+  html.dark &:hover {
+    border-color: rgba(96, 165, 250, 0.46);
+    box-shadow: 0 10px 24px -12px rgba(59, 130, 246, 0.14);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(224, 236, 254, 0.82) 0%, rgba(242, 247, 255, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(37, 99, 235, 0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(37, 99, 235, 0.14);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(37, 99, 235, 0.54);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(224, 236, 254, 0.85) 0%, rgba(242, 247, 255, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(37, 99, 235, 0.28);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(37, 99, 235, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(37, 99, 235, 0.52);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(37, 99, 235, 0.18) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(96, 165, 250, 0.24);
+    box-shadow: 0 4px 14px -8px rgba(0, 10, 15, 0.55);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(96, 165, 250, 0.45);
+  }
+}
+
+@utility amanah-card-violet {
+  background-color: #f7f5ff;
+  background-image: linear-gradient(145deg, rgba(239, 236, 254, 0.86) 0%, rgba(247, 245, 255, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
+  border-color: rgba(124, 58, 237, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(124, 58, 237, 0.15);
+  &:hover {
+    border-color: rgba(124, 58, 237, 0.54);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px -4px rgba(15, 23, 42, 0.06),
+      0 10px 24px -12px rgba(124, 58, 237, 0.18);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(167, 139, 250, 0.26);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.6);
+  }
+  html.dark &:hover {
+    border-color: rgba(167, 139, 250, 0.46);
+    box-shadow: 0 10px 24px -12px rgba(139, 92, 246, 0.14);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(239, 236, 254, 0.82) 0%, rgba(247, 245, 255, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(124, 58, 237, 0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(124, 58, 237, 0.14);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(124, 58, 237, 0.54);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(239, 236, 254, 0.85) 0%, rgba(247, 245, 255, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(124, 58, 237, 0.28);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(124, 58, 237, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(124, 58, 237, 0.52);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(124, 58, 237, 0.18) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(167, 139, 250, 0.24);
+    box-shadow: 0 4px 14px -8px rgba(0, 10, 15, 0.55);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(167, 139, 250, 0.45);
+  }
+}
+
+@utility amanah-card-rose {
+  background-color: #fff4f5;
+  background-image: linear-gradient(145deg, rgba(255, 232, 234, 0.86) 0%, rgba(255, 244, 245, 0.97) 54%, rgba(255, 255, 255, 0.99) 100%);
+  border-color: rgba(225, 29, 72, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 18px -12px rgba(225, 29, 72, 0.15);
+  &:hover {
+    border-color: rgba(225, 29, 72, 0.54);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 3px 10px -4px rgba(15, 23, 42, 0.06),
+      0 10px 24px -12px rgba(225, 29, 72, 0.18);
+  }
+  html.dark & {
+    background-color: #02232d;
+    background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.2) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 24, 34, 0.99) 100%);
+    border-color: rgba(251, 113, 133, 0.26);
+    box-shadow: 0 6px 20px -12px rgba(0, 10, 15, 0.6);
+  }
+  html.dark &:hover {
+    border-color: rgba(251, 113, 133, 0.46);
+    box-shadow: 0 10px 24px -12px rgba(244, 63, 94, 0.14);
+  }
+  [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(255, 232, 234, 0.82) 0%, rgba(255, 244, 245, 0.96) 54%, rgba(255, 255, 255, 0.99) 100%);
+    border-color: rgba(225, 29, 72, 0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(225, 29, 72, 0.14);
+  }
+  [data-surface='app'] &:hover {
+    border-color: rgba(225, 29, 72, 0.54);
+  }
+  html.classic &,
+  html.classic [data-surface='app'] & {
+    background-color: #ffffff;
+    background-image: linear-gradient(145deg, rgba(255, 232, 234, 0.84) 0%, rgba(255, 244, 245, 0.96) 46%, #ffffff 100%);
+    border-color: rgba(225, 29, 72, 0.28);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 6px 16px -12px rgba(225, 29, 72, 0.14);
+  }
+  html.classic &:hover,
+  html.classic [data-surface='app'] &:hover {
+    border-color: rgba(225, 29, 72, 0.52);
+  }
+  html.dark [data-surface='app'] & {
+    background-image: linear-gradient(145deg, rgba(225, 29, 72, 0.18) 0%, rgba(2, 35, 45, 0.97) 58%, rgba(0, 26, 36, 0.99) 100%);
+    border-color: rgba(251, 113, 133, 0.24);
+    box-shadow: 0 4px 14px -8px rgba(0, 10, 15, 0.55);
+  }
+  html.dark [data-surface='app'] &:hover {
+    border-color: rgba(251, 113, 133, 0.45);
+  }
+}
+
+/* Natural left/start typography alignment across Amanah cards for clean scanning in both EN & BN */
+:is(
+  .amanah-card-emerald,
+  .amanah-card-teal,
+  .amanah-card-amber,
+  .amanah-card-sky,
+  .amanah-card-violet,
+  .amanah-card-rose
+) {
+  text-align: start;
+}
+
+/* Tighter section spacing & unified radius on small screens inside app surfaces */
+@media (max-width: 639px) {
+  [data-surface='app'] :is(
+    .amanah-card-slate,
+    .amanah-card-emerald,
+    .amanah-card-teal,
+    .amanah-card-amber,
+    .amanah-card-sky,
+    .amanah-card-violet,
+    .amanah-card-rose
+  ) {
+    border-radius: 1rem;
+  }
+
+  [data-surface='app'] .space-y-5 > :not([hidden]) ~ :not([hidden]),
+  [data-surface='app'] .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    --tw-space-y-reverse: 0;
+    margin-top: calc(0.85rem * calc(1 - var(--tw-space-y-reverse)));
+  }
+}
+
+/* Mobile MFS iconic grids: dynamically scale tile height, icon size & gap by viewport width */
+.mfs-icon-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.45rem, 1.9vw, 0.75rem);
+}
+
+.mfs-tile,
+.mfs-tile-compact {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  will-change: transform;
+}
+
+.mfs-tile {
+  aspect-ratio: 5 / 6;
+  width: 100%;
+  min-height: clamp(5.9rem, 24.8vw, 6.95rem);
+  padding: clamp(0.55rem, 2.1vw, 0.8rem) clamp(0.3rem, 1vw, 0.44rem);
+}
+
+.mfs-tile-compact {
+  aspect-ratio: 5 / 6;
+  width: 100%;
+  min-height: clamp(5.35rem, 22.5vw, 6.2rem);
+  padding: clamp(0.46rem, 1.8vw, 0.66rem) clamp(0.26rem, 0.9vw, 0.4rem);
+}
+
+@media (min-width: 480px) {
+  .mfs-tile {
+    aspect-ratio: auto;
+    min-height: 6.85rem;
+    padding: 0.75rem 0.5rem;
+  }
+
+  .mfs-tile-compact {
+    aspect-ratio: auto;
+    min-height: 6.1rem;
+    padding: 0.625rem 0.45rem;
+  }
+}
+
+.amanah-icon-duotone {
+  fill: currentColor;
+  fill-opacity: 0.14;
+}
+
+.amanah-icon-duotone-strong {
+  fill: currentColor;
+  fill-opacity: 0.22;
+}
+
+.amanah-icon-accent-stroke {
+  stroke: currentColor;
+}
+
+.amanah-icon-accent-fill {
+  fill: currentColor;
+  fill-opacity: 0.22;
+  stroke: currentColor;
+}
+
+html.dark .amanah-icon-duotone {
+  fill: var(--amanah-icon-accent, currentColor);
+  fill-opacity: 0.14;
+}
+
+html.dark .amanah-icon-duotone-strong {
+  fill: var(--amanah-icon-accent, currentColor);
+  fill-opacity: 0.22;
+  stroke: var(--amanah-icon-accent, currentColor);
+}
+
+html.dark .amanah-icon-accent-stroke {
+  stroke: var(--amanah-icon-accent, currentColor);
+}
+
+html.dark .amanah-icon-accent-fill {
+  fill: var(--amanah-icon-accent, currentColor);
+  fill-opacity: 0.2;
+  stroke: var(--amanah-icon-accent, currentColor);
+}
+
+html.dark .mdb-icon-emerald {
+  color: #00ed64;
+  --amanah-icon-accent: #13aa52;
+}
+
+html.dark .mdb-icon-teal {
+  color: #2dd4bf;
+  --amanah-icon-accent: #0d9488;
+}
+
+html.dark .mdb-icon-gold {
+  color: #ffc010;
+  --amanah-icon-accent: #d97706;
+}
+
+html.dark .mdb-icon-sapphire {
+  color: #60a5fa;
+  --amanah-icon-accent: #016bf8;
+}
+
+html.dark .mdb-icon-violet {
+  color: #c4b5fd;
+  --amanah-icon-accent: #7c3aed;
+}
+
+html.dark .mdb-icon-sky {
+  color: #38bdf8;
+  --amanah-icon-accent: #0284c7;
+}
+
+html.dark .mdb-icon-slate {
+  color: #c1c7c6;
+  --amanah-icon-accent: #889397;
+}
+
+html.dark .mdb-icon-rose {
+  color: #ff6960;
+  --amanah-icon-accent: #dc2626;
+}
+
+.mfs-tile .mfs-tile-icon-box {
+  width: clamp(2.8rem, 11.8vw, 3.2rem);
+  height: clamp(2.8rem, 11.8vw, 3.2rem);
+  border-radius: 0.92rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 4px 12px -5px rgba(0, 104, 74, 0.16);
+}
+
+.mfs-tile .mfs-tile-icon {
+  width: clamp(1.3rem, 5.5vw, 1.48rem);
+  height: clamp(1.3rem, 5.5vw, 1.48rem);
+}
+
+.mfs-tile-compact .mfs-tile-icon-box {
+  width: clamp(2.45rem, 10.5vw, 2.84rem);
+  height: clamp(2.45rem, 10.5vw, 2.84rem);
+  border-radius: 0.8rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 3px 9px -4px rgba(0, 104, 74, 0.14);
+}
+
+html.dark .mfs-tile .mfs-tile-icon-box,
+html.dark .mfs-tile-compact .mfs-tile-icon-box {
+  box-shadow: none;
+}
+
+.mfs-tile-compact .mfs-tile-icon {
+  width: clamp(1.16rem, 4.9vw, 1.32rem);
+  height: clamp(1.16rem, 4.9vw, 1.32rem);
+}
+
+.mfs-tile-label {
+  font-size: clamp(0.76rem, 3.05vw, 0.875rem);
+  letter-spacing: -0.012em;
+  line-height: 1.28;
+}
+
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes amanah-logo-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.amanah-logo-orbit-sweep {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 215deg,
+    rgba(5, 150, 105, 0.16) 260deg,
+    rgba(5, 150, 105, 0.78) 315deg,
+    rgba(110, 231, 183, 0.92) 348deg,
+    transparent 360deg
+  );
+  animation: amanah-logo-orbit-spin 1.65s linear infinite;
+  will-change: transform;
+}
+
+html.classic .amanah-logo-orbit-sweep {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 215deg,
+    rgba(248, 86, 6, 0.16) 260deg,
+    rgba(248, 86, 6, 0.82) 315deg,
+    rgba(255, 210, 184, 0.95) 348deg,
+    transparent 360deg
+  );
+}
+
+html.dark .amanah-logo-orbit-sweep {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 215deg,
+    rgba(0, 237, 100, 0.14) 260deg,
+    rgba(0, 237, 100, 0.72) 315deg,
+    rgba(158, 255, 200, 0.9) 348deg,
+    transparent 360deg
+  );
+}
+
+/* Native-grade PWA Launch Splash (visible on initial frame only when html[data-pwa-launch="1"]) */
+@keyframes amanah-progress-slide {
+  0% {
+    transform: translate3d(-115%, 0, 0) scaleX(0.45);
+  }
+  50% {
+    transform: translate3d(55%, 0, 0) scaleX(0.85);
+  }
+  100% {
+    transform: translate3d(215%, 0, 0) scaleX(0.45);
+  }
+}
+
+@keyframes amanah-splash-ring-pulse {
+  0%,
+  100% {
+    opacity: 0.24;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.08;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes amanah-splash-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes amanah-interface-settle {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+#amanah-boot-splash {
+  display: none;
+}
+
+html[data-pwa-launch="1"] {
+  background-color: #047857;
+}
+
+html[data-pwa-launch="1"].dark {
+  background-color: #001e2b;
+}
+
+html[data-pwa-launch="1"] #amanah-boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(2rem, env(safe-area-inset-top)) 1.5rem max(2rem, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(64% 50% at 50% 38%, rgba(16, 185, 129, 0.28) 0%, rgba(4, 120, 87, 0) 72%),
+    linear-gradient(180deg, #05835f 0%, #047857 52%, #036046 100%);
+  color: #ffffff;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.dark[data-pwa-launch="1"] #amanah-boot-splash {
+  background:
+    radial-gradient(64% 50% at 50% 38%, rgba(4, 120, 87, 0.36) 0%, rgba(0, 30, 43, 0) 72%),
+    linear-gradient(180deg, #002736 0%, #001e2b 58%, #00141e 100%);
+}
+
+html[data-pwa-launch="1"] #amanah-boot-splash.is-exiting {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+
+html[data-pwa-entered="1"] body > :not(#amanah-boot-splash) {
+  animation: amanah-interface-settle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.amanah-boot-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: amanah-splash-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.amanah-boot-emblem-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 1.5rem;
+}
+
+.amanah-boot-ring {
+  position: absolute;
+  border-radius: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  pointer-events: none;
+}
+
+.amanah-boot-ring-inner {
+  inset: 2px;
+  animation: amanah-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.amanah-boot-ring-outer {
+  inset: -10px;
+  border-radius: 38px;
+  border-color: rgba(255, 255, 255, 0.12);
+  animation: amanah-splash-ring-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) 0.35s infinite;
+}
+
+.amanah-boot-emblem {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  border-radius: 24px;
+  overflow: hidden;
+  background-color: #047857;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 20px 44px -16px rgba(0, 24, 18, 0.55);
+}
+
+.amanah-boot-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.amanah-boot-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.amanah-boot-subtitle {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgba(236, 253, 245, 0.84);
+  max-width: 18rem;
+  text-wrap: balance;
+}
+
+.amanah-boot-progress {
+  position: relative;
+  width: 132px;
+  height: 2.5px;
+  margin-top: 1.75rem;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.amanah-boot-progress-bar {
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0%, #ffffff 55%, rgba(255, 255, 255, 0.2) 100%);
+  animation: amanah-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.amanah-boot-footer {
+  position: fixed;
+  bottom: max(2rem, env(safe-area-inset-bottom));
+  left: 1.5rem;
+  right: 1.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(209, 250, 229, 0.76);
+}
+
+/* Inline hairline progress track for AppLoading splash */
+.amanah-progress-track {
+  position: relative;
+  height: 2.5px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: rgba(15, 23, 42, 0.1);
+}
+
+html.dark .amanah-progress-track {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.amanah-progress-indicator {
+  position: absolute;
+  inset: 0;
+  width: 46%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.18) 0%, #047857 55%, rgba(5, 150, 105, 0.18) 100%);
+  animation: amanah-progress-slide 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+html.dark .amanah-progress-indicator {
+  background: linear-gradient(90deg, rgba(0, 237, 100, 0.15) 0%, #00ed64 55%, rgba(0, 237, 100, 0.15) 100%);
+}
+
+html.classic .amanah-progress-indicator {
+  background: linear-gradient(90deg, rgba(248, 86, 6, 0.18) 0%, #f85606 55%, rgba(248, 86, 6, 0.18) 100%);
+}
+
+/* Top edge route loading indicator */
+.amanah-route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: rgba(4, 120, 87, 0.1);
+}
+
+html.dark .amanah-route-progress {
+  background-color: rgba(0, 237, 100, 0.1);
+}
+
+.amanah-route-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent 0%, #047857 45%, #10b981 70%, transparent 100%);
+  animation: amanah-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+html.dark .amanah-route-progress::after {
+  background: linear-gradient(90deg, transparent 0%, #00684a 35%, #00ed64 70%, transparent 100%);
+}
+
+html.classic .amanah-route-progress::after {
+  background: linear-gradient(90deg, transparent 0%, #c43c00 40%, #f85606 70%, transparent 100%);
+}
+
+@keyframes amanah-notif-blink {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(0.84);
+  }
+}
+
+@keyframes amanah-notif-blink-urgent {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  45% {
+    opacity: 0.18;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes amanah-notif-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+.amanah-blink-dot {
+  animation: amanah-notif-blink 1.45s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.amanah-blink-dot-urgent {
+  animation: amanah-notif-blink-urgent 1s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.amanah-blink-ring {
+  animation: amanah-notif-ring 1.65s cubic-bezier(0, 0, 0.2, 1) infinite;
+  will-change: opacity, transform;
+}
+
+.amanah-blink-ring-urgent {
+  animation: amanah-notif-ring 1.15s cubic-bezier(0, 0, 0.2, 1) infinite;
+  will-change: opacity, transform;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.react-loading-skeleton {
+  --base-color: #dde7e3;
+  --highlight-color: #f3f8f6;
+  --animation-duration: 1.55s;
+}
+
+html.classic .react-loading-skeleton {
+  --base-color: #e6e8ec;
+  --highlight-color: #f8f9fb;
+}
+
+html.dark .react-loading-skeleton {
+  --base-color: #072734;
+  --highlight-color: #133f50;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate__animated {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 4px 0;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+  border: 0;
+  transition: background-color 180ms ease;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.45);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(16, 185, 129, 0.68);
+}
+
+::-webkit-scrollbar-thumb:active {
+  background-color: rgba(5, 150, 105, 0.88);
+}
+
+html.classic ::-webkit-scrollbar-thumb:hover,
+html.classic .scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(248, 86, 6, 0.7);
+}
+
+html.classic ::-webkit-scrollbar-thumb:active,
+html.classic .scrollbar-subtle::-webkit-scrollbar-thumb:active {
+  background-color: rgba(217, 68, 0, 0.9);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(175, 194, 206, 0.30);
+}
+
+html.dark *:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(175, 194, 206, 0.44);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 237, 100, 0.56);
+}
+
+html.dark ::-webkit-scrollbar-thumb:active {
+  background-color: rgba(0, 104, 74, 0.9);
+}
+
+.scrollbar-subtle::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-track {
+  margin: 4px 0;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.20);
+  border: 0;
+}
+
+.scrollbar-subtle:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.34);
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(16, 185, 129, 0.64);
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb:active {
+  background-color: rgba(5, 150, 105, 0.86);
+}
+
+html.dark .scrollbar-subtle::-webkit-scrollbar-thumb {
+  background-color: rgba(159, 179, 192, 0.22);
+}
+
+html.dark .scrollbar-subtle:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(159, 179, 192, 0.36);
+}
+
+html.dark .scrollbar-subtle::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 237, 100, 0.56);
+}
+
+html.dark .scrollbar-subtle::-webkit-scrollbar-thumb:active {
+  background-color: rgba(0, 104, 74, 0.9);
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header,
+  aside,
+  nav,
+  footer,
+  .print-hidden {
+    display: none !important;
+  }
+
+  .balance-sheet-printable {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+}
+
+/* Performance: opaque tinted cards do not benefit from heavy GPU backdrop-blur layers */
+.amanah-card-emerald,
+.amanah-card-sky,
+.amanah-card-teal,
+.amanah-card-amber,
+.amanah-card-indigo,
+.amanah-card-rose,
+.amanah-card-slate {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Performance: cap heavy backdrop-blur radii on mobile/tablet GPUs to keep scrolling smooth */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .backdrop-blur-3xl {
+    --tw-backdrop-blur: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+
