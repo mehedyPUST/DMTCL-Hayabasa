@@ -366,7 +366,7 @@ const CONTEXT_GUIDANCE: Record<AiRewriteContext, string> = {
   faq:
     'a cooperative Knowledge Base FAQ question and charter-aligned answer that is clear, concise, and helpful for members.',
   general:
-    'a cooperative member communication within Hayabasa Housing Fund. Keep it clear, respectful, and accurate.',
+    'a cooperative member communication within Jiran Housing Fund. Keep it clear, respectful, and accurate.',
 };
 
 const TONE_GUIDANCE: Record<AiRewriteTone, string> = {
@@ -402,7 +402,7 @@ export async function rewriteCooperativeText(params: {
       {
         role: 'system',
         content:
-          `You are an editorial writing assistant for Hayabasa Housing Fund (an encrypted Islamic cooperative savings, Qard Hasan interest-free loan, and Halal investment fund). ` +
+          `You are an editorial writing assistant for Jiran Housing Fund (an encrypted Islamic cooperative savings, Qard Hasan interest-free loan, and Halal investment fund). ` +
           `You are rewriting ${CONTEXT_GUIDANCE[params.context] || CONTEXT_GUIDANCE.general} ` +
           `${TONE_GUIDANCE[tone]} ` +
           `CRITICAL RULES:\n` +

@@ -328,7 +328,7 @@ export function buildMembershipApplicationPdfFileName(
   const dateStamp = date.toISOString().slice(0, 10);
   const slug =
     sanitizeCapitalizedFileSegment(input.memberCode || input.applicantName) || 'Applicant';
-  return `Hayabasa-Digital-Agreement-${slug}-${dateStamp}.pdf`;
+  return `Jiran-Digital-Agreement-${slug}-${dateStamp}.pdf`;
 }
 
 /**
@@ -529,7 +529,7 @@ function renderMainAgreementSection(
     memberCode,
     status,
     submittedAt,
-    fundName = 'Hayabasa Housing Fund',
+    fundName = 'Jiran Housing Fund',
     registrationDetails: reg,
   } = input;
 
@@ -620,7 +620,7 @@ function renderMainAgreementSection(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(profile.headerCharterSize);
   const charterLines = doc.splitTextToSize(
-    'Shariah-Compliant · Interest-Free Qard Hasan · Hayabasa Constitution (2027–2031)',
+    'Shariah-Compliant · Interest-Free Qard Hasan · Jiran Constitution (2027–2031)',
     headerLeftW
   ) as string[];
   if (!dryRun) {
@@ -1339,7 +1339,7 @@ function renderMainAgreementSection(
   const agreement = reg.digitalAgreement;
   const declarationText =
     agreement?.declarationText ||
-    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Hayabasa Constitution Charter (Joint Capital & Housing Fund Group · 2027–2031) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
+    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Jiran Constitution Charter (Joint Capital & Housing Fund Group · 2027–2031) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
   const agreementMetaLine = agreement
     ? `Agreement ID: ${agreement.agreementId}  ·  Signed: ${formatDateTime(agreement.signedAt)}${
         agreement.activatedAt ? `  ·  Activated: ${formatDateTime(agreement.activatedAt)}` : ''
@@ -1668,7 +1668,7 @@ export async function buildMembershipApplicationPdfDocument(
     memberCode,
     status,
     submittedAt,
-    fundName = 'Hayabasa Housing Fund',
+    fundName = 'Jiran Housing Fund',
     registrationDetails: reg,
   } = input;
 

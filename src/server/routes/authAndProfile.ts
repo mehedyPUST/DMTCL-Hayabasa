@@ -136,7 +136,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
     if (state.users.length === 0) {
       res.status(401).json({
         error:
-          'No member accounts exist yet. Use "Join Hayabasa" to register the first cooperative administrator account.',
+          'No member accounts exist yet. Use "Join Jiran" to register the first cooperative administrator account.',
       });
       return;
     }
@@ -188,7 +188,7 @@ apiRouter.post('/auth/login', authRateLimiter, async (req, res) => {
           fundName: state.fundConfig.fundName,
         },
         message:
-          'Your application has been approved. Enter your official Member ID and 6-digit Activation OTP to confirm your final agreement and activate your Hayabasa account.',
+          'Your application has been approved. Enter your official Member ID and 6-digit Activation OTP to confirm your final agreement and activate your Jiran account.',
       });
       return;
     }
@@ -254,7 +254,7 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
     if (state.users.length === 0) {
       res.status(401).json({
         error:
-          'No member accounts exist yet. Use "Join Hayabasa" to register the first cooperative administrator account.',
+          'No member accounts exist yet. Use "Join Jiran" to register the first cooperative administrator account.',
       });
       return;
     }
@@ -274,7 +274,7 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
     if (!user) {
       res.status(401).json({
         error:
-          'No Hayabasa account is registered with this Gmail address. Please use your registered Gmail or apply via Join Hayabasa.',
+          'No Jiran account is registered with this Gmail address. Please use your registered Gmail or apply via Join Jiran.',
       });
       return;
     }
@@ -297,7 +297,7 @@ apiRouter.post('/auth/google', authRateLimiter, async (req, res) => {
           fundName: state.fundConfig.fundName,
         },
         message:
-          'Your application has been approved. Enter your official Member ID and 6-digit Activation OTP to confirm your final agreement and activate your Hayabasa account.',
+          'Your application has been approved. Enter your official Member ID and 6-digit Activation OTP to confirm your final agreement and activate your Jiran account.',
       });
       return;
     }
@@ -435,7 +435,7 @@ apiRouter.post('/auth/activate-membership', authRateLimiter, async (req, res) =>
           to: activatedUser.email,
           memberName: activatedUser.name,
           memberCode: activatedUser.memberCode,
-          adminName: activatedUser.activationMeta?.issuedByName || 'Hayabasa Administration',
+          adminName: activatedUser.activationMeta?.issuedByName || 'Jiran Administration',
           fundName: nextState.fundConfig.fundName,
           activatedAtIso: activatedAt,
           templateOverrides: nextState.fundConfig.emailTemplates,
@@ -1171,7 +1171,7 @@ apiRouter.get('/public/verify-agreement/:token', publicVerifyRateLimiter, async 
     if (!verification) {
       res.status(404).json({
         found: false,
-        projectHeading: state.fundConfig?.fundName?.trim() || 'Hayabasa Housing Fund',
+        projectHeading: state.fundConfig?.fundName?.trim() || 'Jiran Housing Fund',
         error: 'No digital membership agreement record matched this verification code.',
       });
       return;
@@ -1547,7 +1547,7 @@ apiRouter.post('/auth/register', authRateLimiter, async (req, res) => {
     let sanitized!: ReturnType<typeof sanitizeUser>;
 
     let adminEmailsForAlert: string[] = [];
-    let fundNameForAlert = 'Hayabasa Housing Fund';
+    let fundNameForAlert = 'Jiran Housing Fund';
     let savedDigitalAgreement: UserRegistrationDetails['digitalAgreement'];
     let autoIssuedInfo: {
       otp: string;
@@ -2000,7 +2000,7 @@ apiRouter.post('/auth/2fa/setup', requireAuth, async (req: AuthenticatedRequest,
     const otpAuthUri = buildOtpAuthUri({
       secret,
       accountEmail: viewer.email,
-      issuer: 'Hayabasa',
+      issuer: 'Jiran',
     });
     const qrDataUrl = await QRCode.toDataURL(otpAuthUri, { width: 220, margin: 1 });
 
@@ -3228,7 +3228,7 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthenticatedRequest, res) 
 
       let existingDetails: UserRegistrationDetails = {
         dateOfBirth: '',
-        referenceMemberName: 'Hayabasa Administrator',
+        referenceMemberName: 'Jiran Administrator',
         mobile,
         occupation: occupation || '',
         companyOrganization: companyOrganization || '',
@@ -3459,7 +3459,7 @@ apiRouter.patch(
 
           let existingDetails: UserRegistrationDetails = {
             dateOfBirth: '',
-            referenceMemberName: 'Hayabasa Administrator',
+            referenceMemberName: 'Jiran Administrator',
             mobile: ch.mobile || '',
             occupation: ch.occupation || '',
             companyOrganization: ch.companyOrganization || '',

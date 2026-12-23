@@ -204,7 +204,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
 
   // Executive KPI Grid (2 columns x 3 rows)
   const kpis: Array<[string, string]> = [
-    ['Hayabasa Height (Total Raised)', fmtMoney(summary.amanahHeight, summary.currency)],
+    ['Jiran Height (Total Raised)', fmtMoney(summary.amanahHeight, summary.currency)],
     ['Current Available Balance', fmtMoney(summary.currentBalance, summary.currency)],
     ['Active Qard Hasan Principal', fmtMoney(summary.activeQardHasanTotal, summary.currency)],
     [

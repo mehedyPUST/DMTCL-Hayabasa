@@ -2051,7 +2051,7 @@ export function buildGoogleSheetsBlueprint(
     ['Verified Repayments (+)', totalRepaid, 'Installments returned to fund'],
     ['Central Fund Balance (=)', centralBalance, 'Live available cooperative treasury'],
     ['Active Members', state.users.filter((u) => u.status === 'active').length, 'Eligible voters'],
-    ['Last Blueprint Generated', new Date().toISOString(), 'Hayabasa'],
+    ['Last Blueprint Generated', new Date().toISOString(), 'Jiran'],
   ];
 
   const memberSummaries = buildMemberSummaries(state);
@@ -3108,7 +3108,7 @@ export function verifyDigitalAgreementByToken(
   }
 
   const needle = cleaned.toUpperCase();
-  const projectHeading = state.fundConfig?.fundName?.trim() || 'Hayabasa Housing Fund';
+  const projectHeading = state.fundConfig?.fundName?.trim() || 'Jiran Housing Fund';
 
   for (const user of state.users || []) {
     let reg: UserRegistrationDetails | undefined;
@@ -3150,7 +3150,7 @@ export function verifyDigitalAgreementByToken(
           applicantName: user.name,
           memberCode: user.memberCode,
           submittedAt: user.joinedAt,
-          fundName: 'Hayabasa Housing Fund',
+          fundName: 'Jiran Housing Fund',
           signedAt: reg.digitalAgreement?.signedAt,
         }).toUpperCase()
       );

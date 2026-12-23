@@ -6,12 +6,12 @@ import { prefetchLoginPageState } from '../../../server/serverSideData.ts';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Sign In — Hayabasa',
-  description: 'Securely sign in to the Hayabasa Housing Fund Group member dashboard.',
+  title: 'Sign In — Jiran',
+  description: 'Securely sign in to the Jiran Housing Fund Group member dashboard.',
   alternates: { canonical: '/login' },
   openGraph: {
-    title: 'Sign In — Hayabasa',
-    description: 'Securely sign in to the Hayabasa Housing Fund Group member dashboard.',
+    title: 'Sign In — Jiran',
+    description: 'Securely sign in to the Jiran Housing Fund Group member dashboard.',
     url: '/login',
     type: 'website',
   },

@@ -378,7 +378,7 @@ export function downloadContributionAndLoanPdfStatement({
   locale = 'bn',
 }: PdfStatementInput): void {
   const currency: FundConfig['currency'] = config?.currency || 'BDT';
-  const fundName = config?.fundName || 'Hayabasa';
+  const fundName = config?.fundName || 'Jiran';
 
   const scopedContribs = (
     scope === 'mine' ? contributions.filter((c) => c.userId === user.id) : contributions

@@ -239,7 +239,7 @@ export function ActiveMembersView({
         memberCode: kycPreview.memberCode,
         status: kycPreview.status,
         submittedAt: kycPreview.submittedAt,
-        fundName: kycPreview.fundName || 'Hayabasa Housing Fund',
+        fundName: kycPreview.fundName || 'Jiran Housing Fund',
         registrationDetails: kycPreview.registrationDetails,
         locale,
       });
@@ -1201,7 +1201,7 @@ export function ActiveMembersView({
                 memberCode={kycPreview.memberCode}
                 status={kycPreview.status}
                 submittedAt={kycPreview.submittedAt}
-                fundName={kycPreview.fundName || 'Hayabasa Housing Fund'}
+                fundName={kycPreview.fundName || 'Jiran Housing Fund'}
                 registrationDetails={kycPreview.registrationDetails}
                 footerRightText={t('a4FormatFooter')}
               />

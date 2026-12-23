@@ -5,14 +5,14 @@ import { getPublicFundHeading } from '../../server/serverSideData.ts';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Verify Digital Membership Agreement — Hayabasa',
+  title: 'Verify Digital Membership Agreement — Jiran',
   description:
-    'Look up and verify a Hayabasa Housing Fund Group Digital Membership Agreement by Agreement ID or Member ID.',
+    'Look up and verify a Jiran Housing Fund Group Digital Membership Agreement by Agreement ID or Member ID.',
   alternates: { canonical: '/verify' },
   openGraph: {
-    title: 'Verify Digital Membership Agreement — Hayabasa',
+    title: 'Verify Digital Membership Agreement — Jiran',
     description:
-      'Look up and verify a Hayabasa Housing Fund Group Digital Membership Agreement by Agreement ID or Member ID.',
+      'Look up and verify a Jiran Housing Fund Group Digital Membership Agreement by Agreement ID or Member ID.',
     url: '/verify',
     type: 'website',
   },

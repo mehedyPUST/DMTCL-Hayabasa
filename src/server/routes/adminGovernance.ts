@@ -220,7 +220,7 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
         memberCode: target.memberCode,
         status: target.status,
         submittedAt: target.joinedAt,
-        fundName: 'Hayabasa Housing Fund',
+        fundName: 'Jiran Housing Fund',
         registrationDetails,
       },
     });
@@ -2279,7 +2279,7 @@ apiRouter.post(
       const hashed = await bcrypt.hash(generatedTemp, 10);
 
       let targetUser: StoredUser | null = null;
-      let fundName = 'Hayabasa Housing Fund';
+      let fundName = 'Jiran Housing Fund';
       let emailTemplates: EmailTemplateCollection | undefined;
       let resolvedRequestIds: string[] = [];
       let createdNotificationId = '';

@@ -400,7 +400,7 @@ export async function buildLoanSignedDossierPdf(params: {
   fundName?: string;
 }): Promise<{ pdf: jsPDF; filename: string; totalPages: number }> {
   const { loan, docData } = params;
-  const fundName = docData.fundName || params.fundName || 'Hayabasa Housing Fund';
+  const fundName = docData.fundName || params.fundName || 'Jiran Housing Fund';
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   const ccy = docData.request.currency || 'BDT';
 

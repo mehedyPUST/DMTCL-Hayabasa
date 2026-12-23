@@ -9,22 +9,22 @@ import { prefetchRulesPageState } from '../../../server/serverSideData.ts';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Constitution & Rules — Hayabasa',
+  title: 'Constitution & Rules — Jiran',
   description:
-    'Read the complete Hayabasa Joint Capital & Housing Fund Group Constitution (2027–2031), Shariah governance rules, Qard Hasan loan policy, and official constitution PDF.',
+    'Read the complete Jiran Joint Capital & Housing Fund Group Constitution (2027–2031), Shariah governance rules, Qard Hasan loan policy, and official constitution PDF.',
   alternates: { canonical: '/rules' },
   openGraph: {
-    title: 'Constitution & Rules — Hayabasa',
+    title: 'Constitution & Rules — Jiran',
     description:
-      'Read the complete Hayabasa Joint Capital & Housing Fund Group Constitution (2027–2031), Shariah governance rules, Qard Hasan loan policy, and official constitution PDF.',
+      'Read the complete Jiran Joint Capital & Housing Fund Group Constitution (2027–2031), Shariah governance rules, Qard Hasan loan policy, and official constitution PDF.',
     url: '/rules',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Constitution & Rules — Hayabasa',
+    title: 'Constitution & Rules — Jiran',
     description:
-      'Complete Hayabasa Joint Capital & Housing Fund Group Constitution (2027–2031) and Shariah governance rules.',
+      'Complete Jiran Joint Capital & Housing Fund Group Constitution (2027–2031) and Shariah governance rules.',
   },
 };
 

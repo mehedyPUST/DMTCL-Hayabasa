@@ -159,7 +159,7 @@ export function MemberAgreementPaperPreview({
   memberCode,
   status,
   submittedAt,
-  fundName = 'Hayabasa Housing Fund',
+  fundName = 'Jiran Housing Fund',
   registrationDetails: reg,
   changedFields,
   statusNote,
@@ -189,7 +189,7 @@ export function MemberAgreementPaperPreview({
   const agreement = reg.digitalAgreement;
   const declarationText =
     agreement?.declarationText ||
-    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Hayabasa Constitution Charter (Joint Capital & Housing Fund Group · 2027–2031) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
+    `I hereby declare that all personal, address, employment, and nominee information provided in this membership application is true, accurate, and complete. By signing and submitting this application, I execute my official Digital Membership Agreement with ${fundName} and agree to abide by the Jiran Constitution Charter (Joint Capital & Housing Fund Group · 2027–2031) and governance policies, including monthly savings obligations and Shariah-compliant interest-free Qard Hasan principles.`;
 
   let sectionNum = 2;
   const bankSecNum = hasBankInfo ? `0${sectionNum++}` : null;
@@ -258,7 +258,7 @@ export function MemberAgreementPaperPreview({
                 OFFICIAL MEMBERSHIP APPLICATION &amp; DIGITAL AGREEMENT
               </div>
               <div className="text-xs text-slate-600">
-                Shariah-Compliant · Interest-Free Qard Hasan · Hayabasa Constitution (2027–2031)
+                Shariah-Compliant · Interest-Free Qard Hasan · Jiran Constitution (2027–2031)
               </div>
             </div>
           </div>

@@ -19,14 +19,14 @@ export function AmanahLogo({
   className = '',
   decorative = false,
 }: AmanahLogoProps) {
-  const src = variant === 'lockup' ? '/brand-lockup.png' : '/brand-logo.png';
+  const src = variant === 'lockup' ? '/brand-lockup.png?v=jiran' : '/brand-logo.png?v=jiran';
   return (
     <span
-      className={`inline-flex items-center justify-center overflow-hidden bg-[#047857] shadow-xs shrink-0 select-none ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center overflow-hidden bg-[#05764A] shadow-xs shrink-0 select-none ${SIZE_CLASSES[size]} ${className}`}
     >
       <img
         src={src}
-        alt={decorative ? '' : 'Hayabasa'}
+        alt={decorative ? '' : 'Jiran (جيران)'}
         aria-hidden={decorative || undefined}
         referrerPolicy="no-referrer"
         className="w-full h-full object-contain"

@@ -90,7 +90,7 @@ export function buildOtpAuthUri(params: {
   accountEmail: string;
   issuer?: string;
 }): string {
-  const issuer = params.issuer || 'Hayabasa';
+  const issuer = params.issuer || 'Jiran';
   const label = encodeURIComponent(`${issuer}:${params.accountEmail}`);
   const encodedIssuer = encodeURIComponent(issuer);
   return `otpauth://totp/${label}?secret=${params.secret}&issuer=${encodedIssuer}&algorithm=SHA1&digits=6&period=30`;

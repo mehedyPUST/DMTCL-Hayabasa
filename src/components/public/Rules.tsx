@@ -34,16 +34,16 @@ interface CharterSection {
 }
 
 const DEFAULT_CONSTITUTION_PDF_URL = '/assets/aistudio/Housing_Fund_Group_3821a742.pdf';
-const DEFAULT_CONSTITUTION_PDF_NAME = 'Hayabasa-Housing-Fund-Constitution.pdf';
+const DEFAULT_CONSTITUTION_PDF_NAME = 'Jiran-Housing-Fund-Constitution.pdf';
 
 const CHARTER_SECTIONS_EN: CharterSection[] = [
   {
     code: 'Section 01',
     title: 'Name, Purpose, Term & Member Cap (2027–2031)',
     summary:
-      'Operates as Hayabasa (Joint Capital and Housing Fund Group) from January 2027 to December 2031, capped at 18 members and 18 shares.',
+      'Operates as Jiran (Joint Capital and Housing Fund Group) from January 2027 to December 2031, capped at 18 members and 18 shares.',
     points: [
-      'Name & Core Goal: Hayabasa — Joint Capital and Housing Fund (যৌথ মূলধন ও আবাসন তহবিল). Pool joint capital to purchase land in Dhaka and build an Islamic-values-based residential community, while providing interest-free Qard Hasan loans from accumulated funds.',
+      'Name & Core Goal: Jiran — Joint Capital and Housing Fund (যৌথ মূলধন ও আবাসন তহবিল). Pool joint capital to purchase land in Dhaka and build an Islamic-values-based residential community, while providing interest-free Qard Hasan loans from accumulated funds.',
       'Objective: Build a strong community of righteous members by acquiring land and establishing a housing society.',
       'Timeline: Operations begin January 2027 and run through December 2031. If land purchase, construction, and flat registration remain incomplete, the group continues until finished; the term may be redefined unanimously.',
       'Member & Share Limit: Maximum 18 members and 18 shares. New member intake closes July 2027; anyone joining by July 2027 must settle all prior months’ dues in one lump sum.',
@@ -141,9 +141,9 @@ const CHARTER_SECTIONS_BN: CharterSection[] = [
     code: 'বিভাগ ০১',
     title: 'সংগঠনের নাম, লক্ষ্য, মেয়াদকাল ও সদস্যসংখ্যা (২০২৭–২০৩১)',
     summary:
-      'হায়াবাসা (Joint Capital and Housing Fund — যৌথ মূলধন ও আবাসন তহবিল) নামে জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০৩১ পর্যন্ত সর্বোচ্চ ১৮ জন সদস্য ও ১৮টি শেয়ার নিয়ে পরিচালিত।',
+      'জীরান (Joint Capital and Housing Fund — যৌথ মূলধন ও আবাসন তহবিল) নামে জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০৩১ পর্যন্ত সর্বোচ্চ ১৮ জন সদস্য ও ১৮টি শেয়ার নিয়ে পরিচালিত।',
     points: [
-      'সংগঠনের নাম ও মূল লক্ষ্য: হায়াবাসা (Joint Capital and Housing Fund)। ঢাকায় জমি কিনে নিজেদের বসবাসের জন্য ইসলামি মূল্যবোধভিত্তিক একটি কমিউনিটি গড়ার উদ্দেশ্যে যৌথ মূলধন গঠন এবং চলমান জমাকৃত মূলধন নিজেদের প্রয়োজনে কর্জে হাসানা হিসেবে ব্যবহার করা।',
+      'সংগঠনের নাম ও মূল লক্ষ্য: জীরান (Joint Capital and Housing Fund)। ঢাকায় জমি কিনে নিজেদের বসবাসের জন্য ইসলামি মূল্যবোধভিত্তিক একটি কমিউনিটি গড়ার উদ্দেশ্যে যৌথ মূলধন গঠন এবং চলমান জমাকৃত মূলধন নিজেদের প্রয়োজনে কর্জে হাসানা হিসেবে ব্যবহার করা।',
       'উদ্দেশ্য: দ্বীনদার সদস্যদের মধ্যে একটি শক্তিশালী কমিউনিটি গড়ে তোলার উদ্দেশ্যে জমি ক্রয় করে হাউজিং সোসাইটি গড়ে তোলা।',
       'মেয়াদকাল: জানুয়ারি ২০২৭ থেকে ডিসেম্বর ২০৩১। এর মধ্যে জমি কেনা, নির্মাণ ও ফ্ল্যাট রেজিস্ট্রেশন শেষ না হলে কাজ শেষ হওয়া পর্যন্ত গ্রুপ চলবে; মেয়াদ শেষে সর্বসম্মত আলোচনায় পুনর্নির্ধারণ করা যাবে।',
       'সদস্যসংখ্যা ও শেষ সময়: সর্বোচ্চ ১৮ জন সদস্য ও ১৮টি শেয়ার। নতুন সদস্য গ্রহণের শেষ সময় জুলাই ২০২৭; জুলাই ২০২৭-এর মধ্যে যোগ দিতে চাইলে পূর্ববর্তী সব মাসের বকেয়া চাঁদা একত্রে পরিশোধ করতে হবে।',

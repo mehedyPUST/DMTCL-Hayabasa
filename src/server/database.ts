@@ -373,7 +373,7 @@ export function createEmptyDatabaseState(): DatabaseState {
   const now = new Date().toISOString();
   const fundConfig: FundConfig = {
     id: DEFAULT_FUND_CONFIG_ID,
-    fundName: 'Hayabasa — Joint Capital & Housing Fund Group',
+    fundName: 'Jiran — Joint Capital & Housing Fund Group',
     currency: 'BDT',
     monthlyContributionAmount: 10000,
     maxLoanAmount: 100000,
@@ -389,9 +389,9 @@ export function createEmptyDatabaseState(): DatabaseState {
     registrationFeeAmount: 0,
     monthlyReportAutoEmail: true,
     constitutionPdfUrl: '/assets/aistudio/Housing_Fund_Group_3821a742.pdf',
-    constitutionPdfName: 'Hayabasa-Housing-Fund-Constitution.pdf',
+    constitutionPdfName: 'Jiran-Housing-Fund-Constitution.pdf',
     halalInvestmentThesis:
-      'Hayabasa Housing Fund (Jan 2027 – Dec 2031): Jointly purchase land in Dhaka and build a Shariah-compliant, interest-free community housing society with 75% General Council approval and share-based flat allocation.',
+      'Jiran Housing Fund (Jan 2027 – Dec 2031): Jointly purchase land in Dhaka and build a Shariah-compliant, interest-free community housing society with 75% General Council approval and share-based flat allocation.',
     updatedAt: now,
     updatedBy: 'System',
   };

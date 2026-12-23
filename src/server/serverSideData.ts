@@ -408,21 +408,21 @@ export async function getPublicAgreementVerification(
 ): Promise<{ verification: PublicAgreementVerification | null; projectHeading: string }> {
   try {
     const state = await loadDatabaseState();
-    const projectHeading = state.fundConfig?.fundName?.trim() || 'Hayabasa Housing Fund';
+    const projectHeading = state.fundConfig?.fundName?.trim() || 'Jiran Housing Fund';
     const verification = verifyDigitalAgreementByToken(state, token);
     return { verification, projectHeading };
   } catch (err) {
     console.warn('[SSR] Public agreement verification lookup failed:', err);
-    return { verification: null, projectHeading: 'Hayabasa Housing Fund' };
+    return { verification: null, projectHeading: 'Jiran Housing Fund' };
   }
 }
 
 export async function getPublicFundHeading(): Promise<string> {
   try {
     const cfg = await loadFundConfigOnly();
-    return cfg.fundName?.trim() || 'Hayabasa Housing Fund';
+    return cfg.fundName?.trim() || 'Jiran Housing Fund';
   } catch {
-    return 'Hayabasa Housing Fund';
+    return 'Jiran Housing Fund';
   }
 }
 

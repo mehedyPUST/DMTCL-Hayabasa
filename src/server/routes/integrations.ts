@@ -665,7 +665,7 @@ apiRouter.post(
           continue;
         }
         const safeRecipientName = stripCrlf(item.recipientName, 140).replace(/[<>"]/g, '');
-        const safeSubject = stripCrlf(item.subject, 240) || 'Hayabasa Housing Fund Notification';
+        const safeSubject = stripCrlf(item.subject, 240) || 'Jiran Housing Fund Notification';
         const toHeader = safeRecipientName
           ? `To: "${safeRecipientName}" <${safeRecipientEmail}>`
           : `To: ${safeRecipientEmail}`;

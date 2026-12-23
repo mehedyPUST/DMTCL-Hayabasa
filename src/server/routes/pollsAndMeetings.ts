@@ -822,7 +822,7 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
         const recipients = scheduler
           ? [scheduler]
           : activeUsers.filter((u) => u.role === 'admin');
-        const fundName = draft.fundConfig?.fundName || 'Hayabasa Housing Fund';
+        const fundName = draft.fundConfig?.fundName || 'Jiran Housing Fund';
         const subject = `Reschedule request: ${meeting.title}`;
 
         for (const recipient of recipients) {
@@ -972,7 +972,7 @@ apiRouter.post(
         foundRequest = true;
 
         const nowIso = new Date().toISOString();
-        const fundName = draft.fundConfig?.fundName || 'Hayabasa Housing Fund';
+        const fundName = draft.fundConfig?.fundName || 'Jiran Housing Fund';
 
         if (action === 'reschedule' && normalizedNewScheduledFor) {
           const previousScheduledFor = meeting.scheduledFor;

@@ -1,6 +1,6 @@
 {
-  "name": "Hayabasa — Housing Fund Group",
-  "description": "Hayabasa Joint Capital & Housing Fund Group (2027–2031) for monthly savings, interest-free Qard Hasan loans, and Shariah-compliant community housing.",
+  "name": "Jiran (جيران) — Housing Fund Group",
+  "description": "Jiran Joint Capital & Housing Fund Group (2027–2031) for monthly savings, interest-free Qard Hasan loans, and Shariah-compliant community housing.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

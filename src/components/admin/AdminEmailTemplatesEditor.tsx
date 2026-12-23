@@ -127,7 +127,7 @@ export function AdminEmailTemplatesEditor({
     (k) => !areFormatsEqual(draftMap[k], savedMap[k])
   );
 
-  const fundName = config?.fundName || 'Hayabasa Housing Fund';
+  const fundName = config?.fundName || 'Jiran Housing Fund';
   const currency = config?.currency || 'BDT';
 
   const previewSampleVars = useMemo(
