@@ -7,18 +7,18 @@ import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import type { DatabaseState } from '../src/server/database.ts';
 import { computeInstallmentDueDate } from '../src/utils/format.ts';
 import {
-  buildLoanSignedDossierPdf,
+  buildQardHasanSignedDossierPdf,
   buildOfficialShuraSeatRows,
 } from '../src/utils/loanDossierPdf.ts';
 import {
-  backfillLegacyLoanApplicationIds,
-  generateUniqueLoanApplicationId,
+  backfillLegacyQardHasanApplicationIds,
+  generateUniqueQardHasanApplicationId,
 } from '../src/server/loanWorkflowService.ts';
 import type {
   CommitteeMemberSeat,
   DashboardOverview,
-  LoanRequest,
-  SignedLoanApplicationDocument,
+  QardHasanRequest,
+  SignedQardHasanApplicationDocument,
 } from '../src/types/cooperative.ts';
 
 let mockState: DatabaseState;
@@ -127,9 +127,9 @@ function createTestVault(): DatabaseState {
       id: 'default-config',
       fundName: 'Amanah',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 50000,
-      loanSavingsCapPct: 75,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 50000,
+      qardHasanSavingsCapPct: 75,
       monthlyDueDay: 10,
       maxInstallmentMonths: 12,
       voteThresholdNumerator: 2,
@@ -139,7 +139,7 @@ function createTestVault(): DatabaseState {
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'Amina Rahman',
     },
-    contributions: [
+    savings: [
       {
         id: 'c-1',
         userId: 'u-member-1',
@@ -193,7 +193,7 @@ function createTestVault(): DatabaseState {
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
     ],
-    loans: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -308,7 +308,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
   }
 
   it('places a password-signed Qard Hasan application with unique Application ID, signed JSON, and 10th-of-month schedule', async () => {
-    const res = await fetch(`${baseUrl}/api/loans`, {
+    const res = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -325,26 +325,26 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
 
     expect(res.status).toBe(201);
-    const data = (await res.json()) as { loan: LoanRequest };
-    expect(data.loan.amount).toBe(15000.46);
-    expect(data.loan.installmentMonths).toBe(6);
-    expect(data.loan.status).toBe('pending_shura_review');
-    expect(data.loan.applicationId).toMatch(/^QH002-\d{2}[A-L]-001$/);
-    expect(data.loan.applicantSignature?.authMethod).toBe('password');
-    expect(data.loan.signedApplicationJson?.applicationId).toBe(data.loan.applicationId);
-    expect(data.loan.signedApplicationJson?.documentSha256).toBeTruthy();
-    expect(data.loan.installments).toHaveLength(6);
-    expect(data.loan.installments[0].dueDate.endsWith('-10')).toBe(true);
-    const scheduleSum = data.loan.installments.reduce((s, item) => s + item.amount, 0);
+    const data = (await res.json()) as { qardHasan: QardHasanRequest };
+    expect(data.qardHasan.amount).toBe(15000.46);
+    expect(data.qardHasan.installmentMonths).toBe(6);
+    expect(data.qardHasan.status).toBe('pending_shura_review');
+    expect(data.qardHasan.applicationId).toMatch(/^QH002-\d{2}[A-L]-001$/);
+    expect(data.qardHasan.applicantSignature?.authMethod).toBe('password');
+    expect(data.qardHasan.signedApplicationJson?.applicationId).toBe(data.qardHasan.applicationId);
+    expect(data.qardHasan.signedApplicationJson?.documentSha256).toBeTruthy();
+    expect(data.qardHasan.installments).toHaveLength(6);
+    expect(data.qardHasan.installments[0].dueDate.endsWith('-10')).toBe(true);
+    const scheduleSum = data.qardHasan.installments.reduce((s, item) => s + item.amount, 0);
     expect(Math.round(scheduleSum * 100) / 100).toBe(15000.46);
-    expect(data.loan.decryptedSensitiveNotes?.provider).toBe('bKash');
-    expect(data.loan.decryptedSensitiveNotes?.disbursementAccount).toBe('01711223344');
+    expect(data.qardHasan.decryptedSensitiveNotes?.provider).toBe('bKash');
+    expect(data.qardHasan.decryptedSensitiveNotes?.disbursementAccount).toBe('01711223344');
   });
 
   it('verifies 4-digit Mobile PIN signing and supports 25 to 36 month schedules when admin config permits', async () => {
     mockState.fundConfig.maxInstallmentMonths = 36;
 
-    const res = await fetch(`${baseUrl}/api/loans`, {
+    const res = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -360,16 +360,16 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
 
     expect(res.status).toBe(201);
-    const data = (await res.json()) as { loan: LoanRequest };
-    expect(data.loan.status).toBe('pending_shura_review');
-    expect(data.loan.applicantSignature?.authMethod).toBe('pin');
-    expect(data.loan.installmentMonths).toBe(30);
-    expect(data.loan.installments).toHaveLength(30);
-    expect(data.loan.monthlyInstallment).toBe(1000);
+    const data = (await res.json()) as { qardHasan: QardHasanRequest };
+    expect(data.qardHasan.status).toBe('pending_shura_review');
+    expect(data.qardHasan.applicantSignature?.authMethod).toBe('pin');
+    expect(data.qardHasan.installmentMonths).toBe(30);
+    expect(data.qardHasan.installments).toHaveLength(30);
+    expect(data.qardHasan.monthlyInstallment).toBe(1000);
   });
 
   it('allows high-amount Qard Hasan requests without requiring guarantors and queues them in Shura Committee', async () => {
-    const validRes = await fetch(`${baseUrl}/api/loans`, {
+    const validRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -385,13 +385,13 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
 
     expect(validRes.status).toBe(201);
-    const data = (await validRes.json()) as { loan: LoanRequest };
-    expect(data.loan.status).toBe('pending_shura_review');
-    expect('guarantors' in (data.loan as unknown as Record<string, unknown>)).toBe(false);
+    const data = (await validRes.json()) as { qardHasan: QardHasanRequest };
+    expect(data.qardHasan.status).toBe('pending_shura_review');
+    expect('guarantors' in (data.qardHasan as unknown as Record<string, unknown>)).toBe(false);
   });
 
   it('rejects missing/wrong password or PIN, duplicate concurrent loans, invalid amounts, and admin loan requests', async () => {
-    const adminRes = await fetch(`${baseUrl}/api/loans`, {
+    const adminRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-admin'),
       body: JSON.stringify({
@@ -407,7 +407,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(adminRes.status).toBe(403);
 
-    const missingSecretRes = await fetch(`${baseUrl}/api/loans`, {
+    const missingSecretRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -421,7 +421,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(missingSecretRes.status).toBe(400);
 
-    const wrongPasswordRes = await fetch(`${baseUrl}/api/loans`, {
+    const wrongPasswordRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -437,7 +437,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(wrongPasswordRes.status).toBe(401);
 
-    const wrongPinRes = await fetch(`${baseUrl}/api/loans`, {
+    const wrongPinRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -453,7 +453,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(wrongPinRes.status).toBe(401);
 
-    const lowAmountRes = await fetch(`${baseUrl}/api/loans`, {
+    const lowAmountRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -469,7 +469,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(lowAmountRes.status).toBe(400);
 
-    const firstRes = await fetch(`${baseUrl}/api/loans`, {
+    const firstRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -485,7 +485,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(firstRes.status).toBe(201);
 
-    const secondRes = await fetch(`${baseUrl}/api/loans`, {
+    const secondRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -503,7 +503,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
   });
 
   it('surfaces submitted application immediately in borrower overview and all Shura Committee dashboards', async () => {
-    const createRes = await fetch(`${baseUrl}/api/loans`, {
+    const createRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -518,7 +518,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(createRes.status).toBe(201);
-    const { loan } = (await createRes.json()) as { loan: LoanRequest };
+    const { qardHasan } = (await createRes.json()) as { qardHasan: QardHasanRequest };
 
     const memberOvRes = await fetch(`${baseUrl}/api/dashboard`, {
       headers: authHeaders('u-member-1'),
@@ -526,20 +526,20 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(memberOvRes.status).toBe(200);
     expect(memberOvRes.headers.get('cache-control')).toContain('no-store');
     const memberOv = (await memberOvRes.json()) as DashboardOverview;
-    expect(memberOv.personal.eligibility.noActiveLoan).toBe(false);
-    expect(memberOv.personal.eligibility.activeLoanId).toBe(loan.id);
-    expect(memberOv.personal.eligibility.activeApplicationId).toBe(loan.applicationId);
+    expect(memberOv.personal.eligibility.noActiveQardHasan).toBe(false);
+    expect(memberOv.personal.eligibility.activeQardHasanId).toBe(qardHasan.id);
+    expect(memberOv.personal.eligibility.activeApplicationId).toBe(qardHasan.applicationId);
     expect(memberOv.personal.eligibility.activeApplicationId).toMatch(/^QH002-\d{2}[A-L]-001$/);
     expect(memberOv.treasury.pendingShuraReviewCount).toBe(1);
 
-    const borrowerLoansRes = await fetch(`${baseUrl}/api/loans`, {
+    const borrowerQardHasansRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       headers: authHeaders('u-member-1'),
     });
-    expect(borrowerLoansRes.status).toBe(200);
-    const borrowerLoansData = (await borrowerLoansRes.json()) as { loans: LoanRequest[] };
+    expect(borrowerQardHasansRes.status).toBe(200);
+    const borrowerQardHasansData = (await borrowerQardHasansRes.json()) as { qardHasans: QardHasanRequest[] };
     expect(
-      borrowerLoansData.loans.some(
-        (l) => l.id === loan.id && l.borrowerId === 'u-member-1' && l.status === 'pending_shura_review'
+      borrowerQardHasansData.qardHasans.some(
+        (l) => l.id === qardHasan.id && l.borrowerId === 'u-member-1' && l.status === 'pending_shura_review'
       )
     ).toBe(true);
 
@@ -552,23 +552,23 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(shuraOv.personal.isShuraMember).toBe(true);
     expect(shuraOv.personal.pendingMyShuraSignatureCount).toBe(1);
 
-    const shuraLoansRes = await fetch(`${baseUrl}/api/loans`, {
+    const shuraQardHasansRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       headers: authHeaders('u-shura-5'),
     });
-    expect(shuraLoansRes.status).toBe(200);
-    const shuraLoansData = (await shuraLoansRes.json()) as { loans: LoanRequest[] };
+    expect(shuraQardHasansRes.status).toBe(200);
+    const shuraQardHasansData = (await shuraQardHasansRes.json()) as { qardHasans: QardHasanRequest[] };
     expect(
-      shuraLoansData.loans.some((l) => l.id === loan.id && l.status === 'pending_shura_review')
+      shuraQardHasansData.qardHasans.some((l) => l.id === qardHasan.id && l.status === 'pending_shura_review')
     ).toBe(true);
   });
 
   it('enforces the min(75% own savings, 50,000) borrowing cap and 10-month ceiling', async () => {
-    mockState.fundConfig.maxLoanAmount = 75000;
+    mockState.fundConfig.maxQardHasanAmount = 75000;
     mockState.fundConfig.maxInstallmentMonths = 10;
-    mockState.fundConfig.loanSavingsCapPct = 75;
-    mockState.contributions[0].amount = 60000; // 75% = 45,000 (< 50,000)
+    mockState.fundConfig.qardHasanSavingsCapPct = 75;
+    mockState.savings[0].amount = 60000; // 75% = 45,000 (< 50,000)
 
-    const overSavingsCapRes = await fetch(`${baseUrl}/api/loans`, {
+    const overSavingsCapRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -584,7 +584,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(overSavingsCapRes.status).toBe(400);
 
-    const withinCapRes = await fetch(`${baseUrl}/api/loans`, {
+    const withinCapRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -601,10 +601,10 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(withinCapRes.status).toBe(201);
 
     // Even if member has 100,000 savings (75% = 75,000), hard ceiling remains 50,000
-    mockState.loans = [];
-    mockState.contributions[0].amount = 100000;
+    mockState.qardHasans = [];
+    mockState.savings[0].amount = 100000;
 
-    const overHardCapRes = await fetch(`${baseUrl}/api/loans`, {
+    const overHardCapRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -622,7 +622,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
   });
 
   it('requires a reason on Shura decline, blocks Accounts handover, returns to applicant, and supports PIN re-submission', async () => {
-    const createRes = await fetch(`${baseUrl}/api/loans`, {
+    const createRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -637,28 +637,28 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(createRes.status).toBe(201);
-    const { loan } = (await createRes.json()) as { loan: LoanRequest };
+    const { qardHasan } = (await createRes.json()) as { qardHasan: QardHasanRequest };
 
     // Shura #1 approves first -> peer/applicant only see count, never voter identity
-    const approve1Res = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+    const approve1Res = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-1'),
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(approve1Res.status).toBe(200);
 
-    const peerLoansRes = await fetch(`${baseUrl}/api/loans`, {
+    const peerQardHasansRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       headers: authHeaders('u-shura-2'),
     });
-    const peerLoansBody = (await peerLoansRes.json()) as { loans: LoanRequest[] };
-    const peerView = peerLoansBody.loans.find((l) => l.id === loan.id)!;
+    const peerQardHasansBody = (await peerQardHasansRes.json()) as { qardHasans: QardHasanRequest[] };
+    const peerView = peerQardHasansBody.qardHasans.find((l) => l.id === qardHasan.id)!;
     expect(peerView.shuraVotesCount).toBe(1);
     expect(peerView.hasCurrentUserShuraReviewed).toBe(false);
     expect(peerView.shuraReviews?.some((r) => r.memberId === 'u-shura-1')).toBe(false);
     expect(peerView.shuraReviews?.every((r) => r.memberCode === 'CONFIDENTIAL')).toBe(true);
 
     // Shura #2 attempts decline without reason -> rejected (400)
-    const emptyDeclineRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+    const emptyDeclineRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-2'),
       body: JSON.stringify({ decision: 'decline', reason: '' }),
@@ -666,7 +666,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(emptyDeclineRes.status).toBe(400);
 
     // Shura #2 declines with mandatory reason -> returns to applicant anonymously, NOT forwarded to Accounts
-    const declineRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+    const declineRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-2'),
       body: JSON.stringify({
@@ -675,26 +675,26 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(declineRes.status).toBe(200);
-    const declinedData = (await declineRes.json()) as { loan: LoanRequest };
-    expect(declinedData.loan.status).toBe('shura_declined');
-    expect(declinedData.loan.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
-    expect(declinedData.loan.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
-    expect(declinedData.loan.shuraDeclineSummary?.declinedByCode).toBe('SHURA');
-    expect(declinedData.loan.shuraDeclineSummary?.reason).toContain('invoice estimate');
+    const declinedData = (await declineRes.json()) as { qardHasan: QardHasanRequest };
+    expect(declinedData.qardHasan.status).toBe('shura_declined');
+    expect(declinedData.qardHasan.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
+    expect(declinedData.qardHasan.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
+    expect(declinedData.qardHasan.shuraDeclineSummary?.declinedByCode).toBe('SHURA');
+    expect(declinedData.qardHasan.shuraDeclineSummary?.reason).toContain('invoice estimate');
 
     // Borrower received declined notification with reason and NO decliner identity; Accounts got NO handover
     const declineNotification = mockState.emailNotifications.find(
       (n) =>
         n.recipientUserId === 'u-member-1' &&
-        n.type === 'loan_shura_declined' &&
-        n.relatedId === loan.id
+        n.type === 'qard_hasan_shura_declined' &&
+        n.relatedId === qardHasan.id
     );
     expect(declineNotification).toBeDefined();
     expect(declineNotification?.body).toContain('invoice estimate');
     expect(declineNotification?.body).not.toContain('Shura Member 2');
     expect(declineNotification?.body).not.toContain('AC-S02');
     expect(
-      mockState.emailNotifications.some((n) => n.type === 'loan_accounts_handover')
+      mockState.emailNotifications.some((n) => n.type === 'qard_hasan_accounts_handover')
     ).toBe(false);
 
     // Audit logs must also hide Shura voter & decliner identities
@@ -706,7 +706,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       logs: Array<{ action: string; actorId: string; actorName: string; summary: string }>;
     };
     const shuraLogs = auditBody.logs.filter(
-      (l) => l.action === 'LOAN_SHURA_SIGNED' || l.action === 'LOAN_SHURA_DECLINED'
+      (l) => l.action === 'QARD_HASAN_SHURA_SIGNED' || l.action === 'QARD_HASAN_SHURA_DECLINED'
     );
     expect(shuraLogs.length).toBeGreaterThanOrEqual(2);
     for (const log of shuraLogs) {
@@ -717,7 +717,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     }
 
     // Accounts Committee cannot disburse a Shura-declined application
-    const blockedDisburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+    const blockedDisburseRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/accounts-disburse`, {
       method: 'POST',
       headers: authHeaders('u-acct-1'),
       body: JSON.stringify({
@@ -729,7 +729,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(blockedDisburseRes.status).toBe(409);
 
     // Another member cannot resubmit someone else's loan
-    const forbiddenResubmitRes = await fetch(`${baseUrl}/api/loans/${loan.id}/resubmit`, {
+    const forbiddenResubmitRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/resubmit`, {
       method: 'POST',
       headers: authHeaders('u-member-2'),
       body: JSON.stringify({
@@ -746,7 +746,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(forbiddenResubmitRes.status).toBe(403);
 
     // Applicant revises & re-submits using 4-digit PIN
-    const resubmitRes = await fetch(`${baseUrl}/api/loans/${loan.id}/resubmit`, {
+    const resubmitRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/resubmit`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -762,18 +762,18 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(resubmitRes.status).toBe(200);
-    const resubmitted = (await resubmitRes.json()) as { loan: LoanRequest };
-    expect(resubmitted.loan.status).toBe('pending_shura_review');
-    expect(resubmitted.loan.amount).toBe(20000);
-    expect(resubmitted.loan.shuraReviewRound).toBe(2);
-    expect(resubmitted.loan.shuraReviews).toHaveLength(0);
-    expect(resubmitted.loan.shuraReviewHistory).toHaveLength(2);
-    expect(resubmitted.loan.shuraDeclineSummary).toBeUndefined();
-    expect(resubmitted.loan.applicantSignature?.authMethod).toBe('pin');
+    const resubmitted = (await resubmitRes.json()) as { qardHasan: QardHasanRequest };
+    expect(resubmitted.qardHasan.status).toBe('pending_shura_review');
+    expect(resubmitted.qardHasan.amount).toBe(20000);
+    expect(resubmitted.qardHasan.shuraReviewRound).toBe(2);
+    expect(resubmitted.qardHasan.shuraReviews).toHaveLength(0);
+    expect(resubmitted.qardHasan.shuraReviewHistory).toHaveLength(2);
+    expect(resubmitted.qardHasan.shuraDeclineSummary).toBeUndefined();
+    expect(resubmitted.qardHasan.applicantSignature?.authMethod).toBe('pin');
   });
 
   it('completes 5-of-5 Shura signatures with before/after applicant push notifications, then Bank/MFS disbursement adjusts Available Balance without altering Total Balance and sets 1st installment to 10th of next month', async () => {
-    const createRes = await fetch(`${baseUrl}/api/loans`, {
+    const createRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -788,10 +788,10 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(createRes.status).toBe(201);
-    const { loan } = (await createRes.json()) as { loan: LoanRequest };
+    const { qardHasan } = (await createRes.json()) as { qardHasan: QardHasanRequest };
 
     // Non-Shura member blocked from Shura signing
-    const nonShuraRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+    const nonShuraRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-acct-1'),
       body: JSON.stringify({ decision: 'approve' }),
@@ -800,33 +800,33 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
 
     // First 4 Shura members sign
     for (const shuraId of ['u-shura-1', 'u-shura-2', 'u-shura-3', 'u-shura-4']) {
-      const signRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+      const signRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/shura-review`, {
         method: 'POST',
         headers: authHeaders(shuraId),
         body: JSON.stringify({ decision: 'approve' }),
       });
       expect(signRes.status).toBe(200);
-      const partial = (await signRes.json()) as { loan: LoanRequest };
-      expect(partial.loan.status).toBe('pending_shura_review');
+      const partial = (await signRes.json()) as { qardHasan: QardHasanRequest };
+      expect(partial.qardHasan.status).toBe('pending_shura_review');
     }
 
     // 5th Shura member signs -> advances to Accounts Committee & emits before + after applicant notifications
-    const fifthSignRes = await fetch(`${baseUrl}/api/loans/${loan.id}/shura-review`, {
+    const fifthSignRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-5'),
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(fifthSignRes.status).toBe(200);
-    const handedOver = (await fifthSignRes.json()) as { loan: LoanRequest };
-    expect(handedOver.loan.status).toBe('approved_pending_disbursement');
-    expect(handedOver.loan.shuraReviews).toHaveLength(5);
+    const handedOver = (await fifthSignRes.json()) as { qardHasan: QardHasanRequest };
+    expect(handedOver.qardHasan.status).toBe('approved_pending_disbursement');
+    expect(handedOver.qardHasan.shuraReviews).toHaveLength(5);
 
     // queueEmailNotification prepends (newest-first), so handover is inserted after all_signed (lower index)
     const borrowerNotifications = mockState.emailNotifications.filter(
-      (n) => n.recipientUserId === 'u-member-1' && n.relatedId === loan.id
+      (n) => n.recipientUserId === 'u-member-1' && n.relatedId === qardHasan.id
     );
-    const allSignedIdx = borrowerNotifications.findIndex((n) => n.type === 'loan_shura_all_signed');
-    const handoverIdx = borrowerNotifications.findIndex((n) => n.type === 'loan_accounts_handover');
+    const allSignedIdx = borrowerNotifications.findIndex((n) => n.type === 'qard_hasan_shura_all_signed');
+    const handoverIdx = borrowerNotifications.findIndex((n) => n.type === 'qard_hasan_accounts_handover');
     expect(handoverIdx).toBeGreaterThanOrEqual(0);
     expect(allSignedIdx).toBeGreaterThan(handoverIdx);
 
@@ -836,14 +836,14 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         mockState.emailNotifications.some(
           (n) =>
             n.recipientUserId === acctId &&
-            n.type === 'loan_accounts_handover' &&
-            n.relatedId === loan.id
+            n.type === 'qard_hasan_accounts_handover' &&
+            n.relatedId === qardHasan.id
         )
       ).toBe(true);
     }
 
     // Non-Accounts member blocked from disbursing
-    const nonAcctDisburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+    const nonAcctDisburseRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/accounts-disburse`, {
       method: 'POST',
       headers: authHeaders('u-shura-1'),
       body: JSON.stringify({
@@ -855,7 +855,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(nonAcctDisburseRes.status).toBe(403);
 
     // Missing transaction reference rejected
-    const missingTrxRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+    const missingTrxRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/accounts-disburse`, {
       method: 'POST',
       headers: authHeaders('u-acct-1'),
       body: JSON.stringify({
@@ -867,7 +867,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(missingTrxRes.status).toBe(400);
 
     // Accounts Committee disburses via MFS bKash
-    const disburseRes = await fetch(`${baseUrl}/api/loans/${loan.id}/accounts-disburse`, {
+    const disburseRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/accounts-disburse`, {
       method: 'POST',
       headers: authHeaders('u-acct-1'),
       body: JSON.stringify({
@@ -877,15 +877,15 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(disburseRes.status).toBe(200);
-    const disbursed = (await disburseRes.json()) as { loan: LoanRequest };
-    expect(disbursed.loan.status).toBe('active');
-    expect(disbursed.loan.accountsDisbursement?.disbursedById).toBe('u-acct-1');
-    expect(disbursed.loan.accountsDisbursement?.transactionNumber).toBe('TRX-BKASH-998877');
+    const disbursed = (await disburseRes.json()) as { qardHasan: QardHasanRequest };
+    expect(disbursed.qardHasan.status).toBe('active');
+    expect(disbursed.qardHasan.accountsDisbursement?.disbursedById).toBe('u-acct-1');
+    expect(disbursed.qardHasan.accountsDisbursement?.transactionNumber).toBe('TRX-BKASH-998877');
 
     // First installment is strictly the 10th of the next month relative to disbursement
-    const expectedFirstDue = computeInstallmentDueDate(disbursed.loan.disbursedAt!, 1, 10);
+    const expectedFirstDue = computeInstallmentDueDate(disbursed.qardHasan.disbursedAt!, 1, 10);
     expect(expectedFirstDue.endsWith('-10')).toBe(true);
-    expect(disbursed.loan.installments[0].dueDate).toBe(expectedFirstDue);
+    expect(disbursed.qardHasan.installments[0].dueDate).toBe(expectedFirstDue);
 
     // Total Balance (150,000) stays unchanged while Available Balance drops by 20,000 -> 130,000
     const ovAfterRes = await fetch(`${baseUrl}/api/dashboard`, {
@@ -893,21 +893,21 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(ovAfterRes.status).toBe(200);
     const ovAfter = (await ovAfterRes.json()) as DashboardOverview;
-    expect(ovAfter.treasury.totalContributionsPool).toBe(150000);
+    expect(ovAfter.treasury.totalSavingsPool).toBe(150000);
     expect(ovAfter.treasury.availableLiquidity).toBe(130000);
 
     // Signed JSON dossier endpoint returns full signatures and denies unrelated general member
-    const forbiddenDocRes = await fetch(`${baseUrl}/api/loans/${loan.id}/signed-document`, {
+    const forbiddenDocRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/signed-document`, {
       headers: authHeaders('u-member-2'),
     });
     expect(forbiddenDocRes.status).toBe(403);
 
-    const docRes = await fetch(`${baseUrl}/api/loans/${loan.id}/signed-document`, {
+    const docRes = await fetch(`${baseUrl}/api/qard-hasan/${qardHasan.id}/signed-document`, {
       headers: authHeaders('u-member-1'),
     });
     expect(docRes.status).toBe(200);
-    const docData = (await docRes.json()) as { document: SignedLoanApplicationDocument };
-    expect(docData.document.applicationId).toBe(loan.applicationId);
+    const docData = (await docRes.json()) as { document: SignedQardHasanApplicationDocument };
+    expect(docData.document.applicationId).toBe(qardHasan.applicationId);
     expect(docData.document.applicantSignature.signedById).toBe('u-member-1');
     expect(docData.document.shuraReviews).toHaveLength(5);
     expect(docData.document.accountsDisbursement?.transactionNumber).toBe('TRX-BKASH-998877');
@@ -973,7 +973,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     // Scenario A: Only 4 Shura Committee seats exist -> still requires 5 of 5 signatures
     mockState.committeeTerms![0].shuraMembers = mockState.committeeTerms![0].shuraMembers.slice(0, 4);
 
-    const createRes = await fetch(`${baseUrl}/api/loans`, {
+    const createRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -988,29 +988,29 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(createRes.status).toBe(201);
-    const created = (await createRes.json()) as { loan: LoanRequest };
-    expect(created.loan.shuraRequiredSignatures).toBe(5);
+    const created = (await createRes.json()) as { qardHasan: QardHasanRequest };
+    expect(created.qardHasan.shuraRequiredSignatures).toBe(5);
 
     for (const shuraId of ['u-shura-1', 'u-shura-2', 'u-shura-3', 'u-shura-4']) {
-      const signRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/shura-review`, {
+      const signRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/shura-review`, {
         method: 'POST',
         headers: authHeaders(shuraId),
         body: JSON.stringify({ decision: 'approve' }),
       });
       expect(signRes.status).toBe(200);
-      const partial = (await signRes.json()) as { loan: LoanRequest };
-      expect(partial.loan.status).toBe('pending_shura_review');
-      expect(partial.loan.shuraRequiredSignatures).toBe(5);
+      const partial = (await signRes.json()) as { qardHasan: QardHasanRequest };
+      expect(partial.qardHasan.status).toBe('pending_shura_review');
+      expect(partial.qardHasan.shuraRequiredSignatures).toBe(5);
     }
 
     // Accounts Committee decision/disbursement must be blocked while only 4/5 have signed
-    const blockedDecisionRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/accounts-decision`, {
+    const blockedDecisionRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/accounts-decision`, {
       method: 'POST',
       headers: authHeaders('u-acct-1'),
       body: JSON.stringify({
         action: 'approve_allocate',
         settlementChannel: 'central_account',
-        fundingSource: 'monthly_contributions',
+        fundingSource: 'monthly_savings',
       }),
     });
     expect(blockedDecisionRes.status).toBe(409);
@@ -1020,7 +1020,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       makeSeat('u-shura-5', 'Shura Member 5', 'AC-S05')
     );
 
-    const fifthDeclineRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/shura-review`, {
+    const fifthDeclineRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-5'),
       body: JSON.stringify({
@@ -1029,14 +1029,14 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(fifthDeclineRes.status).toBe(200);
-    const declined = (await fifthDeclineRes.json()) as { loan: LoanRequest };
-    expect(declined.loan.status).toBe('shura_declined');
-    expect(declined.loan.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
-    expect(declined.loan.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
-    expect(declined.loan.shuraReviews).toHaveLength(5);
+    const declined = (await fifthDeclineRes.json()) as { qardHasan: QardHasanRequest };
+    expect(declined.qardHasan.status).toBe('shura_declined');
+    expect(declined.qardHasan.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
+    expect(declined.qardHasan.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
+    expect(declined.qardHasan.shuraReviews).toHaveLength(5);
 
     // Accounts Committee remains blocked after the 1 decline
-    const blockedDisburseRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/accounts-disburse`, {
+    const blockedDisburseRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/accounts-disburse`, {
       method: 'POST',
       headers: authHeaders('u-acct-1'),
       body: JSON.stringify({
@@ -1048,11 +1048,11 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(blockedDisburseRes.status).toBe(409);
 
     // Official signed document & PDF generation work for declined and approved states without exposing decliner identity
-    const docRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/signed-document`, {
+    const docRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/signed-document`, {
       headers: authHeaders('u-member-1'),
     });
     expect(docRes.status).toBe(200);
-    const { document } = (await docRes.json()) as { document: SignedLoanApplicationDocument };
+    const { document } = (await docRes.json()) as { document: SignedQardHasanApplicationDocument };
     expect(document.shuraRequiredSignatures).toBe(5);
     expect(document.shuraDeclineSummary?.declinedById).toBe('shura-confidential');
     expect(document.shuraDeclineSummary?.declinedByName).toBe('Shura Committee');
@@ -1060,28 +1060,28 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(document.shuraReviews.every((r) => r.memberCode === 'CONFIDENTIAL')).toBe(true);
     expect(document.installments).toHaveLength(5);
 
-    const seatRows = buildOfficialShuraSeatRows(document, declined.loan);
+    const seatRows = buildOfficialShuraSeatRows(document, declined.qardHasan);
     expect(seatRows).toHaveLength(5);
     expect(seatRows.every((r) => r.memberCode === 'CONFIDENTIAL')).toBe(true);
     expect(seatRows.filter((r) => r.status === 'approve')).toHaveLength(4);
     expect(seatRows.filter((r) => r.status === 'decline')).toHaveLength(1);
 
     // Non-borrower cannot appeal or dismiss
-    const blockedAppeal = await fetch(`${baseUrl}/api/loans/${created.loan.id}/appeal`, {
+    const blockedAppeal = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/appeal`, {
       method: 'POST',
       headers: authHeaders('u-member-2'),
       body: JSON.stringify({ appealNote: 'Unauthorized appeal attempt' }),
     });
     expect(blockedAppeal.status).toBe(403);
 
-    const blockedDismiss = await fetch(`${baseUrl}/api/loans/${created.loan.id}/acknowledge-dismiss`, {
+    const blockedDismiss = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/acknowledge-dismiss`, {
       method: 'POST',
       headers: authHeaders('u-member-2'),
     });
     expect(blockedDismiss.status).toBe(403);
 
     // Applicant appeals for reconsideration -> Round 2 pending_shura_review with appealNote preserved
-    const appealRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/appeal`, {
+    const appealRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/appeal`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({
@@ -1089,14 +1089,14 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       }),
     });
     expect(appealRes.status).toBe(200);
-    const appealed = (await appealRes.json()) as { loan: LoanRequest };
-    expect(appealed.loan.status).toBe('pending_shura_review');
-    expect(appealed.loan.shuraReviewRound).toBe(2);
-    expect(appealed.loan.appealNote).toContain('tuition invoice');
-    expect(appealed.loan.applicantDeclineResponse).toBe('appealed');
+    const appealed = (await appealRes.json()) as { qardHasan: QardHasanRequest };
+    expect(appealed.qardHasan.status).toBe('pending_shura_review');
+    expect(appealed.qardHasan.shuraReviewRound).toBe(2);
+    expect(appealed.qardHasan.appealNote).toContain('tuition invoice');
+    expect(appealed.qardHasan.applicantDeclineResponse).toBe('appealed');
 
     // Second decline -> applicant acknowledges & dismisses -> closed as rejected
-    const secondDeclineRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/shura-review`, {
+    const secondDeclineRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/shura-review`, {
       method: 'POST',
       headers: authHeaders('u-shura-1'),
       body: JSON.stringify({
@@ -1106,18 +1106,18 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     });
     expect(secondDeclineRes.status).toBe(200);
 
-    const dismissRes = await fetch(`${baseUrl}/api/loans/${created.loan.id}/acknowledge-dismiss`, {
+    const dismissRes = await fetch(`${baseUrl}/api/qard-hasan/${created.qardHasan.id}/acknowledge-dismiss`, {
       method: 'POST',
       headers: authHeaders('u-member-1'),
       body: JSON.stringify({ note: 'Understood, will reapply next month.' }),
     });
     expect(dismissRes.status).toBe(200);
-    const dismissed = (await dismissRes.json()) as { loan: LoanRequest };
-    expect(dismissed.loan.status).toBe('rejected');
-    expect(dismissed.loan.applicantDeclineResponse).toBe('acknowledged_dismissed');
+    const dismissed = (await dismissRes.json()) as { qardHasan: QardHasanRequest };
+    expect(dismissed.qardHasan.status).toBe('rejected');
+    expect(dismissed.qardHasan.applicantDeclineResponse).toBe('acknowledged_dismissed');
 
-    const { pdf, filename, totalPages } = await buildLoanSignedDossierPdf({
-      loan: declined.loan,
+    const { pdf, filename, totalPages } = await buildQardHasanSignedDossierPdf({
+      qardHasan: declined.qardHasan,
       docData: document,
       fundName: 'Amanah',
     });
@@ -1132,7 +1132,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     const dec2026 = new Date('2026-12-15T10:00:00.000Z');
     const jan2027 = new Date('2027-01-10T10:00:00.000Z');
 
-    const first = generateUniqueLoanApplicationId([], dec2026, {
+    const first = generateUniqueQardHasanApplicationId([], dec2026, {
       memberCode: 'AC001',
       projectStartDate: '2026-01-01',
     });
@@ -1149,22 +1149,22 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         applicationId: 'QH001-26L-001',
         requestedAt: '2026-12-15T10:00:00.000Z',
       },
-    ] as LoanRequest[];
+    ] as QardHasanRequest[];
 
-    const second = generateUniqueLoanApplicationId(existingWithPreProject, dec2026, {
+    const second = generateUniqueQardHasanApplicationId(existingWithPreProject, dec2026, {
       memberCode: 'AC-002',
       projectStartDate: '2026-01-01',
     });
     expect(second).toBe('QH002-26L-002');
 
-    const thirdNextYear = generateUniqueLoanApplicationId(
+    const thirdNextYear = generateUniqueQardHasanApplicationId(
       [
         ...existingWithPreProject,
         {
           id: 'qh-2026-002',
           applicationId: second,
           requestedAt: '2026-12-20T10:00:00.000Z',
-        } as LoanRequest,
+        } as QardHasanRequest,
       ],
       jan2027,
       {
@@ -1175,13 +1175,13 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
     expect(thirdNextYear).toBe('QH001-27A-003');
 
     // Keeps serial continuity when older QH{serial}Y{YYYY}M{MM}{code} records exist
-    const afterLegacyQh = generateUniqueLoanApplicationId(
+    const afterLegacyQh = generateUniqueQardHasanApplicationId(
       [
         {
           id: 'qh-old-fmt',
           applicationId: 'QH007Y2026M12AC005',
           requestedAt: '2026-12-15T10:00:00.000Z',
-        } as LoanRequest,
+        } as QardHasanRequest,
       ],
       dec2026,
       {
@@ -1197,7 +1197,7 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
       { id: 'u1', memberCode: 'AC-001' },
       { id: 'u2', memberCode: 'AC-002' },
     ];
-    const loans = [
+    const qardHasans = [
       {
         id: 'qh-2026-003',
         borrowerId: 'u1',
@@ -1206,8 +1206,8 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         requestedAt: '2026-12-10T10:00:00.000Z',
         signedApplicationJson: {
           applicationId: 'APP-QH-20261210-ABC123',
-          loanId: 'qh-2026-003',
-        } as SignedLoanApplicationDocument,
+          qardHasanId: 'qh-2026-003',
+        } as SignedQardHasanApplicationDocument,
       },
       {
         id: 'qh-2026-001',
@@ -1223,15 +1223,15 @@ describe('Qard Hasan Shura & Accounts Committee Workflow Integration', () => {
         requestedAt: '2026-12-05T10:00:00.000Z',
       },
       {
-        id: 'loan-fixture-1',
+        id: 'qard-hasan-fixture-1',
         borrowerId: 'u2',
         borrowerCode: 'AC-002',
         applicationId: 'APP-QH-P2P-1',
         requestedAt: '2026-12-06T10:00:00.000Z',
       },
-    ] as LoanRequest[];
+    ] as QardHasanRequest[];
 
-    const migrated = backfillLegacyLoanApplicationIds(loans, users, '2026-01-01');
+    const migrated = backfillLegacyQardHasanApplicationIds(qardHasans, users, '2026-01-01');
     expect(migrated[1].applicationId).toBe('QH001Y2026M12AC001');
     expect(migrated[2].applicationId).toMatch(/^QH002-26L-\d{3}$/);
     expect(migrated[0].applicationId).toMatch(/^QH001-26L-\d{3}$/);

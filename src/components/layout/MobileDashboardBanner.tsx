@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type {
   DashboardOverview,
   DashboardSectionId,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../../types/cooperative.ts';
 import {
@@ -21,7 +21,7 @@ import {
   AboutSecurityIcon,
   ActiveBorrowersIcon,
   CharterIcon,
-  ContributionIcon,
+  SavingIcon,
   ManagerDeskIcon,
   MeetingsIcon,
   QardHasanIcon,
@@ -60,9 +60,9 @@ interface MobileDashboardBannerProps {
   daysUntilMaturity: number;
   user: PublicUser;
   totalQueueCount: number;
-  thisMonthContribPct: number;
-  loanProgress: {
-    loan: LoanRequest;
+  thisMonthSavingPct: number;
+  qardHasanProgress: {
+    qardHasan: QardHasanRequest;
     progressPct: number;
     stageCaption: string;
   } | null;
@@ -178,8 +178,8 @@ export function MobileDashboardBanner({
   daysUntilMaturity,
   user,
   totalQueueCount,
-  thisMonthContribPct,
-  loanProgress,
+  thisMonthSavingPct,
+  qardHasanProgress,
   onOpenSheet,
   onNavigate,
 }: MobileDashboardBannerProps) {
@@ -322,9 +322,9 @@ export function MobileDashboardBanner({
         hue: 'teal',
         kicker: tDash('sheets.pulseTitle', { month: treasury.thisMonthKey }),
         kickerClass: 'text-teal-700 dark:text-teal-400 classic:text-[#c43c00]',
-        title: formatMoney(treasury.thisMonthContributionCollected, ccy),
+        title: formatMoney(treasury.thisMonthSavingCollected, ccy),
         isNumericTitle: true,
-        titleSuffix: `/ ${formatMoney(treasury.thisMonthContributionTarget, ccy)}`,
+        titleSuffix: `/ ${formatMoney(treasury.thisMonthSavingTarget, ccy)}`,
         subtitle: `${tDash('mobile.banner.clearedShort', {
           cleared: treasury.thisMonthClearanceClearedMembers,
           total: treasury.thisMonthClearanceTotalMembers,
@@ -333,7 +333,7 @@ export function MobileDashboardBanner({
         })}`,
         visual: {
           kind: 'ring',
-          pct: thisMonthContribPct,
+          pct: thisMonthSavingPct,
           strokeClass: 'stroke-teal-600 dark:stroke-teal-400 classic:stroke-[#f85606]',
           textClass: 'text-teal-800 dark:text-teal-300 classic:text-[#c43c00]',
         },
@@ -374,8 +374,8 @@ export function MobileDashboardBanner({
             ? tDash('mobile.banner.pendingApprovalsCount', { count: totalQueueCount })
             : tDash('mobile.banner.allQueuesCleared'),
         subtitle: tDash('mobile.banner.queuesBreakdown', {
-          deposits: treasury.pendingContributionsCount,
-          loans: treasury.pendingLoansReviewCount + treasury.pendingVotesCount,
+          deposits: treasury.pendingSavingsCount,
+          qardHasans: treasury.pendingQardHasansReviewCount + treasury.pendingVotesCount,
           kyc: treasury.pendingMembersCount,
         }),
         visual: {
@@ -387,46 +387,46 @@ export function MobileDashboardBanner({
         onClick: () =>
           totalQueueCount > 0 ? onOpenSheet('queues') : onNavigate('committee-desk'),
       });
-    } else if (personal.dueContributionAmount > 0) {
+    } else if (personal.dueSavingAmount > 0) {
       list.push({
         id: 'member-due-reminder',
         hue: 'amber',
         kicker: tDash('mobile.banner.monthlyDuesReminder'),
         kickerClass: 'text-amber-700 dark:text-amber-400 classic:text-[#c43c00]',
-        title: formatMoney(personal.dueContributionAmount, ccy),
+        title: formatMoney(personal.dueSavingAmount, ccy),
         isNumericTitle: true,
         titleSuffix: tDash('mobile.banner.dueNowSuffix'),
         subtitle: tDash('mobile.banner.monthsDeadlineMeta', {
-          months: personal.dueContributionMonths,
-          date: formatShortDate(personal.nextContributionDeadline),
+          months: personal.dueSavingMonths,
+          date: formatShortDate(personal.nextSavingDeadline),
         }),
         visual: {
           kind: 'icon',
-          Icon: ContributionIcon,
+          Icon: SavingIcon,
           boxClass: ICON_BOX_AMBER,
           iconClass: ICON_CLASS_AMBER,
         },
-        onClick: () => onNavigate('monthly-contribution'),
+        onClick: () => onNavigate('monthly-savings'),
       });
-    } else if (loanProgress) {
+    } else if (qardHasanProgress) {
       list.push({
-        id: 'member-loan-progress',
+        id: 'member-qard-hasan-progress',
         hue: 'sky',
-        kicker: `${tDash('alerts.activeLoanRequest')} · ${loanProgress.loan.id}`,
+        kicker: `${tDash('alerts.activeQardHasanRequest')} · ${qardHasanProgress.qardHasan.id}`,
         kickerClass: 'text-sky-700 dark:text-sky-400 classic:text-[#c43c00]',
-        title: formatMoney(loanProgress.loan.amount, ccy),
+        title: formatMoney(qardHasanProgress.qardHasan.amount, ccy),
         isNumericTitle: true,
-        subtitle: loanProgress.stageCaption,
+        subtitle: qardHasanProgress.stageCaption,
         isProseSubtitle: true,
         visual: {
           kind: 'ring',
-          pct: loanProgress.progressPct,
+          pct: qardHasanProgress.progressPct,
           strokeClass: 'stroke-sky-600 dark:stroke-sky-400 classic:stroke-[#f85606]',
           textClass: 'text-sky-800 dark:text-sky-300 classic:text-[#c43c00]',
         },
         onClick: () =>
           onNavigate(
-            loanProgress.loan.status === 'pending_vote' ? 'voting' : 'qard-hasan'
+            qardHasanProgress.qardHasan.status === 'pending_vote' ? 'voting' : 'qard-hasan'
           ),
       });
     } else {
@@ -435,10 +435,10 @@ export function MobileDashboardBanner({
         hue: 'teal',
         kicker: `${tDash('mobile.banner.yourStanding')} · ${user.memberCode}`,
         kickerClass: 'text-teal-700 dark:text-teal-400 classic:text-[#c43c00]',
-        title: formatMoney(personal.totalContributed, ccy),
+        title: formatMoney(personal.totalSaved, ccy),
         isNumericTitle: true,
         subtitle: tDash('mobile.banner.depositsVerifiedZeroDue', {
-          count: personal.approvedContributionsCount,
+          count: personal.approvedSavingsCount,
         }),
         visual: {
           kind: 'icon',
@@ -460,7 +460,7 @@ export function MobileDashboardBanner({
         kickerClass: 'text-amber-700 dark:text-amber-400 classic:text-[#c43c00]',
         title: tDash('mobile.banner.activeBallotsCount', { count: totalOpenBallots }),
         subtitle: tDash('mobile.banner.ballotsBreakdown', {
-          loans: treasury.pendingVotesCount,
+          qardHasans: treasury.pendingVotesCount,
           polls: treasury.openDecisionPollsCount,
         }),
         visual: {
@@ -525,34 +525,34 @@ export function MobileDashboardBanner({
     config.maturityDate,
     daysUntilMaturity,
     isAdmin,
-    loanProgress,
+    qardHasanProgress,
     locale,
     onNavigate,
     onOpenSheet,
-    personal.approvedContributionsCount,
-    personal.dueContributionAmount,
-    personal.dueContributionMonths,
-    personal.nextContributionDeadline,
-    personal.totalContributed,
+    personal.approvedSavingsCount,
+    personal.dueSavingAmount,
+    personal.dueSavingMonths,
+    personal.nextSavingDeadline,
+    personal.totalSaved,
     phase,
     tCommon,
     tDash,
     tLife,
-    thisMonthContribPct,
+    thisMonthSavingPct,
     todayCalendar,
     totalQueueCount,
     treasury.activeBorrowers.length,
     treasury.activeMembersCount,
     treasury.availableLiquidity,
     treasury.openDecisionPollsCount,
-    treasury.pendingContributionsCount,
-    treasury.pendingLoansReviewCount,
+    treasury.pendingSavingsCount,
+    treasury.pendingQardHasansReviewCount,
     treasury.pendingMembersCount,
     treasury.pendingVotesCount,
     treasury.thisMonthClearanceClearedMembers,
     treasury.thisMonthClearanceTotalMembers,
-    treasury.thisMonthContributionCollected,
-    treasury.thisMonthContributionTarget,
+    treasury.thisMonthSavingCollected,
+    treasury.thisMonthSavingTarget,
     treasury.thisMonthDueRemaining,
     treasury.thisMonthKey,
     treasury.upcomingMeetingsCount,

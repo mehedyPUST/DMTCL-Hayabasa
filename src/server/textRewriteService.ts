@@ -357,7 +357,7 @@ const CONTEXT_GUIDANCE: Record<AiRewriteContext, string> = {
     'an official cooperative meeting title and agenda scheduled by a Fund Manager for all cooperative members. Make the title clear and format the agenda as crisp, actionable points.',
   notice:
     'an official Cooperative Notice Board announcement published by governance leadership. Ensure clarity, trustworthiness, and clear dates/obligations.',
-  loan_purpose:
+  qard_hasan_purpose:
     'a Qard Hasan (interest-free cooperative loan) application purpose and supporting review note. Keep it dignified, transparent, factual, and respectful for peer review and supermajority member voting without inventing financial claims.',
   poll:
     'a cooperative Decision Opinion Poll title and background description so voting members clearly understand the choice, charter impact, and decision scope.',

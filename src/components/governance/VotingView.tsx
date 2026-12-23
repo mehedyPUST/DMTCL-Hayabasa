@@ -24,7 +24,7 @@ import type {
   DecisionPoll,
   FundConfig,
   HalalProject,
-  LoanRequest,
+  QardHasanRequest,
   PollAudience,
   PollBallotMode,
   PublicUser,
@@ -40,7 +40,7 @@ import { StatusText } from '../layout/StatusText.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
 
 interface VotingViewProps {
-  loans: LoanRequest[];
+  qardHasans: QardHasanRequest[];
   projects: HalalProject[];
   polls?: DecisionPoll[];
   availableLiquidity?: number;
@@ -53,7 +53,7 @@ interface VotingViewProps {
   onViewMemberProfile?: (userId: string) => void;
 }
 
-type CategoryFilter = 'all' | 'loans' | 'polls' | 'investments';
+type CategoryFilter = 'all' | 'qardHasans' | 'polls' | 'investments';
 type StatusView = 'active' | 'needs_vote' | 'completed';
 
 interface CountdownProps {
@@ -99,7 +99,7 @@ const INPUT_BASE =
   'w-full min-h-[44px] sm:min-h-[38px] px-3 py-2 text-[13px] rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600/60 transition-colors';
 
 export function VotingView({
-  loans,
+  qardHasans,
   projects,
   polls = [],
   availableLiquidity,
@@ -121,9 +121,9 @@ export function VotingView({
   const isStaff = isAdmin || isCommitteeStaff;
   const isVerifiedMember = user.status === 'active';
   const canCastBallot = isVerifiedMember && !isAdmin;
-  const canCastLoanBallot = isVerifiedMember && !isAdmin && isShuraMember;
+  const canCastQardHasanBallot = isVerifiedMember && !isAdmin && isShuraMember;
   const canCreatePoll = isVerifiedMember && !isAdmin && isShuraMember;
-  const canSeeLoanSection = isShuraMember || isAdmin;
+  const canSeeQardHasanSection = isShuraMember || isAdmin;
 
   const formatCategory = (cat: DecisionPoll['category']) => {
     if (cat === 'policy') return t('catPolicy');
@@ -202,7 +202,7 @@ export function VotingView({
     setExpandedAdminLedgers((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function handleLoanVote(loanId: string, decision: 'upvote' | 'downvote') {
+  function handleQardHasanVote(qardHasanId: string, decision: 'upvote' | 'downvote') {
     if (isAdmin) {
       setModal({
         mode: 'notice',
@@ -221,8 +221,8 @@ export function VotingView({
       });
       return;
     }
-    const loan = loans.find((l) => l.id === loanId);
-    if (loan?.voteDeadlineAt && new Date(loan.voteDeadlineAt).getTime() < Date.now()) {
+    const qardHasan = qardHasans.find((l) => l.id === qardHasanId);
+    if (qardHasan?.voteDeadlineAt && new Date(qardHasan.voteDeadlineAt).getTime() < Date.now()) {
       setModal({
         mode: 'notice',
         tone: 'amber',
@@ -231,7 +231,7 @@ export function VotingView({
       });
       return;
     }
-    const isChange = Boolean(loan?.votes.some((v) => v.isSelf || v.voterId === user.id));
+    const isChange = Boolean(qardHasan?.votes.some((v) => v.isSelf || v.voterId === user.id));
     const choiceLabel = decision === 'upvote' ? t('upvote') : t('downvote');
     setModal({
       mode: 'confirm',
@@ -241,15 +241,15 @@ export function VotingView({
         : t('castSecretBallotTitle', { choice: choiceLabel }),
       description: isChange ? t('changeBallotDesc') : t('castBallotDesc'),
       details: [
-        { label: t('detailLoanId'), value: loanId },
-        ...(loan
+        { label: t('detailQardHasanId'), value: qardHasanId },
+        ...(qardHasan
           ? [
-              { label: t('detailApplicant'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-              { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
-              { label: t('detailPurpose'), value: loan.purpose },
+              { label: t('detailApplicant'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+              { label: t('detailAmount'), value: formatMoney(qardHasan.amount, ccy) },
+              { label: t('detailPurpose'), value: qardHasan.purpose },
               {
                 label: t('detailRepayment'),
-                value: `${loan.installmentMonths} × ${formatMoney(loan.monthlyInstallment, ccy)}`,
+                value: `${qardHasan.installmentMonths} × ${formatMoney(qardHasan.monthlyInstallment, ccy)}`,
               },
             ]
           : []),
@@ -263,16 +263,16 @@ export function VotingView({
           ? t('confirmUpvote')
           : t('confirmDownvote'),
       run: async () => {
-        setBusyId(loanId);
+        setBusyId(qardHasanId);
         try {
-          await api.voteLoan(loanId, decision, comments[loanId]);
+          await api.voteQardHasan(qardHasanId, decision, comments[qardHasanId]);
           setModal(null);
           await onRefresh();
           toast.success(
             isChange ? t('ballotUpdatedTitle') : t('secretBallotRecordedTitle'),
             isChange
-              ? t('ballotUpdatedDesc', { loanId, choice: choiceLabel })
-              : t('ballotRecordedDesc', { loanId, choice: choiceLabel })
+              ? t('ballotUpdatedDesc', { qardHasanId, choice: choiceLabel })
+              : t('ballotRecordedDesc', { qardHasanId, choice: choiceLabel })
           );
         } catch (err) {
           setModal({
@@ -288,27 +288,27 @@ export function VotingView({
     });
   }
 
-  function handleExtendDeadline(loanId: string) {
+  function handleExtendDeadline(qardHasanId: string) {
     setModal({
       mode: 'confirm',
       tone: 'amber',
       title: t('extendDeadlineTitle'),
       description: t('extendDeadlineDesc'),
-      details: [{ label: t('detailLoanId'), value: loanId }],
+      details: [{ label: t('detailQardHasanId'), value: qardHasanId }],
       inputLabel: t('additionalHoursLabel'),
       inputPlaceholder: t('additionalHoursPlaceholder'),
       inputRequired: true,
       confirmLabel: t('extendDeadlineBtn'),
       run: async (hoursInput) => {
         const hours = Math.min(720, Math.max(1, Math.round(Number(hoursInput) || 24)));
-        setBusyId(`extend-${loanId}`);
+        setBusyId(`extend-${qardHasanId}`);
         try {
-          await api.extendLoanVoteDeadline(loanId, hours);
+          await api.extendQardHasanVoteDeadline(qardHasanId, hours);
           setModal(null);
           await onRefresh();
           toast.success(
             t('deadlineExtendedTitle'),
-            t('deadlineExtendedDesc', { loanId, hours })
+            t('deadlineExtendedDesc', { qardHasanId, hours })
           );
         } catch (err) {
           setModal({
@@ -324,33 +324,33 @@ export function VotingView({
     });
   }
 
-  function handleRevealLoanVote(loanId: string) {
+  function handleRevealQardHasanVote(qardHasanId: string) {
     setModal({
       mode: 'confirm',
       tone: 'amber',
-      title: t('revealLoanTitle'),
-      description: t('revealLoanDesc'),
-      details: [{ label: t('detailLoanId'), value: loanId }],
+      title: t('revealQardHasanTitle'),
+      description: t('revealQardHasanDesc'),
+      details: [{ label: t('detailQardHasanId'), value: qardHasanId }],
       confirmLabel: t('stopRevealBtn'),
       run: async () => {
-        setBusyId(`reveal-${loanId}`);
+        setBusyId(`reveal-${qardHasanId}`);
         try {
-          const res = await api.revealLoanVote(loanId);
+          const res = await api.revealQardHasanVote(qardHasanId);
           setModal(null);
           await onRefresh();
-          const statusDisplay = tStatus.has(res.loan.status as never)
-            ? tStatus(res.loan.status as never)
-            : res.loan.status.replace(/_/g, ' ');
+          const statusDisplay = tStatus.has(res.qardHasan.status as never)
+            ? tStatus(res.qardHasan.status as never)
+            : res.qardHasan.status.replace(/_/g, ' ');
           toast.success(
             t('ballotRevealedTitle'),
-            t('ballotRevealedDesc', { loanId, status: statusDisplay })
+            t('ballotRevealedDesc', { qardHasanId, status: statusDisplay })
           );
         } catch (err) {
           setModal({
             mode: 'notice',
             tone: 'red',
             title: t('revealFailedTitle'),
-            description: err instanceof Error ? err.message : t('revealLoanFailedDesc'),
+            description: err instanceof Error ? err.message : t('revealQardHasanFailedDesc'),
           });
         } finally {
           setBusyId(null);
@@ -621,19 +621,19 @@ export function VotingView({
     });
   }
 
-  function handleDisburse(loanId: string) {
-    const loan = loans.find((l) => l.id === loanId);
+  function handleDisburse(qardHasanId: string) {
+    const qardHasan = qardHasans.find((l) => l.id === qardHasanId);
     setModal({
       mode: 'confirm',
       tone: 'emerald',
       title: t('disburseTitle'),
       description: t('disburseDesc'),
       details: [
-        { label: t('detailLoanId'), value: loanId },
-        ...(loan
+        { label: t('detailQardHasanId'), value: qardHasanId },
+        ...(qardHasan
           ? [
-              { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-              { label: t('detailPrincipal'), value: formatMoney(loan.amount, ccy) },
+              { label: t('detailBorrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+              { label: t('detailPrincipal'), value: formatMoney(qardHasan.amount, ccy) },
             ]
           : []),
       ],
@@ -642,10 +642,10 @@ export function VotingView({
       inputPlaceholder: t('disburseTxPlaceholder'),
       inputRequired: false,
       run: async (txInput) => {
-        setBusyId(loanId);
+        setBusyId(qardHasanId);
         try {
-          await api.disburseLoan(
-            loanId,
+          await api.disburseQardHasan(
+            qardHasanId,
             txInput.trim() ? { transactionNumber: txInput.trim() } : undefined
           );
           await onRefresh();
@@ -653,7 +653,7 @@ export function VotingView({
             mode: 'notice',
             tone: 'emerald',
             title: t('disbursedTitle'),
-            description: t('disbursedDesc', { loanId }),
+            description: t('disbursedDesc', { qardHasanId }),
           });
         } catch (err) {
           setModal({
@@ -672,16 +672,16 @@ export function VotingView({
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const {
-    allOpenLoans,
+    allOpenQardHasans,
     allOpenPolls,
     allOpenProjects,
-    closedLoans,
+    closedQardHasans,
     closedPolls,
     closedProjects,
-    filteredOpenLoans,
+    filteredOpenQardHasans,
     filteredOpenPolls,
     filteredOpenProjects,
-    filteredClosedLoans,
+    filteredClosedQardHasans,
     filteredClosedPolls,
     filteredClosedProjects,
     totalOpenCount,
@@ -694,16 +694,16 @@ export function VotingView({
       return parts.some((p) => (p ? p.toLowerCase().includes(normalizedQuery) : false));
     };
 
-    const openLoansRaw = canSeeLoanSection
-      ? loans.filter(
+    const openQardHasansRaw = canSeeQardHasanSection
+      ? qardHasans.filter(
           (l) => l.status === 'pending_vote' || l.status === 'approved_pending_disbursement'
         )
       : [];
     const openPollsRaw = polls.filter((p) => p.status === 'open');
     const openProjectsRaw = projects.filter((p) => p.votingStatus === 'open');
 
-    const closedLoansRaw = canSeeLoanSection
-      ? loans.filter(
+    const closedQardHasansRaw = canSeeQardHasanSection
+      ? qardHasans.filter(
           (l) =>
             l.status !== 'pending_vote' &&
             l.status !== 'approved_pending_disbursement' &&
@@ -713,9 +713,9 @@ export function VotingView({
     const closedPollsRaw = polls.filter((p) => p.status !== 'open');
     const closedProjectsRaw = projects.filter((p) => p.votingStatus !== 'open');
 
-    const needsVoteLoan = (l: LoanRequest) => {
+    const needsVoteQardHasan = (l: QardHasanRequest) => {
       if (isAdmin) return l.status === 'pending_vote' && !l.voteResultRevealed;
-      if (!canCastLoanBallot) return false;
+      if (!canCastQardHasanBallot) return false;
       const expired = Boolean(l.voteDeadlineAt && new Date(l.voteDeadlineAt).getTime() < nowTick);
       const voted = l.votes.some((v) => v.isSelf || v.voterId === user.id);
       return l.status === 'pending_vote' && !l.voteResultRevealed && !expired && !voted;
@@ -734,10 +734,10 @@ export function VotingView({
       return p.votingStatus === 'open' && !p.voteResultRevealed && canCastBallot && !voted;
     };
 
-    const fOpenLoans = openLoansRaw.filter(
+    const fOpenQardHasans = openQardHasansRaw.filter(
       (l) =>
         matches([l.applicationId, l.id, l.borrowerName, l.borrowerCode, l.purpose]) &&
-        (statusView !== 'needs_vote' || needsVoteLoan(l))
+        (statusView !== 'needs_vote' || needsVoteQardHasan(l))
     );
     const fOpenPolls = openPollsRaw.filter(
       (p) =>
@@ -750,7 +750,7 @@ export function VotingView({
         (statusView !== 'needs_vote' || needsVoteProject(p))
     );
 
-    const fClosedLoans = closedLoansRaw.filter((l) =>
+    const fClosedQardHasans = closedQardHasansRaw.filter((l) =>
       matches([l.applicationId, l.id, l.borrowerName, l.borrowerCode, l.purpose])
     );
     const fClosedPolls = closedPollsRaw.filter((p) =>
@@ -761,41 +761,41 @@ export function VotingView({
     );
 
     const actionCount =
-      openLoansRaw.filter(needsVoteLoan).length +
+      openQardHasansRaw.filter(needsVoteQardHasan).length +
       openPollsRaw.filter(needsVotePoll).length +
       openProjectsRaw.filter(needsVoteProject).length;
 
     const votesSum =
-      openLoansRaw.reduce((acc, l) => acc + (l.totalVotesCast ?? l.votes.length), 0) +
+      openQardHasansRaw.reduce((acc, l) => acc + (l.totalVotesCast ?? l.votes.length), 0) +
       openPollsRaw.reduce((acc, p) => acc + (p.totalVotesCast ?? p.votes.length), 0) +
       openProjectsRaw.reduce((acc, p) => acc + (p.totalVotesCast ?? p.votes.length), 0);
 
     return {
-      allOpenLoans: openLoansRaw,
+      allOpenQardHasans: openQardHasansRaw,
       allOpenPolls: openPollsRaw,
       allOpenProjects: openProjectsRaw,
-      closedLoans: closedLoansRaw,
+      closedQardHasans: closedQardHasansRaw,
       closedPolls: closedPollsRaw,
       closedProjects: closedProjectsRaw,
-      filteredOpenLoans: fOpenLoans,
+      filteredOpenQardHasans: fOpenQardHasans,
       filteredOpenPolls: fOpenPolls,
       filteredOpenProjects: fOpenProjects,
-      filteredClosedLoans: fClosedLoans,
+      filteredClosedQardHasans: fClosedQardHasans,
       filteredClosedPolls: fClosedPolls,
       filteredClosedProjects: fClosedProjects,
-      totalOpenCount: openLoansRaw.length + openPollsRaw.length + openProjectsRaw.length,
+      totalOpenCount: openQardHasansRaw.length + openPollsRaw.length + openProjectsRaw.length,
       totalCompletedCount:
-        closedLoansRaw.length + closedPollsRaw.length + closedProjectsRaw.length,
+        closedQardHasansRaw.length + closedPollsRaw.length + closedProjectsRaw.length,
       actionNeededCount: actionCount,
       totalVotesCastOpen: votesSum,
     };
   }, [
-    loans,
+    qardHasans,
     polls,
     projects,
-    canSeeLoanSection,
+    canSeeQardHasanSection,
     canCastBallot,
-    canCastLoanBallot,
+    canCastQardHasanBallot,
     isAdmin,
     normalizedQuery,
     statusView,
@@ -803,18 +803,18 @@ export function VotingView({
     user.id,
   ]);
 
-  const showLoans =
-    canSeeLoanSection && (categoryFilter === 'all' || categoryFilter === 'loans');
+  const showQardHasans =
+    canSeeQardHasanSection && (categoryFilter === 'all' || categoryFilter === 'qardHasans');
   const showPolls = categoryFilter === 'all' || categoryFilter === 'polls';
   const showInvestments = categoryFilter === 'all' || categoryFilter === 'investments';
 
   const visibleActiveCount =
-    (showLoans ? filteredOpenLoans.length : 0) +
+    (showQardHasans ? filteredOpenQardHasans.length : 0) +
     (showPolls ? filteredOpenPolls.length : 0) +
     (showInvestments ? filteredOpenProjects.length : 0);
 
   const visibleArchiveCount =
-    (showLoans ? filteredClosedLoans.length : 0) +
+    (showQardHasans ? filteredClosedQardHasans.length : 0) +
     (showPolls ? filteredClosedPolls.length : 0) +
     (showInvestments ? filteredClosedProjects.length : 0);
 
@@ -828,11 +828,11 @@ export function VotingView({
 
   const categoryTabs: Array<{ id: CategoryFilter; label: string }> = [
     { id: 'all', label: t('tabAll') },
-    ...(canSeeLoanSection
+    ...(canSeeQardHasanSection
       ? [
           {
-            id: 'loans' as const,
-            label: t('tabLoansCount', { count: allOpenLoans.length }),
+            id: 'qardHasans' as const,
+            label: t('tabQardHasansCount', { count: allOpenQardHasans.length }),
           },
         ]
       : []),
@@ -1208,7 +1208,7 @@ export function VotingView({
             {categoryTabs.map((tab) => {
               const active = categoryFilter === tab.id;
               const activeTextClass =
-                tab.id === 'loans'
+                tab.id === 'qardHasans'
                   ? 'text-amber-700 dark:text-amber-300'
                   : tab.id === 'polls'
                     ? 'text-violet-700 dark:text-violet-300'
@@ -1216,7 +1216,7 @@ export function VotingView({
                       ? 'text-teal-700 dark:text-teal-300'
                       : 'text-emerald-800 dark:text-emerald-300';
               const activeRingClass =
-                tab.id === 'loans'
+                tab.id === 'qardHasans'
                   ? 'ring-amber-500/30'
                   : tab.id === 'polls'
                     ? 'ring-violet-500/30'
@@ -1333,58 +1333,58 @@ export function VotingView({
           ) : (
             <div className="space-y-7">
               {/* Section 1: Qard Hasan Loan Ballots (Shura & Admin) */}
-              {showLoans && (statusView === 'active' || filteredOpenLoans.length > 0) && (
+              {showQardHasans && (statusView === 'active' || filteredOpenQardHasans.length > 0) && (
                 <section className="space-y-3">
                   <div className="flex items-center justify-between border-b border-amber-200/70 dark:border-amber-900/40 pb-2">
                     <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                      {t('loanVotingHeading')}
+                      {t('qardHasanVotingHeading')}
                     </h3>
                     <span className="text-xs text-amber-700/80 dark:text-amber-300/80 font-mono tabular-nums font-medium">
-                      {t('activeCount', { count: filteredOpenLoans.length })}
+                      {t('activeCount', { count: filteredOpenQardHasans.length })}
                     </span>
                   </div>
 
-                  {filteredOpenLoans.length === 0 ? (
+                  {filteredOpenQardHasans.length === 0 ? (
                     <div className={`${SURFACE_CARD} p-8 text-center text-xs text-slate-500 dark:text-slate-400`}>
-                      {t('emptyLoans')}
+                      {t('emptyQardHasans')}
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      {filteredOpenLoans.map((loan) => {
-                        const isRevealed = Boolean(loan.voteResultRevealed);
+                      {filteredOpenQardHasans.map((qardHasan) => {
+                        const isRevealed = Boolean(qardHasan.voteResultRevealed);
                         const canSeeTally = isRevealed || isAdmin;
                         const approveCount =
-                          loan.approveCount ??
-                          loan.votes.filter((v) => v.decision === 'approve').length;
+                          qardHasan.approveCount ??
+                          qardHasan.votes.filter((v) => v.decision === 'approve').length;
                         const rejectCount =
-                          loan.rejectCount ??
-                          loan.votes.filter((v) => v.decision === 'reject').length;
-                        const totalCast = loan.totalVotesCast ?? loan.votes.length;
-                        const remainingNeeded = Math.max(0, loan.requiredApprovals - approveCount);
+                          qardHasan.rejectCount ??
+                          qardHasan.votes.filter((v) => v.decision === 'reject').length;
+                        const totalCast = qardHasan.totalVotesCast ?? qardHasan.votes.length;
+                        const remainingNeeded = Math.max(0, qardHasan.requiredApprovals - approveCount);
                         const progressPct = Math.min(
                           100,
-                          Math.round((approveCount / Math.max(1, loan.requiredApprovals)) * 100)
+                          Math.round((approveCount / Math.max(1, qardHasan.requiredApprovals)) * 100)
                         );
                         const castProgressPct = Math.min(
                           100,
-                          Math.round((totalCast / Math.max(1, loan.totalEligibleVoters)) * 100)
+                          Math.round((totalCast / Math.max(1, qardHasan.totalEligibleVoters)) * 100)
                         );
-                        const myVote = loan.votes.find((v) => v.isSelf || v.voterId === user.id);
-                        const adminLedger = loan.adminVoteLedger || [];
-                        const ledgerExpanded = Boolean(expandedAdminLedgers[loan.id]);
+                        const myVote = qardHasan.votes.find((v) => v.isSelf || v.voterId === user.id);
+                        const adminLedger = qardHasan.adminVoteLedger || [];
+                        const ledgerExpanded = Boolean(expandedAdminLedgers[qardHasan.id]);
                         const deadlinePassed = Boolean(
-                          loan.voteDeadlineAt && new Date(loan.voteDeadlineAt).getTime() < nowTick
+                          qardHasan.voteDeadlineAt && new Date(qardHasan.voteDeadlineAt).getTime() < nowTick
                         );
                         const votingOpen =
-                          loan.status === 'pending_vote' && !isRevealed && !deadlinePassed;
+                          qardHasan.status === 'pending_vote' && !isRevealed && !deadlinePassed;
 
                         return (
                           <article
-                            key={loan.id}
+                            key={qardHasan.id}
                             className={`${
                               votingOpen
                                 ? 'amanah-card-amber'
-                                : isRevealed || loan.status === 'approved_pending_disbursement'
+                                : isRevealed || qardHasan.status === 'approved_pending_disbursement'
                                   ? 'amanah-card-emerald'
                                   : 'amanah-card-slate'
                             } backdrop-blur-xl border ring-1 ring-inset ring-white/75 dark:ring-white/[0.04] rounded-2xl p-5 sm:p-6 space-y-5 transition-all duration-200`}
@@ -1394,13 +1394,13 @@ export function VotingView({
                               <div className="space-y-3 min-w-0">
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                                   <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
-                                    {loan.applicationId || loan.id}
+                                    {qardHasan.applicationId || qardHasan.id}
                                   </span>
                                   <span aria-hidden="true">·</span>
-                                  <span>{t('requestedAt', { date: formatDateTime(loan.requestedAt) })}</span>
+                                  <span>{t('requestedAt', { date: formatDateTime(qardHasan.requestedAt) })}</span>
                                   <span aria-hidden="true">·</span>
-                                  <StatusText status={loan.status} />
-                                  {!isRevealed && loan.status === 'pending_vote' && (
+                                  <StatusText status={qardHasan.status} />
+                                  {!isRevealed && qardHasan.status === 'pending_vote' && (
                                     <>
                                       <span aria-hidden="true">·</span>
                                       <span
@@ -1425,25 +1425,25 @@ export function VotingView({
                                   {onViewMemberProfile ? (
                                     <button
                                       type="button"
-                                      onClick={() => onViewMemberProfile(loan.borrowerId)}
+                                      onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                                       className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
                                     >
-                                      {loan.borrowerName}
+                                      {qardHasan.borrowerName}
                                     </button>
                                   ) : (
-                                    loan.borrowerName
+                                    qardHasan.borrowerName
                                   )}{' '}
                                   <span className="text-slate-500 dark:text-slate-400 font-normal">
-                                    ({loan.borrowerCode})
+                                    ({qardHasan.borrowerCode})
                                   </span>
                                   <span className="mx-2 text-slate-300 dark:text-slate-600">·</span>
                                   <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                                    {formatMoney(loan.amount, ccy)}
+                                    {formatMoney(qardHasan.amount, ccy)}
                                   </span>
                                 </h4>
 
                                 <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-w-2xl">
-                                  {loan.purpose}
+                                  {qardHasan.purpose}
                                 </p>
 
                                 {/* Compact Hairline Key-Value Brief */}
@@ -1453,7 +1453,7 @@ export function VotingView({
                                       {t('scheduleLabel')}
                                     </dt>
                                     <dd className="font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
-                                      {loan.installmentMonths} × {formatMoney(loan.monthlyInstallment, ccy)}
+                                      {qardHasan.installmentMonths} × {formatMoney(qardHasan.monthlyInstallment, ccy)}
                                     </dd>
                                   </div>
                                   <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100/80 dark:border-[#123342]/50">
@@ -1461,9 +1461,9 @@ export function VotingView({
                                       {t('eligibilitySnapshotLabel')}
                                     </dt>
                                     <dd className="text-right font-medium text-slate-900 dark:text-slate-100 truncate">
-                                      {loan.eligibilitySnapshot?.eligible
+                                      {qardHasan.eligibilitySnapshot?.eligible
                                         ? t('eligibleAtApplication')
-                                        : loan.eligibilitySnapshot?.reasons?.[0] || t('recordedFallback')}
+                                        : qardHasan.eligibilitySnapshot?.reasons?.[0] || t('recordedFallback')}
                                     </dd>
                                   </div>
                                 </dl>
@@ -1471,7 +1471,7 @@ export function VotingView({
 
                               {/* Right: Tally & Staff Action Rail */}
                               <aside className="lg:border-l border-t lg:border-t-0 border-slate-200/80 dark:border-[#123342]/80 pt-4 lg:pt-0 lg:pl-6 space-y-3">
-                                {loan.status === 'pending_vote' && !isRevealed && (
+                                {qardHasan.status === 'pending_vote' && !isRevealed && (
                                   <div className="flex items-center justify-between gap-2 text-xs pb-2.5 border-b border-slate-100 dark:border-[#123342]/70">
                                     <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                                       <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
@@ -1484,7 +1484,7 @@ export function VotingView({
                                           : 'text-slate-900 dark:text-white'
                                       }`}
                                     >
-                                      <VoteDeadlineCountdown deadlineIso={loan.voteDeadlineAt} />
+                                      <VoteDeadlineCountdown deadlineIso={qardHasan.voteDeadlineAt} />
                                     </span>
                                   </div>
                                 )}
@@ -1498,7 +1498,7 @@ export function VotingView({
                                       <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                                         {t('upvotesProgress', {
                                           count: approveCount,
-                                          required: loan.requiredApprovals,
+                                          required: qardHasan.requiredApprovals,
                                         })}
                                       </span>
                                     </div>
@@ -1522,10 +1522,10 @@ export function VotingView({
                                         {remainingNeeded > 0
                                           ? t('castOfActive', {
                                               cast: totalCast,
-                                              eligible: loan.totalEligibleVoters,
+                                              eligible: qardHasan.totalEligibleVoters,
                                             })
                                           : t('quorumMetActive', {
-                                              eligible: loan.totalEligibleVoters,
+                                              eligible: qardHasan.totalEligibleVoters,
                                             })}
                                       </span>
                                     </div>
@@ -1541,7 +1541,7 @@ export function VotingView({
                                         {t('ballotsCastLabel')}
                                       </span>
                                       <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                                        {totalCast} / {loan.totalEligibleVoters}
+                                        {totalCast} / {qardHasan.totalEligibleVoters}
                                       </span>
                                     </div>
                                     <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#01141C] overflow-hidden">
@@ -1556,30 +1556,30 @@ export function VotingView({
                                   </div>
                                 )}
 
-                                {isStaff && loan.status === 'pending_vote' && !isRevealed && (
+                                {isStaff && qardHasan.status === 'pending_vote' && !isRevealed && (
                                   <div className="space-y-2 pt-1">
                                     <button
                                       type="button"
-                                      disabled={busyId === `extend-${loan.id}`}
-                                      onClick={() => handleExtendDeadline(loan.id)}
+                                      disabled={busyId === `extend-${qardHasan.id}`}
+                                      onClick={() => handleExtendDeadline(qardHasan.id)}
                                       className="w-full min-h-[42px] sm:min-h-[36px] px-3 py-2 rounded-xl border border-slate-200 dark:border-[#163948] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#052735] text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                                     >
                                       <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                                       <span>
-                                        {busyId === `extend-${loan.id}`
+                                        {busyId === `extend-${qardHasan.id}`
                                           ? t('extending')
                                           : t('extendDeadlineBtn')}
                                       </span>
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={busyId === `reveal-${loan.id}`}
-                                      onClick={() => void handleRevealLoanVote(loan.id)}
+                                      disabled={busyId === `reveal-${qardHasan.id}`}
+                                      onClick={() => void handleRevealQardHasanVote(qardHasan.id)}
                                       className="w-full min-h-[42px] sm:min-h-[36px] px-3 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                                     >
                                       <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                                       <span>
-                                        {busyId === `reveal-${loan.id}`
+                                        {busyId === `reveal-${qardHasan.id}`
                                           ? t('revealingResult')
                                           : t('stopVotingRevealResult')}
                                       </span>
@@ -1594,7 +1594,7 @@ export function VotingView({
                               <div className="pt-3 border-t border-slate-100 dark:border-[#123342]/70 space-y-2.5">
                                 <button
                                   type="button"
-                                  onClick={() => toggleAdminLedger(loan.id)}
+                                  onClick={() => toggleAdminLedger(qardHasan.id)}
                                   className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1.5 cursor-pointer"
                                 >
                                   <Lock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1610,7 +1610,7 @@ export function VotingView({
                                       const isUp = v.decision === 'approve';
                                       return (
                                         <div
-                                          key={`${loan.id}-${v.voterId}`}
+                                          key={`${qardHasan.id}-${v.voterId}`}
                                           className="py-2.5 flex items-start justify-between gap-3 text-xs"
                                         >
                                           <div className="min-w-0 space-y-0.5">
@@ -1654,20 +1654,20 @@ export function VotingView({
                             )}
 
                             {/* Non-Shura info strip */}
-                            {loan.status === 'pending_vote' &&
+                            {qardHasan.status === 'pending_vote' &&
                               !isRevealed &&
                               !isAdmin &&
-                              !canCastLoanBallot && (
+                              !canCastQardHasanBallot && (
                                 <div className="pt-4 border-t border-slate-100 dark:border-[#123342]/70 text-xs text-slate-600 dark:text-slate-300">
-                                  {t('loanShuraOnlyNote')}
+                                  {t('qardHasanShuraOnlyNote')}
                                 </div>
                               )}
 
                             {/* Shura Ballot Action Dock */}
-                            {loan.status === 'pending_vote' &&
+                            {qardHasan.status === 'pending_vote' &&
                               !isRevealed &&
                               !isAdmin &&
-                              canCastLoanBallot && (
+                              canCastQardHasanBallot && (
                                 <div className="pt-4 border-t border-slate-100 dark:border-[#123342]/70 space-y-3">
                                   {myVote && (
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-700 dark:text-slate-300">
@@ -1694,11 +1694,11 @@ export function VotingView({
                                       <input
                                         type="text"
                                         disabled={!canCastBallot}
-                                        value={comments[loan.id] || ''}
+                                        value={comments[qardHasan.id] || ''}
                                         onChange={(e) =>
                                           setComments((prev) => ({
                                             ...prev,
-                                            [loan.id]: e.target.value,
+                                            [qardHasan.id]: e.target.value,
                                           }))
                                         }
                                         placeholder={t('optionalRationalePlaceholder')}
@@ -1707,8 +1707,8 @@ export function VotingView({
                                       <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 [&>button]:min-h-[44px] sm:[&>button]:min-h-[38px] [&>button]:justify-center">
                                         <button
                                           type="button"
-                                          disabled={!canCastBallot || busyId === loan.id}
-                                          onClick={() => void handleLoanVote(loan.id, 'upvote')}
+                                          disabled={!canCastBallot || busyId === qardHasan.id}
+                                          onClick={() => void handleQardHasanVote(qardHasan.id, 'upvote')}
                                           className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors active:scale-[0.98]"
                                         >
                                           <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1716,8 +1716,8 @@ export function VotingView({
                                         </button>
                                         <button
                                           type="button"
-                                          disabled={!canCastBallot || busyId === loan.id}
-                                          onClick={() => void handleLoanVote(loan.id, 'downvote')}
+                                          disabled={!canCastBallot || busyId === qardHasan.id}
+                                          onClick={() => void handleQardHasanVote(qardHasan.id, 'downvote')}
                                           className="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors active:scale-[0.98]"
                                         >
                                           <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1736,32 +1736,32 @@ export function VotingView({
                               )}
 
                             {/* Disbursement Footer */}
-                            {loan.status === 'approved_pending_disbursement' && (
+                            {qardHasan.status === 'approved_pending_disbursement' && (
                               <div className="pt-4 border-t border-slate-100 dark:border-[#123342]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium inline-flex items-center gap-1.5">
                                   <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                                   <span>
                                     {t('approvedForDisbursementMsg', {
                                       approve: approveCount,
-                                      total: loan.totalEligibleVoters,
-                                      amount: formatMoney(loan.amount, ccy),
-                                      name: loan.borrowerName,
+                                      total: qardHasan.totalEligibleVoters,
+                                      amount: formatMoney(qardHasan.amount, ccy),
+                                      name: qardHasan.borrowerName,
                                     })}
                                   </span>
                                 </div>
                                 {isStaff &&
-                                  (isAdmin || loan.borrowerId !== user.id ? (
+                                  (isAdmin || qardHasan.borrowerId !== user.id ? (
                                     <button
                                       type="button"
                                       disabled={
-                                        busyId === loan.id ||
+                                        busyId === qardHasan.id ||
                                         (typeof availableLiquidity === 'number' &&
-                                          loan.amount > availableLiquidity)
+                                          qardHasan.amount > availableLiquidity)
                                       }
-                                      onClick={() => handleDisburse(loan.id)}
+                                      onClick={() => handleDisburse(qardHasan.id)}
                                       className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
                                     >
-                                      {busyId === loan.id
+                                      {busyId === qardHasan.id
                                         ? t('disbursing')
                                         : t('confirmDeductFromFund')}
                                     </button>
@@ -2404,7 +2404,7 @@ export function VotingView({
 
           {/* Subtle Archive Preview when viewing Active & Open */}
           {statusView === 'active' &&
-            (closedPolls.length > 0 || closedProjects.length > 0 || closedLoans.length > 0) && (
+            (closedPolls.length > 0 || closedProjects.length > 0 || closedQardHasans.length > 0) && (
               <div className="pt-2">
                 <button
                   type="button"
@@ -2523,48 +2523,48 @@ export function VotingView({
                       );
                     })}
 
-                  {showLoans &&
-                    filteredClosedLoans.map((loan) => {
-                      const canSee = Boolean(loan.voteResultRevealed) || isAdmin;
+                  {showQardHasans &&
+                    filteredClosedQardHasans.map((qardHasan) => {
+                      const canSee = Boolean(qardHasan.voteResultRevealed) || isAdmin;
                       const approvals =
-                        loan.approveCount ??
-                        loan.votes.filter((v) => v.decision === 'approve').length;
+                        qardHasan.approveCount ??
+                        qardHasan.votes.filter((v) => v.decision === 'approve').length;
                       return (
                         <tr
-                          key={loan.id}
+                          key={qardHasan.id}
                           className="hover:bg-amber-50/40 dark:hover:bg-[#052735]/40 transition-colors"
                         >
                           <td className="py-3 px-5 whitespace-nowrap font-mono font-semibold text-amber-700 dark:text-amber-400">
-                            {loan.applicationId || loan.id}
+                            {qardHasan.applicationId || qardHasan.id}
                           </td>
                           <td className="py-3 px-4 min-w-[200px]">
                             <div className="font-medium text-slate-900 dark:text-white">
                               {onViewMemberProfile ? (
                                 <button
                                   type="button"
-                                  onClick={() => onViewMemberProfile(loan.borrowerId)}
+                                  onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                                   className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
                                 >
-                                  {loan.borrowerName}
+                                  {qardHasan.borrowerName}
                                 </button>
                               ) : (
-                                loan.borrowerName
+                                qardHasan.borrowerName
                               )}
                             </div>
                             <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-                              {formatMoney(loan.amount, ccy)}
+                              {formatMoney(qardHasan.amount, ccy)}
                             </div>
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {canSee
                               ? t('approvedRatio', {
                                   approved: approvals,
-                                  total: loan.totalEligibleVoters,
+                                  total: qardHasan.totalEligibleVoters,
                                 })
                               : '—'}
                           </td>
                           <td className="py-3 px-5 text-right whitespace-nowrap">
-                            <StatusText status={loan.status} />
+                            <StatusText status={qardHasan.status} />
                           </td>
                         </tr>
                       );

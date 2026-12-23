@@ -12,12 +12,12 @@ import type {
   AiRewriteTone,
   CentralAccountConfig,
   CommitteeKey,
-  Contribution,
+  Saving,
   FundSourceAllocationBreakdown,
   FundSourceKey,
   SettlementChannel,
-  ContributionRateReviewDecision,
-  ContributionRateReviewRecord,
+  SavingRateReviewDecision,
+  SavingRateReviewRecord,
   CoopMeeting,
   CoopNotice,
   DecisionPoll,
@@ -32,9 +32,9 @@ import type {
   HalalProject,
   InstallmentItem,
   InstallmentSubmissionEntry,
-  LoanRequest,
-  LoanUrgencyLevel,
-  LoanVote,
+  QardHasanRequest,
+  QardHasanUrgencyLevel,
+  QardHasanVote,
   MaritalStatus,
   MediaSyncReport,
   MemberGender,
@@ -66,13 +66,13 @@ import type {
 import { extractBdDistrict, formatBdAddress } from '../../utils/bangladeshLocations.ts';
 import { sanitizeCentralAccountConfig } from '../../utils/centralAccount.ts';
 import {
-  applyMonthlyContributionRateChange,
-  computeContributionRateReviewStatus,
+  applyMonthlySavingRateChange,
+  computeSavingRateReviewStatus,
   isValidYearMonth,
-  normalizeContributionRateReviews,
-  normalizeContributionScheduleEntries,
-  resolveContributionReviewIntervalMonths,
-  resolveMonthlyContributionTarget,
+  normalizeSavingRateReviews,
+  normalizeSavingScheduleEntries,
+  resolveSavingReviewIntervalMonths,
+  resolveMonthlySavingTarget,
   shiftYearMonth,
 } from '../../utils/contributionSchedule.ts';
 import {
@@ -107,10 +107,10 @@ import { buildMonthlyPaymentOrdersReport } from '../../utils/monthlyPaymentOrder
 import { validateStrongPassword } from '../../utils/passwordStrength.ts';
 import {
   type P2pAllocationRequestItem,
-  allocateContributionAmountFifo,
+  allocateSavingAmountFifo,
   allocateInstallmentAmountFifo,
   computeMemberP2pDuesSummary,
-  computeTargetLoanP2pFundingSummary,
+  computeTargetQardHasanP2pFundingSummary,
   getInstallmentPendingAmount,
   getInstallmentRemainingDueBeforeP2p,
   getMemberOpenP2pAssignedByInstallment,
@@ -120,7 +120,7 @@ import {
 } from '../../utils/p2pDues.ts';
 import { normalizeBdMobile, parseMultipleBdMobiles } from '../../utils/phoneWhitelist.ts';
 import {
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 import {
@@ -175,16 +175,16 @@ import {
   computeRequiredApprovals,
   createCommitteeTermInState,
   escapeCsvCell,
-  evaluateLoanEligibility,
+  evaluateQardHasanEligibility,
   updateCommitteeTermInState,
   extractGoogleSpreadsheetId,
   extractPreviousProfileValues,
   extractUserCanonicalMobile,
   filterNotificationsForViewer,
-  hydrateContributionForViewer,
+  hydrateSavingForViewer,
   hydrateDecisionPollForViewer,
   hydrateHalalProjectForViewer,
-  hydrateLoanForViewer,
+  hydrateQardHasanForViewer,
   hydrateProfileChangeRequestsForViewer,
   isCanonicalMobileAlreadyRegistered,
   isSafeUploadedUrl,
@@ -217,19 +217,19 @@ import {
 } from '../database.ts';
 import {
   buildApplicantSignatureRecord,
-  buildSignedLoanApplicationJson,
-  canUserViewLoanDossier,
-  computeLoanPriorityScore,
+  buildSignedQardHasanApplicationJson,
+  canUserViewQardHasanDossier,
+  computeQardHasanPriorityScore,
   computeSeparatedFundPools,
   countShuraApprovalsInRound,
   evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
-  generateUniqueLoanApplicationId,
+  generateUniqueQardHasanApplicationId,
   getEffectiveMemberCommitteeAccess,
   getMemberCommitteeAccess,
   normalizeFundingBreakdown,
   normalizeUrgencyLevel,
-  sanitizeSignedLoanDocumentForViewer,
+  sanitizeSignedQardHasanDocumentForViewer,
   type SecretAuthMethod,
   SHURA_REQUIRED_SIGNATURES,
   verifyMemberSecretCredential,
@@ -331,11 +331,11 @@ export {
   QRCode,
   Router,
   SHURA_REQUIRED_SIGNATURES,
-  allocateContributionAmountFifo,
+  allocateSavingAmountFifo,
   allocateInstallmentAmountFifo,
   appendAuditLog,
   applyMeetingRemindersToState,
-  applyMonthlyContributionRateChange,
+  applyMonthlySavingRateChange,
   applyOverdueChecksToState,
   archiveAndRenewCommitteeTermInState,
   bcrypt,
@@ -354,24 +354,24 @@ export {
   buildMonthlySheetData,
   buildOtpAuthUri,
   buildSemanticDownloadFileName,
-  buildSignedLoanApplicationJson,
+  buildSignedQardHasanApplicationJson,
   canUserFinalizeMeetingMinutes,
-  canUserViewLoanDossier,
+  canUserViewQardHasanDossier,
   canUserViewMeeting,
   canUserViewPoll,
   canUserVoteOnPoll,
   canUserWriteMeetingMinutes,
   checkImageKitHealth,
   clearAuthCookie,
-  computeContributionRateReviewStatus,
+  computeSavingRateReviewStatus,
   computeEmailQueueStats,
   computeInstallmentDueDate,
-  computeLoanPriorityScore,
+  computeQardHasanPriorityScore,
   computeMemberP2pDuesSummary,
   computeRequiredApprovals,
   computeSeparatedFundPools,
   computeSha256Hash,
-  computeTargetLoanP2pFundingSummary,
+  computeTargetQardHasanP2pFundingSummary,
   containsBanglaScript,
   countShuraApprovalsInRound,
   createCommitteeTermInState,
@@ -387,7 +387,7 @@ export {
   encryptSensitiveObject,
   enforceCsrfProtection,
   escapeCsvCell,
-  evaluateLoanEligibility,
+  evaluateQardHasanEligibility,
   evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
   extractBdDistrict,
@@ -402,7 +402,7 @@ export {
   generateNextAdminCreatedMemberId,
   generateNextAmanahMemberId,
   generateTotpSecret,
-  generateUniqueLoanApplicationId,
+  generateUniqueQardHasanApplicationId,
   getAllowedMeetingAudiences,
   getDefaultMeetingAudience,
   getDhakaCurrentYearMonth,
@@ -424,14 +424,14 @@ export {
   getSmtpAuthCooldownStatus,
   getSmtpStatusSummary,
   getStorageDiagnostic,
-  hydrateContributionForViewer,
+  hydrateSavingForViewer,
   hydrateDecisionPollForViewer,
   hydrateHalalProjectForViewer,
-  hydrateLoanForViewer,
+  hydrateQardHasanForViewer,
   hydrateProfileChangeRequestsForViewer,
   isAdminOnlyUser,
   isCanonicalMobileAlreadyRegistered,
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   isGroqConfigured,
   isImageKitUrl,
   isMeetingAudienceAllowed,
@@ -460,8 +460,8 @@ export {
   maskReference,
   mergeEmailTemplateCollections,
   normalizeBdMobile,
-  normalizeContributionRateReviews,
-  normalizeContributionScheduleEntries,
+  normalizeSavingRateReviews,
+  normalizeSavingScheduleEntries,
   normalizeEmail,
   normalizeFundingBreakdown,
   normalizeMemberIdInput,
@@ -481,11 +481,11 @@ export {
   requireAuth,
   requireRole,
   resolveAvailableSessionRoles,
-  resolveContributionReviewIntervalMonths,
+  resolveSavingReviewIntervalMonths,
   resolveEffectiveActiveSessionRole,
   resolveEffectiveSessionRole,
   resolveMeetingRecipients,
-  resolveMonthlyContributionTarget,
+  resolveMonthlySavingTarget,
   resolveOptionalAuthUser,
   resolvePreApprovedPhonesWithJoinStatus,
   resolveProjectStartDate,
@@ -501,7 +501,7 @@ export {
   sanitizeMobileMemberOverviewIcons,
   sanitizeQueueItemForMonitor,
   sanitizeRoleArray,
-  sanitizeSignedLoanDocumentForViewer,
+  sanitizeSignedQardHasanDocumentForViewer,
   sanitizeUser,
   sendEmail,
   sendMemberActivationCodesEmail,
@@ -551,9 +551,9 @@ export type {
   AuthenticatedRequest,
   CentralAccountConfig,
   CommitteeKey,
-  Contribution,
-  ContributionRateReviewDecision,
-  ContributionRateReviewRecord,
+  Saving,
+  SavingRateReviewDecision,
+  SavingRateReviewRecord,
   CoopMeeting,
   CoopNotice,
   DatabaseState,
@@ -567,9 +567,9 @@ export type {
   HalalProject,
   InstallmentItem,
   InstallmentSubmissionEntry,
-  LoanRequest,
-  LoanUrgencyLevel,
-  LoanVote,
+  QardHasanRequest,
+  QardHasanUrgencyLevel,
+  QardHasanVote,
   MaritalStatus,
   MediaSyncReport,
   MeetingAudience,
@@ -638,12 +638,12 @@ export function encodeBase64Url(input: string): string {
     .replace(/=+$/, '');
 }
 
-export function nextLoanId(loans: LoanRequest[], year = getDhakaCurrentYearMonth().year): string {
+export function nextQardHasanId(qardHasans: QardHasanRequest[], year = getDhakaCurrentYearMonth().year): string {
   // Use qh- prefix so sequential IDs never collide with old demo seed ids (loan-2026-00x).
   const prefix = `qh-${year}-`;
-  const legacyPrefix = `loan-${year}-`;
-  const existingIds = new Set(loans.map((l) => l.id));
-  let maxNum = loans.reduce((max, l) => {
+  const legacyPrefix = `qard-hasan-${year}-`;
+  const existingIds = new Set(qardHasans.map((l) => l.id));
+  let maxNum = qardHasans.reduce((max, l) => {
     let seq = 0;
     if (l.id.startsWith(prefix)) seq = Number(l.id.slice(prefix.length));
     else if (l.id.startsWith(legacyPrefix)) seq = Number(l.id.slice(legacyPrefix.length));
@@ -802,9 +802,9 @@ export async function requireShuraAccess(
   }
 }
 
-export function resolveLoanPayoutInfo(
+export function resolveQardHasanPayoutInfo(
   state: DatabaseState,
-  loan: LoanRequest
+  qardHasan: QardHasanRequest
 ): {
   payoutChannel: 'bank' | 'mfs';
   provider: string;
@@ -819,14 +819,14 @@ export function resolveLoanPayoutInfo(
       channel?: 'bank' | 'mfs';
       provider?: string;
       disbursementAccount?: string;
-    }>(loan.encryptedSensitiveNotes);
+    }>(qardHasan.encryptedSensitiveNotes);
     payoutChannel = dec.channel === 'mfs' ? 'mfs' : 'bank';
     provider = String(dec.provider || '').trim();
     disbursementAccount = String(dec.disbursementAccount || '').trim();
   } catch {
     provider = '';
   }
-  const borrowerUser = state.users.find((u) => u.id === loan.borrowerId);
+  const borrowerUser = state.users.find((u) => u.id === qardHasan.borrowerId);
   let fallbackBank = '';
   let fallbackAccount = '';
   if (!disbursementAccount && borrowerUser?.encryptedRegistrationDetails) {
@@ -865,8 +865,8 @@ export function hydrateP2pAssignmentForViewer(
       assigneePaymentDetails: undefined,
     };
   }
-  const targetLoan = state.loans.find((l) => l.id === assignment.targetLoanId);
-  const payout = targetLoan ? resolveLoanPayoutInfo(state, targetLoan) : null;
+  const targetQardHasan = state.qardHasans.find((l) => l.id === assignment.targetQardHasanId);
+  const payout = targetQardHasan ? resolveQardHasanPayoutInfo(state, targetQardHasan) : null;
   return {
     ...assignment,
     recipientProvider: assignment.recipientProvider || payout?.provider,
@@ -1001,11 +1001,11 @@ const OVERDUE_CHECK_COOLDOWN_MS = 60_000;
 
 function hasPendingOverdueInstallments(state: DatabaseState, referenceDate = new Date()): boolean {
   const todayYmd = getDhakaTodayYmd(referenceDate);
-  for (let i = 0; i < state.loans.length; i += 1) {
-    const loan = state.loans[i];
-    if (loan.status !== 'active') continue;
-    for (let j = 0; j < loan.installments.length; j += 1) {
-      const inst = loan.installments[j];
+  for (let i = 0; i < state.qardHasans.length; i += 1) {
+    const qardHasan = state.qardHasans[i];
+    if (qardHasan.status !== 'active') continue;
+    for (let j = 0; j < qardHasan.installments.length; j += 1) {
+      const inst = qardHasan.installments[j];
       if (inst.status === 'scheduled' && inst.dueDate < todayYmd) {
         return true;
       }
@@ -1026,7 +1026,7 @@ export async function loadAndSyncOverdueState(): Promise<DatabaseState> {
       return state;
     }
 
-    let newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
+    let newlyOverdue: Array<{ qardHasanId: string; borrowerId: string; installmentNumber: number }> = [];
     const updated = await updateDatabaseState((draft) => {
       const res = applyOverdueChecksToState(draft);
       newlyOverdue = res.newlyOverdue;
@@ -1036,7 +1036,7 @@ export async function loadAndSyncOverdueState(): Promise<DatabaseState> {
 
     if (newlyOverdue.length > 0) {
       broadcastRealtimeEvent('repayment:overdue', { count: newlyOverdue.length });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
+      broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_repayment_notice' });
     }
     return updated;
   } catch (err) {
@@ -1052,7 +1052,7 @@ export async function syncOverdueInstallments(): Promise<number> {
     return 0;
   }
 
-  let newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
+  let newlyOverdue: Array<{ qardHasanId: string; borrowerId: string; installmentNumber: number }> = [];
   await updateDatabaseState((draft) => {
     const res = applyOverdueChecksToState(draft);
     newlyOverdue = res.newlyOverdue;
@@ -1062,7 +1062,7 @@ export async function syncOverdueInstallments(): Promise<number> {
 
   if (newlyOverdue.length > 0) {
     broadcastRealtimeEvent('repayment:overdue', { count: newlyOverdue.length });
-    broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
+    broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_repayment_notice' });
   }
   return newlyOverdue.length;
 }

@@ -1,14 +1,14 @@
 import type {
-  Contribution,
-  ContributionRateReviewRecord,
+  Saving,
+  SavingRateReviewRecord,
   FundConfig,
-  MonthlyContributionRateEntry,
+  MonthlySavingRateEntry,
   PublicUser,
 } from '../types/cooperative.ts';
 import { getDhakaCurrentYearMonth, round2 } from './format.ts';
 import {
   computeEffectiveMemberStartMonth,
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   resolveProjectStartDate,
   resolveProjectStartMonth,
 } from './projectDates.ts';
@@ -39,11 +39,11 @@ export function monthsBetweenYearMonths(fromYm: string, toYm: string): number {
  * Sanitizes, deduplicates (keeping latest entry per YYYY-MM), and sorts
  * a monthly contribution schedule ascending by effectiveFromMonth.
  */
-export function normalizeContributionScheduleEntries(
-  entries: MonthlyContributionRateEntry[] | undefined | null
-): MonthlyContributionRateEntry[] {
+export function normalizeSavingScheduleEntries(
+  entries: MonthlySavingRateEntry[] | undefined | null
+): MonthlySavingRateEntry[] {
   if (!Array.isArray(entries) || entries.length === 0) return [];
-  const byMonth = new Map<string, MonthlyContributionRateEntry>();
+  const byMonth = new Map<string, MonthlySavingRateEntry>();
   for (const raw of entries) {
     if (!raw || typeof raw !== 'object') continue;
     if (!isValidYearMonth(raw.effectiveFromMonth)) continue;
@@ -72,21 +72,21 @@ export function normalizeContributionScheduleEntries(
  * Historical months strictly before a rate change keep their earlier rate so past months
  * never retroactively incur dues when the monthly rate increases.
  */
-export function resolveMonthlyContributionTarget(
+export function resolveMonthlySavingTarget(
   config?:
-    | Pick<FundConfig, 'monthlyContributionAmount' | 'monthlyContributionSchedule'>
+    | Pick<FundConfig, 'monthlySavingAmount' | 'monthlySavingSchedule'>
     | null,
   billingMonth?: string,
   referenceDate: Date = new Date()
 ): number {
   const fallbackAmount =
     config &&
-    Number.isFinite(Number(config.monthlyContributionAmount)) &&
-    Number(config.monthlyContributionAmount) > 0
-      ? Number(config.monthlyContributionAmount)
+    Number.isFinite(Number(config.monthlySavingAmount)) &&
+    Number(config.monthlySavingAmount) > 0
+      ? Number(config.monthlySavingAmount)
       : 3000;
 
-  const schedule = normalizeContributionScheduleEntries(config?.monthlyContributionSchedule);
+  const schedule = normalizeSavingScheduleEntries(config?.monthlySavingSchedule);
   if (schedule.length === 0) {
     return fallbackAmount;
   }
@@ -118,7 +118,7 @@ export function resolveMonthlyContributionTarget(
  * Automatically preserves the previous rate from the cooperative's start month (or earliest
  * contribution month) so historical months do NOT retroactively owe the difference.
  */
-export function applyMonthlyContributionRateChange(
+export function applyMonthlySavingRateChange(
   config: FundConfig,
   input: {
     amount: number;
@@ -129,7 +129,7 @@ export function applyMonthlyContributionRateChange(
     note?: string;
   }
 ): {
-  schedule: MonthlyContributionRateEntry[];
+  schedule: MonthlySavingRateEntry[];
   activeAmount: number;
   effectiveFromMonth: string;
 } {
@@ -147,15 +147,15 @@ export function applyMonthlyContributionRateChange(
   }
   const anchorYm = anchorCandidates.sort((a, b) => a.localeCompare(b))[0];
 
-  const existingSchedule = normalizeContributionScheduleEntries(config.monthlyContributionSchedule);
+  const existingSchedule = normalizeSavingScheduleEntries(config.monthlySavingSchedule);
   const prevFallbackAmount =
-    Number.isFinite(Number(config.monthlyContributionAmount)) &&
-    Number(config.monthlyContributionAmount) > 0
-      ? Number(config.monthlyContributionAmount)
+    Number.isFinite(Number(config.monthlySavingAmount)) &&
+    Number(config.monthlySavingAmount) > 0
+      ? Number(config.monthlySavingAmount)
       : 3000;
 
   const nowIso = referenceDate.toISOString();
-  const byMonth = new Map<string, MonthlyContributionRateEntry>();
+  const byMonth = new Map<string, MonthlySavingRateEntry>();
   for (const entry of existingSchedule) {
     byMonth.set(entry.effectiveFromMonth, entry);
   }
@@ -173,7 +173,7 @@ export function applyMonthlyContributionRateChange(
     });
   }
 
-  const prevTargetAtEffective = resolveMonthlyContributionTarget(config, effectiveYm, referenceDate);
+  const prevTargetAtEffective = resolveMonthlySavingTarget(config, effectiveYm, referenceDate);
   const existingAtEffective = byMonth.get(effectiveYm);
   if (!existingAtEffective || existingAtEffective.amount !== nextAmount || input.note) {
     byMonth.set(effectiveYm, {
@@ -196,10 +196,10 @@ export function applyMonthlyContributionRateChange(
     a.effectiveFromMonth.localeCompare(b.effectiveFromMonth)
   );
 
-  const activeAmount = resolveMonthlyContributionTarget(
+  const activeAmount = resolveMonthlySavingTarget(
     {
-      monthlyContributionAmount: nextAmount,
-      monthlyContributionSchedule: nextSchedule,
+      monthlySavingAmount: nextAmount,
+      monthlySavingSchedule: nextSchedule,
     },
     currentYm,
     referenceDate
@@ -239,7 +239,7 @@ export interface MonthlyGoalBucket {
   isActiveMonth: boolean;
 }
 
-export interface AnnualContributionGoalSummary {
+export interface AnnualSavingGoalSummary {
   effectiveStartDate: string;
   effectiveStartYm: string;
   memberEffectiveStartYm: string;
@@ -264,9 +264,9 @@ export interface AnnualContributionGoalSummary {
   paceDelta: number;
 }
 
-export function computeAnnualContributionGoalSummary({
+export function computeAnnualSavingGoalSummary({
   user,
-  contributions,
+  savings,
   config,
   selectedYear,
   currentYear,
@@ -275,14 +275,14 @@ export function computeAnnualContributionGoalSummary({
   customGoal = null,
 }: {
   user: Pick<PublicUser, 'id' | 'joinedAt'>;
-  contributions: Contribution[];
+  savings: Saving[];
   config?: FundConfig | null;
   selectedYear: number;
   currentYear: number;
   currentMonthIndex: number;
   nowBillingMonth: string;
   customGoal?: number | null;
-}): AnnualContributionGoalSummary {
+}): AnnualSavingGoalSummary {
   const effectiveStartDate = resolveProjectStartDate(config);
   const effectiveStartYm = resolveProjectStartMonth(config);
   const memberEffectiveStartYm = computeEffectiveMemberStartMonth(
@@ -294,7 +294,7 @@ export function computeAnnualContributionGoalSummary({
   const isCurrentMonthBeforeStart = nowBillingMonth < memberEffectiveStartYm;
   const currentMonthTarget = isCurrentMonthBeforeStart
     ? 0
-    : round2(Math.max(1, resolveMonthlyContributionTarget(config, nowBillingMonth)));
+    : round2(Math.max(1, resolveMonthlySavingTarget(config, nowBillingMonth)));
 
   const baseMonths = Array.from({ length: 12 }, (_, idx) => {
     const monthNum = String(idx + 1).padStart(2, '0');
@@ -303,7 +303,7 @@ export function computeAnnualContributionGoalSummary({
     const isBeforeMemberStart = billingMonth < memberEffectiveStartYm;
     const isActiveMonth = !isBeforeMemberStart;
     const standardTarget = isActiveMonth
-      ? round2(Math.max(1, resolveMonthlyContributionTarget(config, billingMonth)))
+      ? round2(Math.max(1, resolveMonthlySavingTarget(config, billingMonth)))
       : 0;
     return {
       index: idx,
@@ -354,14 +354,14 @@ export function computeAnnualContributionGoalSummary({
     isActiveMonth: m.isActiveMonth,
   }));
 
-  const myYearContribs = contributions.filter((c) => {
+  const myYearSavings = savings.filter((c) => {
     if (c.userId !== user.id) return false;
-    if (!isContributionOnOrAfterProjectStart(c, effectiveStartDate)) return false;
+    if (!isSavingOnOrAfterProjectStart(c, effectiveStartDate)) return false;
     const ym = c.billingMonth || c.submittedAt.slice(0, 7);
     return ym.startsWith(`${selectedYear}-`);
   });
 
-  myYearContribs.forEach((c) => {
+  myYearSavings.forEach((c) => {
     const ym = c.billingMonth || c.submittedAt.slice(0, 7);
     const m = Number(ym.slice(5, 7));
     if (!Number.isInteger(m) || m < 1 || m > 12) return;
@@ -458,27 +458,27 @@ export function computeAnnualContributionGoalSummary({
   };
 }
 
-export const DEFAULT_CONTRIBUTION_REVIEW_INTERVAL_MONTHS = 6;
+export const DEFAULT_SAVING_REVIEW_INTERVAL_MONTHS = 6;
 
-export function resolveContributionReviewIntervalMonths(
-  config?: Pick<FundConfig, 'contributionReviewIntervalMonths'> | null
+export function resolveSavingReviewIntervalMonths(
+  config?: Pick<FundConfig, 'savingReviewIntervalMonths'> | null
 ): number {
-  const raw = Number(config?.contributionReviewIntervalMonths);
+  const raw = Number(config?.savingReviewIntervalMonths);
   if (Number.isInteger(raw) && raw >= 1 && raw <= 24) {
     return raw;
   }
-  return DEFAULT_CONTRIBUTION_REVIEW_INTERVAL_MONTHS;
+  return DEFAULT_SAVING_REVIEW_INTERVAL_MONTHS;
 }
 
 /**
  * Sanitizes, deduplicates by cycleMonth (keeping the latest reviewedAt),
  * and sorts contribution rate review records chronologically ascending.
  */
-export function normalizeContributionRateReviews(
-  reviews: ContributionRateReviewRecord[] | undefined | null
-): ContributionRateReviewRecord[] {
+export function normalizeSavingRateReviews(
+  reviews: SavingRateReviewRecord[] | undefined | null
+): SavingRateReviewRecord[] {
   if (!Array.isArray(reviews) || reviews.length === 0) return [];
-  const byCycle = new Map<string, ContributionRateReviewRecord>();
+  const byCycle = new Map<string, SavingRateReviewRecord>();
   for (const raw of reviews) {
     if (!raw || typeof raw !== 'object') continue;
     if (!isValidYearMonth(raw.cycleMonth)) continue;
@@ -492,7 +492,7 @@ export function normalizeContributionRateReviews(
     const cycleMonth = raw.cycleMonth.trim();
     const periodStartMonth = isValidYearMonth(raw.periodStartMonth)
       ? raw.periodStartMonth.trim()
-      : shiftYearMonth(cycleMonth, -(DEFAULT_CONTRIBUTION_REVIEW_INTERVAL_MONTHS - 1));
+      : shiftYearMonth(cycleMonth, -(DEFAULT_SAVING_REVIEW_INTERVAL_MONTHS - 1));
     const periodEndMonth = isValidYearMonth(raw.periodEndMonth)
       ? raw.periodEndMonth.trim()
       : cycleMonth;
@@ -503,7 +503,7 @@ export function normalizeContributionRateReviews(
       typeof raw.reviewedAt === 'string' && !Number.isNaN(Date.parse(raw.reviewedAt))
         ? raw.reviewedAt.trim()
         : new Date(0).toISOString();
-    const candidate: ContributionRateReviewRecord = {
+    const candidate: SavingRateReviewRecord = {
       id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `rate-rev-${cycleMonth}`,
       cycleMonth,
       periodStartMonth,
@@ -530,7 +530,7 @@ export function normalizeContributionRateReviews(
   return Array.from(byCycle.values()).sort((a, b) => a.cycleMonth.localeCompare(b.cycleMonth));
 }
 
-export interface ContributionRateReviewStatus {
+export interface SavingRateReviewStatus {
   intervalMonths: number;
   projectStartYm: string;
   currentMonthYm: string;
@@ -541,9 +541,9 @@ export interface ContributionRateReviewStatus {
   periodStartMonth: string;
   periodEndMonth: string;
   nextReviewMonth: string;
-  currentCycleReview: ContributionRateReviewRecord | null;
-  lastReview: ContributionRateReviewRecord | null;
-  reviews: ContributionRateReviewRecord[];
+  currentCycleReview: SavingRateReviewRecord | null;
+  lastReview: SavingRateReviewRecord | null;
+  reviews: SavingRateReviewRecord[];
 }
 
 /**
@@ -553,15 +553,15 @@ export interface ContributionRateReviewStatus {
  * Cycle checkpoints start at `projectStartYm + (intervalMonths - 1)` and repeat every `intervalMonths`:
  * e.g. Jan 2026 start -> Jun 2026 (2026-06), Dec 2026 (2026-12), Jun 2027 (2027-06), ...
  */
-export function computeContributionRateReviewStatus(
+export function computeSavingRateReviewStatus(
   config?: FundConfig | null,
   referenceDate: Date = new Date()
-): ContributionRateReviewStatus {
-  const intervalMonths = resolveContributionReviewIntervalMonths(config);
+): SavingRateReviewStatus {
+  const intervalMonths = resolveSavingReviewIntervalMonths(config);
   const projectStartYm = resolveProjectStartMonth(config);
   const currentMonthYm = getDhakaCurrentYearMonth(referenceDate).monthKey;
-  const currentMonthlyRate = resolveMonthlyContributionTarget(config, currentMonthYm, referenceDate);
-  const reviews = normalizeContributionRateReviews(config?.contributionRateReviews);
+  const currentMonthlyRate = resolveMonthlySavingTarget(config, currentMonthYm, referenceDate);
+  const reviews = normalizeSavingRateReviews(config?.savingRateReviews);
   const reviewsNewestFirst = reviews.slice().sort((a, b) => b.cycleMonth.localeCompare(a.cycleMonth));
   const lastReview = reviewsNewestFirst[0] ?? null;
 
@@ -575,14 +575,14 @@ export function computeContributionRateReviewStatus(
   if (reachedCyclesMinusOne < 0) {
     const preCycleReview =
       reviews.find((r) => r.cycleMonth === firstReviewMonth) ??
-      (isValidYearMonth(config?.lastContributionRateReviewMonth) &&
-      config!.lastContributionRateReviewMonth! >= firstReviewMonth
+      (isValidYearMonth(config?.lastSavingRateReviewMonth) &&
+      config!.lastSavingRateReviewMonth! >= firstReviewMonth
         ? lastReview
         : null);
     const hasCompletedFirst = Boolean(
       reviews.some((r) => r.cycleMonth >= firstReviewMonth) ||
-        (isValidYearMonth(config?.lastContributionRateReviewMonth) &&
-          config!.lastContributionRateReviewMonth! >= firstReviewMonth)
+        (isValidYearMonth(config?.lastSavingRateReviewMonth) &&
+          config!.lastSavingRateReviewMonth! >= firstReviewMonth)
     );
     return {
       intervalMonths,
@@ -615,8 +615,8 @@ export function computeContributionRateReviewStatus(
     Boolean(exactReview) ||
     reviews.some((r) => r.cycleMonth >= activeCycleMonth) ||
     Boolean(
-      isValidYearMonth(config?.lastContributionRateReviewMonth) &&
-        config!.lastContributionRateReviewMonth! >= activeCycleMonth
+      isValidYearMonth(config?.lastSavingRateReviewMonth) &&
+        config!.lastSavingRateReviewMonth! >= activeCycleMonth
     );
 
   if (reviewedAtOrAfterCycle) {

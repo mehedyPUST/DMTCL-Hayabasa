@@ -6,14 +6,14 @@ import type {
   FundSourceAllocationBreakdown,
   FundSourceKey,
   FundSourcePoolsSummary,
-  LoanApplicantSignature,
-  LoanRequest,
-  LoanSensitiveDetails,
-  LoanUrgencyLevel,
+  QardHasanApplicantSignature,
+  QardHasanRequest,
+  QardHasanSensitiveDetails,
+  QardHasanUrgencyLevel,
   MonthlyLiquidityPlanSummary,
   MonthlyPriorityQueueItem,
   PublicUser,
-  SignedLoanApplicationDocument,
+  SignedQardHasanApplicationDocument,
   UserRegistrationDetails,
 } from '../types/cooperative.ts';
 import { computeSha256Hash, decryptSensitiveObject } from './crypto.ts';
@@ -30,20 +30,20 @@ import {
   round2,
 } from '../utils/format.ts';
 import {
-  isContributionOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 import {
-  backfillLegacyLoanApplicationIds,
-  generateUniqueLoanApplicationId,
-  normalizeLoanApplicantCode,
+  backfillLegacyQardHasanApplicationIds,
+  generateUniqueQardHasanApplicationId,
+  normalizeQardHasanApplicantCode,
 } from '../utils/loanApplicationId.ts';
 
 export {
-  backfillLegacyLoanApplicationIds,
-  generateUniqueLoanApplicationId,
-  normalizeLoanApplicantCode,
+  backfillLegacyQardHasanApplicationIds,
+  generateUniqueQardHasanApplicationId,
+  normalizeQardHasanApplicantCode,
 };
 
 export type SecretAuthMethod = 'pin' | 'password' | 'auto';
@@ -286,34 +286,34 @@ export function getEffectiveMemberCommitteeAccess(
   }
 }
 
-export function canUserViewLoanDossier(
+export function canUserViewQardHasanDossier(
   state: DatabaseState,
   viewer: Pick<PublicUser, 'id' | 'role' | 'activeSessionRole' | 'sessionRoleLocked'>,
-  loan: LoanRequest
+  qardHasan: QardHasanRequest
 ): boolean {
-  if (viewer.role === 'admin' || viewer.id === loan.borrowerId) {
+  if (viewer.role === 'admin' || viewer.id === qardHasan.borrowerId) {
     return true;
   }
   const access = getEffectiveMemberCommitteeAccess(state, viewer);
   if (access.isShuraMember || access.isAccountsMember) {
     return true;
   }
-  const signedInShura = (loan.shuraReviews || []).some((r) => r.memberId === viewer.id);
+  const signedInShura = (qardHasan.shuraReviews || []).some((r) => r.memberId === viewer.id);
   if (signedInShura) return true;
-  if (loan.accountsDisbursement?.disbursedById === viewer.id) return true;
-  if (loan.accountsDecision?.decidedById === viewer.id) return true;
+  if (qardHasan.accountsDisbursement?.disbursedById === viewer.id) return true;
+  if (qardHasan.accountsDecision?.decidedById === viewer.id) return true;
   return false;
 }
 
-export function normalizeUrgencyLevel(raw?: unknown): LoanUrgencyLevel {
+export function normalizeUrgencyLevel(raw?: unknown): QardHasanUrgencyLevel {
   const val = String(raw || '').trim().toLowerCase();
   if (val === 'emergency' || val === 'urgent' || val === 'critical') return 'emergency';
   if (val === 'high' || val === 'priority') return 'high';
   return 'normal';
 }
 
-export function computeLoanPriorityScore(
-  urgencyLevel: LoanUrgencyLevel,
+export function computeQardHasanPriorityScore(
+  urgencyLevel: QardHasanUrgencyLevel,
   requestedAt?: string
 ): number {
   const tier = urgencyLevel === 'emergency' ? 3 : urgencyLevel === 'high' ? 2 : 1;
@@ -326,7 +326,7 @@ export function computeLoanPriorityScore(
 }
 
 export function normalizeFundingBreakdown(params: {
-  loanAmount: number;
+  qardHasanAmount: number;
   requestedSource?: unknown;
   requestedBreakdown?: Partial<FundSourceAllocationBreakdown> | null;
 }):
@@ -336,33 +336,33 @@ export function normalizeFundingBreakdown(params: {
       fundingBreakdown: FundSourceAllocationBreakdown;
     }
   | { ok: false; error: string } {
-  const amount = round2(params.loanAmount);
+  const amount = round2(params.qardHasanAmount);
   if (!Number.isFinite(amount) || amount <= 0) {
     return { ok: false, error: 'Loan amount must be positive.' };
   }
 
   const rawSrc = String(params.requestedSource || '').trim().toLowerCase();
   const validSource: FundSourceKey =
-    rawSrc === 'monthly_contributions' ||
+    rawSrc === 'monthly_savings' ||
     rawSrc === 'installment_refunds' ||
     rawSrc === 'central_own_fund' ||
     rawSrc === 'mixed'
       ? (rawSrc as FundSourceKey)
-      : 'monthly_contributions';
+      : 'monthly_savings';
 
   const rb = params.requestedBreakdown;
   const hasExplicitBreakdown =
     rb &&
-    (rb.fromMonthlyContributions !== undefined ||
+    (rb.fromMonthlySavings !== undefined ||
       rb.fromInstallmentRefunds !== undefined ||
       rb.fromCentralOwnFund !== undefined);
 
-  let fromMonthlyContributions = 0;
+  let fromMonthlySavings = 0;
   let fromInstallmentRefunds = 0;
   let fromCentralOwnFund = 0;
 
   if (hasExplicitBreakdown) {
-    const mc = Number(rb?.fromMonthlyContributions ?? 0);
+    const mc = Number(rb?.fromMonthlySavings ?? 0);
     const ir = Number(rb?.fromInstallmentRefunds ?? 0);
     const cf = Number(rb?.fromCentralOwnFund ?? 0);
     if (
@@ -378,11 +378,11 @@ export function normalizeFundingBreakdown(params: {
         error: 'Fund source split amounts must be non-negative finite numbers.',
       };
     }
-    fromMonthlyContributions = round2(mc);
+    fromMonthlySavings = round2(mc);
     fromInstallmentRefunds = round2(ir);
     fromCentralOwnFund = round2(cf);
     const total = round2(
-      fromMonthlyContributions + fromInstallmentRefunds + fromCentralOwnFund
+      fromMonthlySavings + fromInstallmentRefunds + fromCentralOwnFund
     );
     if (Math.abs(total - amount) > 0.05) {
       return {
@@ -392,8 +392,8 @@ export function normalizeFundingBreakdown(params: {
     }
     const delta = round2(amount - total);
     if (delta !== 0) {
-      if (fromMonthlyContributions >= fromInstallmentRefunds && fromMonthlyContributions >= fromCentralOwnFund) {
-        fromMonthlyContributions = round2(fromMonthlyContributions + delta);
+      if (fromMonthlySavings >= fromInstallmentRefunds && fromMonthlySavings >= fromCentralOwnFund) {
+        fromMonthlySavings = round2(fromMonthlySavings + delta);
       } else if (fromInstallmentRefunds >= fromCentralOwnFund) {
         fromInstallmentRefunds = round2(fromInstallmentRefunds + delta);
       } else {
@@ -405,11 +405,11 @@ export function normalizeFundingBreakdown(params: {
   } else if (validSource === 'central_own_fund') {
     fromCentralOwnFund = amount;
   } else {
-    fromMonthlyContributions = amount;
+    fromMonthlySavings = amount;
   }
 
   const activeBuckets = [
-    fromMonthlyContributions > 0 ? 'monthly_contributions' : null,
+    fromMonthlySavings > 0 ? 'monthly_savings' : null,
     fromInstallmentRefunds > 0 ? 'installment_refunds' : null,
     fromCentralOwnFund > 0 ? 'central_own_fund' : null,
   ].filter(Boolean) as FundSourceKey[];
@@ -421,7 +421,7 @@ export function normalizeFundingBreakdown(params: {
     ok: true,
     fundingSource,
     fundingBreakdown: {
-      fromMonthlyContributions,
+      fromMonthlySavings,
       fromInstallmentRefunds,
       fromCentralOwnFund,
     },
@@ -435,25 +435,25 @@ export function computeSeparatedFundPools(
   const projectStartDate =
     explicitProjectStartDate || resolveProjectStartDate(state.fundConfig);
 
-  const approvedContribs = state.contributions.filter(
-    (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const approvedSavings = state.savings.filter(
+    (c) => c.status === 'approved' && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const monthlyContributionsInflow = round2(
-    approvedContribs.reduce((s, c) => s + c.amount, 0)
+  const monthlySavingsInflow = round2(
+    approvedSavings.reduce((s, c) => s + c.amount, 0)
   );
 
-  const projectLoans = state.loans.filter((l) =>
-    isLoanOnOrAfterProjectStart(l, projectStartDate)
+  const projectQardHasans = state.qardHasans.filter((l) =>
+    isQardHasanOnOrAfterProjectStart(l, projectStartDate)
   );
-  const disbursedLoans = projectLoans.filter(
+  const disbursedQardHasans = projectQardHasans.filter(
     (l) => l.status === 'active' || l.status === 'repaid'
   );
 
   const installmentRefundsInflow = round2(
-    disbursedLoans.reduce((s, l) => s + (l.totalRepaid || 0), 0)
+    disbursedQardHasans.reduce((s, l) => s + (l.totalRepaid || 0), 0)
   );
 
-  let monthlyContributionsDisbursed = 0;
+  let monthlySavingsDisbursed = 0;
   let installmentRefundsDisbursed = 0;
   let centralOwnReserveDisbursed = 0;
   let centralDisbursedOutflow = 0;
@@ -462,15 +462,15 @@ export function computeSeparatedFundPools(
   let p2pPendingAckCount = 0;
   let p2pPendingAckAmount = 0;
 
-  for (const loan of disbursedLoans) {
+  for (const qardHasan of disbursedQardHasans) {
     const explicitBreakdown =
-      loan.accountsDisbursement?.fundingBreakdown || loan.accountsDecision?.fundingBreakdown;
+      qardHasan.accountsDisbursement?.fundingBreakdown || qardHasan.accountsDecision?.fundingBreakdown;
     const explicitSource =
-      loan.accountsDisbursement?.fundingSource || loan.accountsDecision?.fundingSource;
+      qardHasan.accountsDisbursement?.fundingSource || qardHasan.accountsDecision?.fundingSource;
 
     if (explicitBreakdown) {
-      monthlyContributionsDisbursed = round2(
-        monthlyContributionsDisbursed + (explicitBreakdown.fromMonthlyContributions || 0)
+      monthlySavingsDisbursed = round2(
+        monthlySavingsDisbursed + (explicitBreakdown.fromMonthlySavings || 0)
       );
       installmentRefundsDisbursed = round2(
         installmentRefundsDisbursed + (explicitBreakdown.fromInstallmentRefunds || 0)
@@ -479,24 +479,24 @@ export function computeSeparatedFundPools(
         centralOwnReserveDisbursed + (explicitBreakdown.fromCentralOwnFund || 0)
       );
     } else if (explicitSource === 'installment_refunds') {
-      installmentRefundsDisbursed = round2(installmentRefundsDisbursed + loan.amount);
+      installmentRefundsDisbursed = round2(installmentRefundsDisbursed + qardHasan.amount);
     } else if (explicitSource === 'central_own_fund') {
-      centralOwnReserveDisbursed = round2(centralOwnReserveDisbursed + loan.amount);
+      centralOwnReserveDisbursed = round2(centralOwnReserveDisbursed + qardHasan.amount);
     } else {
-      monthlyContributionsDisbursed = round2(monthlyContributionsDisbursed + loan.amount);
+      monthlySavingsDisbursed = round2(monthlySavingsDisbursed + qardHasan.amount);
     }
 
-    const loanChannel =
-      loan.accountsDisbursement?.settlementChannel ||
-      loan.accountsDecision?.settlementChannel ||
+    const qardHasanChannel =
+      qardHasan.accountsDisbursement?.settlementChannel ||
+      qardHasan.accountsDecision?.settlementChannel ||
       'central_account';
-    if (loanChannel !== 'p2p') {
-      centralDisbursedOutflow = round2(centralDisbursedOutflow + loan.amount);
+    if (qardHasanChannel !== 'p2p') {
+      centralDisbursedOutflow = round2(centralDisbursedOutflow + qardHasan.amount);
     }
 
     let instPaidCentral = 0;
     let instPaidP2p = 0;
-    for (const inst of loan.installments || []) {
+    for (const inst of qardHasan.installments || []) {
       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
       if (subs.length > 0) {
         let subPaidSum = 0;
@@ -543,46 +543,46 @@ export function computeSeparatedFundPools(
       }
     }
     const instTotal = round2(instPaidCentral + instPaidP2p);
-    const untaggedDiff = round2(Math.max(0, (loan.totalRepaid || 0) - instTotal));
+    const untaggedDiff = round2(Math.max(0, (qardHasan.totalRepaid || 0) - instTotal));
     centralRepaidInflow = round2(centralRepaidInflow + instPaidCentral + untaggedDiff);
     p2pRepaidInflow = round2(p2pRepaidInflow + instPaidP2p);
   }
 
-  let centralContribInflow = 0;
-  let p2pContribInflow = 0;
-  for (const c of approvedContribs) {
+  let centralSavingInflow = 0;
+  let p2pSavingInflow = 0;
+  for (const c of approvedSavings) {
     if (c.settlementChannel === 'p2p') {
-      p2pContribInflow = round2(p2pContribInflow + c.amount);
+      p2pSavingInflow = round2(p2pSavingInflow + c.amount);
     } else {
-      centralContribInflow = round2(centralContribInflow + c.amount);
+      centralSavingInflow = round2(centralSavingInflow + c.amount);
     }
   }
 
-  for (const c of state.contributions) {
+  for (const c of state.savings) {
     if (
       c.status === 'awaiting_recipient_ack' &&
-      isContributionOnOrAfterProjectStart(c, projectStartDate)
+      isSavingOnOrAfterProjectStart(c, projectStartDate)
     ) {
       p2pPendingAckCount += 1;
       p2pPendingAckAmount = round2(p2pPendingAckAmount + c.amount);
     }
   }
 
-  const rawMonthlyNet = round2(monthlyContributionsInflow - monthlyContributionsDisbursed);
+  const rawMonthlyNet = round2(monthlySavingsInflow - monthlySavingsDisbursed);
   const rawRefundNet = round2(installmentRefundsInflow - installmentRefundsDisbursed);
   const monthlyDeficit = Math.max(0, round2(-rawMonthlyNet));
   const refundDeficit = Math.max(0, round2(-rawRefundNet));
-  const monthlyContributionsAvailable = round2(Math.max(0, rawMonthlyNet - refundDeficit));
+  const monthlySavingsAvailable = round2(Math.max(0, rawMonthlyNet - refundDeficit));
   const installmentRefundsAvailable = round2(Math.max(0, rawRefundNet - monthlyDeficit));
   const centralAccountCashBalance = round2(
-    centralContribInflow + centralRepaidInflow - centralDisbursedOutflow
+    centralSavingInflow + centralRepaidInflow - centralDisbursedOutflow
   );
-  const p2pDirectSettledTotal = round2(p2pContribInflow + p2pRepaidInflow);
+  const p2pDirectSettledTotal = round2(p2pSavingInflow + p2pRepaidInflow);
 
   return {
-    monthlyContributionsInflow,
-    monthlyContributionsDisbursed,
-    monthlyContributionsAvailable,
+    monthlySavingsInflow,
+    monthlySavingsDisbursed,
+    monthlySavingsAvailable,
     installmentRefundsInflow,
     installmentRefundsDisbursed,
     installmentRefundsAvailable,
@@ -601,25 +601,25 @@ export function evaluateMonthlyCollectionPriorityPlan(
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const { monthKey } = getDhakaCurrentYearMonth(referenceDate);
 
-  const monthlyContributionsCollected = round2(
-    state.contributions
+  const monthlySavingsCollected = round2(
+    state.savings
       .filter(
         (c) =>
           c.status === 'approved' &&
           c.billingMonth === monthKey &&
-          isContributionOnOrAfterProjectStart(c, projectStartDate)
+          isSavingOnOrAfterProjectStart(c, projectStartDate)
       )
       .reduce((sum, c) => sum + c.amount, 0)
   );
 
-  const projectLoans = state.loans.filter((l) =>
-    isLoanOnOrAfterProjectStart(l, projectStartDate)
+  const projectQardHasans = state.qardHasans.filter((l) =>
+    isQardHasanOnOrAfterProjectStart(l, projectStartDate)
   );
 
   let monthlyInstallmentRefundsCollected = 0;
-  for (const loan of projectLoans) {
-    if (loan.status !== 'active' && loan.status !== 'repaid') continue;
-    for (const inst of loan.installments || []) {
+  for (const qardHasan of projectQardHasans) {
+    if (qardHasan.status !== 'active' && qardHasan.status !== 'repaid') continue;
+    for (const inst of qardHasan.installments || []) {
       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
       if (subs.length > 0) {
         let subPaidSum = 0;
@@ -667,11 +667,11 @@ export function evaluateMonthlyCollectionPriorityPlan(
   }
 
   const monthlyTotalCollection = round2(
-    monthlyContributionsCollected + monthlyInstallmentRefundsCollected
+    monthlySavingsCollected + monthlyInstallmentRefundsCollected
   );
 
   const monthlyDisbursedSoFar = round2(
-    projectLoans
+    projectQardHasans
       .filter((l) => {
         if (l.status !== 'active' && l.status !== 'repaid') return false;
         const disbYm = getDhakaYearMonthFromIso(l.disbursedAt || l.approvedAt || l.requestedAt);
@@ -684,7 +684,7 @@ export function evaluateMonthlyCollectionPriorityPlan(
     Math.max(0, monthlyTotalCollection - monthlyDisbursedSoFar)
   );
 
-  const queuedLoans = projectLoans
+  const queuedQardHasans = projectQardHasans
     .filter(
       (l) =>
         l.status === 'pending_accounts_decision' || l.status === 'approved_pending_disbursement'
@@ -694,35 +694,35 @@ export function evaluateMonthlyCollectionPriorityPlan(
       const priorityScore =
         typeof l.priorityScore === 'number' && Number.isFinite(l.priorityScore)
           ? l.priorityScore
-          : computeLoanPriorityScore(urgencyLevel, l.requestedAt);
-      return { loan: l, urgencyLevel, priorityScore };
+          : computeQardHasanPriorityScore(urgencyLevel, l.requestedAt);
+      return { qardHasan: l, urgencyLevel, priorityScore };
     })
     .sort(
       (a, b) =>
         b.priorityScore - a.priorityScore ||
-        a.loan.requestedAt.localeCompare(b.loan.requestedAt) ||
-        a.loan.id.localeCompare(b.loan.id)
+        a.qardHasan.requestedAt.localeCompare(b.qardHasan.requestedAt) ||
+        a.qardHasan.id.localeCompare(b.qardHasan.id)
     );
 
   let runningUsage = 0;
-  const priorityQueue: MonthlyPriorityQueueItem[] = queuedLoans.map(
-    ({ loan, urgencyLevel, priorityScore }) => {
-      const nextUsage = round2(runningUsage + loan.amount);
+  const priorityQueue: MonthlyPriorityQueueItem[] = queuedQardHasans.map(
+    ({ qardHasan, urgencyLevel, priorityScore }) => {
+      const nextUsage = round2(runningUsage + qardHasan.amount);
       const fitsInMonthly = nextUsage <= monthlyRemainingCapacity;
       if (fitsInMonthly) {
         runningUsage = nextUsage;
       }
       return {
-        loanId: loan.id,
-        applicationId: loan.applicationId,
-        borrowerId: loan.borrowerId,
-        borrowerName: loan.borrowerName,
-        borrowerCode: loan.borrowerCode,
-        amount: loan.amount,
+        qardHasanId: qardHasan.id,
+        applicationId: qardHasan.applicationId,
+        borrowerId: qardHasan.borrowerId,
+        borrowerName: qardHasan.borrowerName,
+        borrowerCode: qardHasan.borrowerCode,
+        amount: qardHasan.amount,
         urgencyLevel,
         priorityScore,
-        requestedAt: loan.requestedAt,
-        status: loan.status,
+        requestedAt: qardHasan.requestedAt,
+        status: qardHasan.status,
         recommendedAction: fitsInMonthly ? 'allocate_this_month' : 'defer_next_month',
         projectedCumulativeUsage: fitsInMonthly ? runningUsage : nextUsage,
       };
@@ -730,23 +730,23 @@ export function evaluateMonthlyCollectionPriorityPlan(
   );
 
   const queuedApprovedDemand = round2(
-    queuedLoans.reduce((sum, item) => sum + item.loan.amount, 0)
+    queuedQardHasans.reduce((sum, item) => sum + item.qardHasan.amount, 0)
   );
   const shortfallAmount = round2(Math.max(0, queuedApprovedDemand - monthlyRemainingCapacity));
-  const deferredLoansCount = projectLoans.filter(
+  const deferredQardHasansCount = projectQardHasans.filter(
     (l) => l.status === 'deferred_next_month'
   ).length;
 
   return {
     monthKey,
-    monthlyContributionsCollected,
+    monthlySavingsCollected,
     monthlyInstallmentRefundsCollected,
     monthlyTotalCollection,
     monthlyDisbursedSoFar,
     monthlyRemainingCapacity,
     queuedApprovedDemand,
     shortfallAmount,
-    deferredLoansCount,
+    deferredQardHasansCount,
     priorityQueue,
   };
 }
@@ -761,13 +761,13 @@ function maskPayoutAccount(raw?: string): string | undefined {
 export function buildApplicantSignatureRecord(params: {
   user: StoredUser;
   applicationId: string;
-  loanId: string;
+  qardHasanId: string;
   amount: number;
   installmentMonths: number;
   authMethod: 'pin' | 'password';
   signedAt: string;
   signatureImageUrl?: string;
-}): LoanApplicantSignature {
+}): QardHasanApplicantSignature {
   const statement = `I, ${params.user.name} (${params.user.memberCode}), attest that this Qard Hasan application (${params.applicationId}) for ${params.amount} across ${params.installmentMonths} months is truthful and verified via my ${params.authMethod === 'pin' ? '4-digit Mobile PIN' : 'account password'}.`;
   return {
     signedById: params.user.id,
@@ -777,9 +777,9 @@ export function buildApplicantSignatureRecord(params: {
     signedAt: params.signedAt,
     statement,
     signatureHash: computeSha256Hash({
-      kind: 'loan_applicant_signature',
+      kind: 'qard_hasan_applicant_signature',
       applicationId: params.applicationId,
-      loanId: params.loanId,
+      qardHasanId: params.qardHasanId,
       userId: params.user.id,
       amount: params.amount,
       installmentMonths: params.installmentMonths,
@@ -793,10 +793,10 @@ export function buildApplicantSignatureRecord(params: {
 export const SHURA_REQUIRED_SIGNATURES = 5;
 
 export function countShuraApprovalsInRound(
-  loan: Pick<LoanRequest, 'shuraReviews' | 'shuraReviewRound'>
+  qardHasan: Pick<QardHasanRequest, 'shuraReviews' | 'shuraReviewRound'>
 ): { round: number; approveCount: number; hasDecline: boolean } {
-  const round = loan.shuraReviewRound || 1;
-  const reviews = Array.isArray(loan.shuraReviews) ? loan.shuraReviews : [];
+  const round = qardHasan.shuraReviewRound || 1;
+  const reviews = Array.isArray(qardHasan.shuraReviews) ? qardHasan.shuraReviews : [];
   const approvers = new Set<string>();
   let hasDecline = false;
   for (const rev of reviews) {
@@ -815,28 +815,28 @@ export const CONFIDENTIAL_SHURA_NAME = 'Shura Committee';
 export const CONFIDENTIAL_SHURA_CODE = 'SHURA';
 
 export function isShuraRoundFinalApproved(
-  loan: Pick<
-    LoanRequest,
+  qardHasan: Pick<
+    QardHasanRequest,
     'status' | 'shuraReviews' | 'shuraReviewRound' | 'shuraRequiredSignatures' | 'shuraDeclineSummary'
   >
 ): boolean {
-  if (loan.status === 'shura_declined' || loan.shuraDeclineSummary) return false;
-  const postShuraStatuses: LoanRequest['status'][] = [
+  if (qardHasan.status === 'shura_declined' || qardHasan.shuraDeclineSummary) return false;
+  const postShuraStatuses: QardHasanRequest['status'][] = [
     'approved_pending_disbursement',
     'pending_accounts_decision',
     'deferred_next_month',
     'active',
     'repaid',
   ];
-  if (!postShuraStatuses.includes(loan.status)) return false;
-  const required = Math.max(SHURA_REQUIRED_SIGNATURES, loan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES);
-  const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+  if (!postShuraStatuses.includes(qardHasan.status)) return false;
+  const required = Math.max(SHURA_REQUIRED_SIGNATURES, qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES);
+  const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
   return !hasDecline && approveCount >= required;
 }
 
 export function redactShuraDeclineSummary(
-  summary?: LoanRequest['shuraDeclineSummary']
-): LoanRequest['shuraDeclineSummary'] {
+  summary?: QardHasanRequest['shuraDeclineSummary']
+): QardHasanRequest['shuraDeclineSummary'] {
   if (!summary) return undefined;
   return {
     round: summary.round,
@@ -849,11 +849,11 @@ export function redactShuraDeclineSummary(
 }
 
 export function sanitizeShuraReviewsForViewer(params: {
-  reviews?: LoanRequest['shuraReviews'];
+  reviews?: QardHasanRequest['shuraReviews'];
   round: number;
   viewerId: string;
   revealApprovedIdentities: boolean;
-}): NonNullable<LoanRequest['shuraReviews']> {
+}): NonNullable<QardHasanRequest['shuraReviews']> {
   const list = Array.isArray(params.reviews) ? params.reviews : [];
   if (list.length === 0) return [];
   const hasAnyDeclineInList = list.some(
@@ -900,16 +900,16 @@ export function sanitizeShuraReviewsForViewer(params: {
   });
 }
 
-export function sanitizeSignedLoanDocumentForViewer(
-  doc: SignedLoanApplicationDocument,
-  loan: LoanRequest,
+export function sanitizeSignedQardHasanDocumentForViewer(
+  doc: SignedQardHasanApplicationDocument,
+  qardHasan: QardHasanRequest,
   viewerId: string
-): SignedLoanApplicationDocument {
-  const round = doc.shuraReviewRound || loan.shuraReviewRound || 1;
-  const finalApproved = isShuraRoundFinalApproved(loan);
+): SignedQardHasanApplicationDocument {
+  const round = doc.shuraReviewRound || qardHasan.shuraReviewRound || 1;
+  const finalApproved = isShuraRoundFinalApproved(qardHasan);
   const rawReviews =
-    Array.isArray(loan.shuraReviews) && loan.shuraReviews.length > 0
-      ? loan.shuraReviews
+    Array.isArray(qardHasan.shuraReviews) && qardHasan.shuraReviews.length > 0
+      ? qardHasan.shuraReviews
       : doc.shuraReviews || [];
   const roundCount = rawReviews.filter((r) => (r.round || 1) === round).length;
   const sanitizedReviews = sanitizeShuraReviewsForViewer({
@@ -919,12 +919,12 @@ export function sanitizeSignedLoanDocumentForViewer(
     revealApprovedIdentities: finalApproved,
   });
   const sanitizedDecline = redactShuraDeclineSummary(
-    loan.shuraDeclineSummary || doc.shuraDeclineSummary
+    qardHasan.shuraDeclineSummary || doc.shuraDeclineSummary
   );
 
   return {
     ...doc,
-    status: loan.status,
+    status: qardHasan.status,
     shuraReviewRound: round,
     shuraVotesCount: roundCount,
     shuraAssignedMembers: finalApproved ? doc.shuraAssignedMembers : undefined,
@@ -956,75 +956,75 @@ export function extractApplicantProfileForDossier(user?: StoredUser): {
   };
 }
 
-export function buildSignedLoanApplicationJson(params: {
+export function buildSignedQardHasanApplicationJson(params: {
   state: DatabaseState;
-  loan: LoanRequest;
-  sensitiveNotes?: LoanSensitiveDetails;
+  qardHasan: QardHasanRequest;
+  sensitiveNotes?: QardHasanSensitiveDetails;
   nowIso?: string;
-}): SignedLoanApplicationDocument {
-  const { state, loan } = params;
+}): SignedQardHasanApplicationDocument {
+  const { state, qardHasan } = params;
   const generatedAt = params.nowIso || new Date().toISOString();
-  const applicantUser = state.users.find((u) => u.id === loan.borrowerId);
+  const applicantUser = state.users.find((u) => u.id === qardHasan.borrowerId);
   const profileExtras = extractApplicantProfileForDossier(applicantUser);
-  const committeeAccess = getMemberCommitteeAccess(state, loan.borrowerId);
+  const committeeAccess = getMemberCommitteeAccess(state, qardHasan.borrowerId);
 
   let sensitive = params.sensitiveNotes;
-  if (!sensitive && loan.encryptedSensitiveNotes) {
+  if (!sensitive && qardHasan.encryptedSensitiveNotes) {
     try {
-      sensitive = decryptSensitiveObject<LoanSensitiveDetails>(loan.encryptedSensitiveNotes);
+      sensitive = decryptSensitiveObject<QardHasanSensitiveDetails>(qardHasan.encryptedSensitiveNotes);
     } catch {
       sensitive = undefined;
     }
   }
 
   const savingsCapPct =
-    typeof state.fundConfig.loanSavingsCapPct === 'number' && state.fundConfig.loanSavingsCapPct > 0
-      ? state.fundConfig.loanSavingsCapPct
+    typeof state.fundConfig.qardHasanSavingsCapPct === 'number' && state.fundConfig.qardHasanSavingsCapPct > 0
+      ? state.fundConfig.qardHasanSavingsCapPct
       : 75;
-  const hardCap = Math.min(state.fundConfig.maxLoanAmount || 50000, 50000);
-  const memberSavings = loan.eligibilitySnapshot?.memberTotalSavings ?? 0;
+  const hardCap = Math.min(state.fundConfig.maxQardHasanAmount || 50000, 50000);
+  const memberSavings = qardHasan.eligibilitySnapshot?.memberTotalSavings ?? 0;
   const effectiveMax =
-    loan.eligibilitySnapshot?.effectiveMaxLoanAmount ??
+    qardHasan.eligibilitySnapshot?.effectiveMaxQardHasanAmount ??
     Math.min(Math.floor((memberSavings * savingsCapPct) / 100), hardCap);
 
   const firstInstallmentDueDate =
-    loan.installments?.[0]?.dueDate ||
+    qardHasan.installments?.[0]?.dueDate ||
     computeInstallmentDueDate(
-      loan.disbursedAt || loan.requestedAt,
+      qardHasan.disbursedAt || qardHasan.requestedAt,
       1,
       state.fundConfig.monthlyDueDay ?? 10
     );
 
-  const applicationId = loan.applicationId || loan.id;
-  const applicantSignature: LoanApplicantSignature = loan.applicantSignature || {
-    signedById: loan.borrowerId,
-    signedByName: loan.borrowerName,
-    signedByCode: loan.borrowerCode,
+  const applicationId = qardHasan.applicationId || qardHasan.id;
+  const applicantSignature: QardHasanApplicantSignature = qardHasan.applicantSignature || {
+    signedById: qardHasan.borrowerId,
+    signedByName: qardHasan.borrowerName,
+    signedByCode: qardHasan.borrowerCode,
     authMethod: 'password',
-    signedAt: loan.requestedAt,
-    statement: `Attested by ${loan.borrowerName} (${loan.borrowerCode}) for application ${applicationId}.`,
-    signatureHash: loan.entryHash,
+    signedAt: qardHasan.requestedAt,
+    statement: `Attested by ${qardHasan.borrowerName} (${qardHasan.borrowerCode}) for application ${applicationId}.`,
+    signatureHash: qardHasan.entryHash,
     ...(profileExtras.signatureUrl ? { signatureImageUrl: profileExtras.signatureUrl } : {}),
   };
 
   const accountsDisbursement: AccountsDisbursementRecord | undefined =
-    loan.accountsDisbursement ||
-    (loan.disbursementSignature
+    qardHasan.accountsDisbursement ||
+    (qardHasan.disbursementSignature
       ? {
-          disbursedById: loan.disbursementSignature.signedById,
-          disbursedByName: loan.disbursementSignature.signedByName,
-          disbursedByRole: loan.disbursementSignature.signedByRole,
-          disbursedAt: loan.disbursementSignature.signedAt,
+          disbursedById: qardHasan.disbursementSignature.signedById,
+          disbursedByName: qardHasan.disbursementSignature.signedByName,
+          disbursedByRole: qardHasan.disbursementSignature.signedByRole,
+          disbursedAt: qardHasan.disbursementSignature.signedAt,
           channel: sensitive?.channel || 'bank',
           provider: sensitive?.provider || 'Cooperative Treasury',
-          transactionNumber: loan.disbursementSignature.transactionNumber || loan.id,
-          signatureHash: loan.disbursementSignature.signatureHash,
+          transactionNumber: qardHasan.disbursementSignature.transactionNumber || qardHasan.id,
+          signatureHash: qardHasan.disbursementSignature.signatureHash,
         }
       : undefined);
 
   const shuraAssignedMembers =
-    loan.shuraAssignedMembers && loan.shuraAssignedMembers.length > 0
-      ? loan.shuraAssignedMembers.map((seat) => ({
+    qardHasan.shuraAssignedMembers && qardHasan.shuraAssignedMembers.length > 0
+      ? qardHasan.shuraAssignedMembers.map((seat) => ({
           memberId: seat.memberId,
           memberName: seat.memberName,
           memberCode: seat.memberCode,
@@ -1035,17 +1035,17 @@ export function buildSignedLoanApplicationJson(params: {
           memberCode: seat.memberCode,
         }));
 
-  const payloadWithoutHash: Omit<SignedLoanApplicationDocument, 'documentSha256'> = {
+  const payloadWithoutHash: Omit<SignedQardHasanApplicationDocument, 'documentSha256'> = {
     schemaVersion: '1.0',
     fundName: state.fundConfig.fundName,
     applicationId,
-    loanId: loan.id,
+    qardHasanId: qardHasan.id,
     generatedAt,
-    status: loan.status,
+    status: qardHasan.status,
     applicant: {
-      userId: loan.borrowerId,
-      name: loan.borrowerName,
-      memberCode: loan.borrowerCode,
+      userId: qardHasan.borrowerId,
+      name: qardHasan.borrowerName,
+      memberCode: qardHasan.borrowerCode,
       ...(applicantUser?.email ? { email: applicantUser.email } : {}),
       ...(profileExtras.mobile ? { mobile: profileExtras.mobile } : {}),
       ...(profileExtras.occupation ? { occupation: profileExtras.occupation } : {}),
@@ -1053,12 +1053,12 @@ export function buildSignedLoanApplicationJson(params: {
       ...(profileExtras.signatureUrl ? { signatureUrl: profileExtras.signatureUrl } : {}),
     },
     request: {
-      amount: loan.amount,
+      amount: qardHasan.amount,
       currency: state.fundConfig.currency || 'BDT',
-      installmentMonths: loan.installmentMonths,
-      monthlyInstallment: loan.monthlyInstallment,
-      purpose: loan.purpose,
-      ...(loan.urgencyLevel ? { urgencyLevel: loan.urgencyLevel } : {}),
+      installmentMonths: qardHasan.installmentMonths,
+      monthlyInstallment: qardHasan.monthlyInstallment,
+      purpose: qardHasan.purpose,
+      ...(qardHasan.urgencyLevel ? { urgencyLevel: qardHasan.urgencyLevel } : {}),
       ...(sensitive?.emergencyContext ? { emergencyContext: sensitive.emergencyContext } : {}),
       ...(sensitive?.channel ? { channel: sensitive.channel } : {}),
       ...(sensitive?.provider ? { provider: sensitive.provider } : {}),
@@ -1066,29 +1066,29 @@ export function buildSignedLoanApplicationJson(params: {
         ? { disbursementAccountMasked: maskPayoutAccount(sensitive.disbursementAccount) }
         : {}),
       firstInstallmentDueDate,
-      requestedAt: loan.requestedAt,
+      requestedAt: qardHasan.requestedAt,
     },
     eligibilitySnapshot: {
       memberTotalSavings: memberSavings,
       savingsCapPct,
-      effectiveMaxLoanAmount: effectiveMax,
+      effectiveMaxQardHasanAmount: effectiveMax,
       capRule: `min(${savingsCapPct}% of own savings, ${hardCap.toLocaleString('en-US')})`,
-      noActiveLoan: Boolean(loan.eligibilitySnapshot?.noActiveLoan ?? true),
-      eligible: Boolean(loan.eligibilitySnapshot?.eligible ?? true),
+      noActiveQardHasan: Boolean(qardHasan.eligibilitySnapshot?.noActiveQardHasan ?? true),
+      eligible: Boolean(qardHasan.eligibilitySnapshot?.eligible ?? true),
     },
     applicantSignature,
-    shuraReviewRound: loan.shuraReviewRound || 1,
+    shuraReviewRound: qardHasan.shuraReviewRound || 1,
     ...(shuraAssignedMembers.length > 0 ? { shuraAssignedMembers } : {}),
-    shuraReviews: [...(loan.shuraReviews || [])],
+    shuraReviews: [...(qardHasan.shuraReviews || [])],
     shuraRequiredSignatures: Math.max(
       SHURA_REQUIRED_SIGNATURES,
-      loan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
+      qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
     ),
-    ...(loan.shuraDeclineSummary ? { shuraDeclineSummary: loan.shuraDeclineSummary } : {}),
-    ...(loan.shuraCompletedAt ? { shuraCompletedAt: loan.shuraCompletedAt } : {}),
-    ...(loan.installments && loan.installments.length > 0
+    ...(qardHasan.shuraDeclineSummary ? { shuraDeclineSummary: qardHasan.shuraDeclineSummary } : {}),
+    ...(qardHasan.shuraCompletedAt ? { shuraCompletedAt: qardHasan.shuraCompletedAt } : {}),
+    ...(qardHasan.installments && qardHasan.installments.length > 0
       ? {
-          installments: loan.installments.map((inst) => ({
+          installments: qardHasan.installments.map((inst) => ({
             installmentNumber: inst.installmentNumber,
             dueDate: inst.dueDate,
             amount: inst.amount,
@@ -1097,7 +1097,7 @@ export function buildSignedLoanApplicationJson(params: {
           })),
         }
       : {}),
-    ...(loan.accountsDecision ? { accountsDecision: loan.accountsDecision } : {}),
+    ...(qardHasan.accountsDecision ? { accountsDecision: qardHasan.accountsDecision } : {}),
     ...(accountsDisbursement ? { accountsDisbursement } : {}),
   };
 

@@ -1,12 +1,12 @@
 import type { Router } from 'express';
 import {
-  allocateContributionAmountFifo,
+  allocateSavingAmountFifo,
   appendAuditLog,
   broadcastRealtimeEvent,
-  computeLoanPriorityScore,
+  computeQardHasanPriorityScore,
   computeMemberP2pDuesSummary,
   computeSha256Hash,
-  computeTargetLoanP2pFundingSummary,
+  computeTargetQardHasanP2pFundingSummary,
   decryptSensitiveObject,
   dispatchTransactionEmails,
   encryptSensitiveObject,
@@ -17,7 +17,7 @@ import {
   hasAccountsCommitteeAccess,
   hasCentralDepositVerifierAccess,
   hasGovernanceCommitteeAccess,
-  hydrateContributionForViewer,
+  hydrateSavingForViewer,
   hydrateP2pAssignmentForViewer,
   isAdminOnlyUser,
   isSafeUploadedUrl,
@@ -28,16 +28,16 @@ import {
   queueEmailNotification,
   requireAuth,
   resolveCentralDepositReviewers,
-  resolveLoanPayoutInfo,
-  resolveMonthlyContributionTarget,
+  resolveQardHasanPayoutInfo,
+  resolveMonthlySavingTarget,
   resolveRelevantBillingMonth,
   round2,
   updateDatabaseState,
   userHasRole,
   validateP2pAssignmentAllocations,
   type AuthenticatedRequest,
-  type Contribution,
-  type LoanRequest,
+  type Saving,
+  type QardHasanRequest,
   type P2pAllocationRequestItem,
   type P2pAssigneePaymentDetails,
   type P2pAssigneeResponseStatus,
@@ -48,7 +48,7 @@ import {
   type TransactionEmailSummaryInput,
 } from './shared.ts';
 
-export function registerContributionsAndP2pRoutes(apiRouter: Router): void {
+export function registerSavingsAndP2pRoutes(apiRouter: Router): void {
 // ---------------------------------------------------------------------------
 // 3. Monthly Contributions (Bank / MFS -> Manager Approval)
 // ---------------------------------------------------------------------------
@@ -63,7 +63,7 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
 
-    const targets = state.loans
+    const targets = state.qardHasans
       .filter(
         (l) =>
           l.borrowerId !== viewer.id &&
@@ -71,10 +71,10 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
           (!l.accountsDecision || l.accountsDecision.settlementChannel === 'p2p')
       )
       .map((l) => {
-        const payout = resolveLoanPayoutInfo(state, l);
-        const funding = computeTargetLoanP2pFundingSummary(state, l.id);
+        const payout = resolveQardHasanPayoutInfo(state, l);
+        const funding = computeTargetQardHasanP2pFundingSummary(state, l.id);
         return {
-          loanId: l.id,
+          qardHasanId: l.id,
           applicationId: l.applicationId || l.id,
           borrowerId: l.borrowerId,
           borrowerName: l.borrowerName,
@@ -88,9 +88,9 @@ apiRouter.get('/p2p/targets', requireAuth, async (req: AuthenticatedRequest, res
           urgencyLevel: normalizeUrgencyLevel(l.urgencyLevel),
           priorityScore:
             l.priorityScore ||
-            computeLoanPriorityScore(normalizeUrgencyLevel(l.urgencyLevel), l.requestedAt),
+            computeQardHasanPriorityScore(normalizeUrgencyLevel(l.urgencyLevel), l.requestedAt),
           isDesignatedP2p: l.accountsDecision?.settlementChannel === 'p2p',
-          fundingSource: l.accountsDecision?.fundingSource || 'monthly_contributions',
+          fundingSource: l.accountsDecision?.fundingSource || 'monthly_savings',
           payoutChannel: payout.payoutChannel,
           provider: payout.provider,
           disbursementAccount: payout.disbursementAccount,
@@ -174,7 +174,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
   try {
     const viewer = req.authUser!;
     const payerUserId = String(req.body?.payerUserId || '').trim();
-    const targetLoanId = String(req.body?.targetLoanId || '').trim();
+    const targetQardHasanId = String(req.body?.targetQardHasanId || '').trim();
     const note = String(req.body?.note || '').trim().slice(0, 500);
     const rawRelevantMonth = req.body?.relevantMonth
       ? String(req.body.relevantMonth).trim()
@@ -185,7 +185,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
     }
     const relevantMonth = resolveRelevantBillingMonth(rawRelevantMonth || undefined);
 
-    if (!payerUserId || !targetLoanId) {
+    if (!payerUserId || !targetQardHasanId) {
       res.status(400).json({
         error: 'Select both the sending member and the receiving borrower loan.',
       });
@@ -194,13 +194,13 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
 
     const requestedAllocations: P2pAllocationRequestItem[] = [];
     if (req.body?.mode === 'both') {
-      const contributionAmount = Number(req.body?.contributionAmount);
+      const savingAmount = Number(req.body?.savingAmount);
       const installmentAmount = Number(req.body?.installmentAmount);
       const billingMonth = req.body?.billingMonth ? String(req.body.billingMonth).trim() : '';
       const billingMonths = Array.isArray(req.body?.billingMonths)
         ? (req.body.billingMonths as unknown[]).map((m) => String(m || '').trim()).filter(Boolean)
         : [];
-      const contributionConsolidated = Boolean(req.body?.contributionConsolidated);
+      const savingConsolidated = Boolean(req.body?.savingConsolidated);
       const installmentNumberRaw =
         req.body?.installmentNumber !== undefined && req.body?.installmentNumber !== ''
           ? Number(req.body.installmentNumber)
@@ -213,7 +213,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       const installmentConsolidated = Boolean(req.body?.installmentConsolidated);
       const dueDate = req.body?.dueDate ? String(req.body.dueDate).trim() : '';
 
-      if (!Number.isFinite(contributionAmount) || contributionAmount <= 0) {
+      if (!Number.isFinite(savingAmount) || savingAmount <= 0) {
         res.status(400).json({ error: 'Savings transfer amount must be greater than zero.' });
         return;
       }
@@ -238,11 +238,11 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       }
       requestedAllocations.push(
         {
-          paymentType: 'contribution',
-          assignedAmount: contributionAmount,
+          paymentType: 'saving',
+          assignedAmount: savingAmount,
           ...(billingMonth ? { billingMonth } : {}),
           ...(billingMonths.length > 0 ? { billingMonths } : {}),
-          ...(contributionConsolidated ? { consolidated: true } : {}),
+          ...(savingConsolidated ? { consolidated: true } : {}),
         },
         {
           paymentType: 'installment',
@@ -261,8 +261,8 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       }
       for (const entry of rawList) {
         const pt: P2pAssignmentPaymentType | null =
-          entry?.paymentType === 'contribution'
-            ? 'contribution'
+          entry?.paymentType === 'saving'
+            ? 'saving'
             : entry?.paymentType === 'installment'
               ? 'installment'
               : null;
@@ -317,8 +317,8 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       }
     } else {
       const paymentType: P2pAssignmentPaymentType | null =
-        req.body?.paymentType === 'contribution'
-          ? 'contribution'
+        req.body?.paymentType === 'saving'
+          ? 'saving'
           : req.body?.paymentType === 'installment'
             ? 'installment'
             : null;
@@ -387,20 +387,20 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         throw new Error('PAYER_NOT_FOUND');
       }
 
-      const targetLoan = draft.loans.find((l) => l.id === targetLoanId);
-      if (!targetLoan) {
-        throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+      const targetQardHasan = draft.qardHasans.find((l) => l.id === targetQardHasanId);
+      if (!targetQardHasan) {
+        throw new Error('P2P_TARGET_QARD_HASAN_NOT_FOUND');
       }
-      if (targetLoan.borrowerId === payer.id) {
+      if (targetQardHasan.borrowerId === payer.id) {
         throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
       }
       if (
-        targetLoan.status !== 'approved_pending_disbursement' &&
-        targetLoan.status !== 'pending_accounts_decision'
+        targetQardHasan.status !== 'approved_pending_disbursement' &&
+        targetQardHasan.status !== 'pending_accounts_decision'
       ) {
-        throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+        throw new Error('P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE');
       }
-      if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+      if (targetQardHasan.accountsDecision?.settlementChannel === 'central_account') {
         throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
       }
 
@@ -416,22 +416,22 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         throw new Error(`DUE_VALIDATION:${errCode}:${errMsg}`);
       }
 
-      const targetFunding = computeTargetLoanP2pFundingSummary(draft, targetLoan.id);
+      const targetFunding = computeTargetQardHasanP2pFundingSummary(draft, targetQardHasan.id);
       const requestedGrandTotal = round2(
         validation.resolvedItems.reduce((sum, entry) => sum + entry.assignedAmount, 0)
       );
       if (targetFunding.remainingAssignableAmount <= 0) {
         throw new Error(
-          `DUE_VALIDATION:P2P_EXCEEDS_TARGET_LOAN_DEMAND:${targetLoan.borrowerName}'s loan (${targetLoan.applicationId || targetLoan.id}) already has its full demanded amount (${targetFunding.targetAmount}) funded or assigned.`
+          `DUE_VALIDATION:P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:${targetQardHasan.borrowerName}'s loan (${targetQardHasan.applicationId || targetQardHasan.id}) already has its full demanded amount (${targetFunding.targetAmount}) funded or assigned.`
         );
       }
       if (requestedGrandTotal > targetFunding.remainingAssignableAmount) {
         throw new Error(
-          `DUE_VALIDATION:P2P_EXCEEDS_TARGET_LOAN_DEMAND:Assigned total (${requestedGrandTotal}) exceeds borrower ${targetLoan.borrowerName}'s remaining demanded loan balance (${targetFunding.remainingAssignableAmount} of ${targetFunding.targetAmount}).`
+          `DUE_VALIDATION:P2P_EXCEEDS_TARGET_LOAN_DEMAND:Assigned total (${requestedGrandTotal}) exceeds borrower ${targetQardHasan.borrowerName}'s remaining demanded loan balance (${targetFunding.remainingAssignableAmount} of ${targetFunding.targetAmount}).`
         );
       }
 
-      const payout = resolveLoanPayoutInfo(draft, targetLoan);
+      const payout = resolveQardHasanPayoutInfo(draft, targetQardHasan);
       const nowIso = new Date().toISOString();
       const batchGroupId =
         validation.resolvedItems.length > 1
@@ -448,11 +448,11 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
           payerUserId: payer.id,
           payerName: payer.name,
           payerCode: payer.memberCode,
-          targetLoanId: targetLoan.id,
-          targetApplicationId: targetLoan.applicationId || targetLoan.id,
-          recipientUserId: targetLoan.borrowerId,
-          recipientName: targetLoan.borrowerName,
-          recipientCode: targetLoan.borrowerCode,
+          targetQardHasanId: targetQardHasan.id,
+          targetApplicationId: targetQardHasan.applicationId || targetQardHasan.id,
+          recipientUserId: targetQardHasan.borrowerId,
+          recipientName: targetQardHasan.borrowerName,
+          recipientCode: targetQardHasan.borrowerCode,
           recipientChannel: payout.payoutChannel,
           recipientProvider: payout.provider,
           recipientAccountMasked: payout.accountMasked,
@@ -467,8 +467,8 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
           ...(item.resolvedBillingMonths?.length
             ? { billingMonths: item.resolvedBillingMonths }
             : {}),
-          ...(item.resolvedContributionAllocations?.length
-            ? { contributionAllocations: item.resolvedContributionAllocations }
+          ...(item.resolvedSavingAllocations?.length
+            ? { savingAllocations: item.resolvedSavingAllocations }
             : {}),
           ...(item.resolvedInstallmentNumber !== undefined
             ? { installmentNumber: item.resolvedInstallmentNumber }
@@ -494,16 +494,16 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         appendAuditLog(draft, {
           actor: viewer,
           action: 'P2P_PAYMENT_ASSIGNED',
-          resourceType: 'loan',
+          resourceType: 'qardHasan',
           resourceId: assignment.id,
-          summary: `${viewer.name} (Accounts) assigned ${payer.name} to send ${round2(item.assignedAmount)} (${item.paymentType}${item.isPartial ? ', partial' : ''}) via P2P to ${targetLoan.borrowerName} (${targetLoan.applicationId || targetLoan.id})`,
+          summary: `${viewer.name} (Accounts) assigned ${payer.name} to send ${round2(item.assignedAmount)} (${item.paymentType}${item.isPartial ? ', partial' : ''}) via P2P to ${targetQardHasan.borrowerName} (${targetQardHasan.applicationId || targetQardHasan.id})`,
           payload: {
             assignmentId: assignment.id,
             batchGroupId,
             paymentType: item.paymentType,
             payerUserId: payer.id,
-            targetLoanId: targetLoan.id,
-            recipientUserId: targetLoan.borrowerId,
+            targetQardHasanId: targetQardHasan.id,
+            recipientUserId: targetQardHasan.borrowerId,
             assignedAmount: assignment.assignedAmount,
             isPartial: Boolean(item.isPartial),
             billingMonth: assignment.billingMonth || undefined,
@@ -520,7 +520,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       );
       const breakdownLabel = createdAssignments
         .map((a) =>
-          a.paymentType === 'contribution'
+          a.paymentType === 'saving'
             ? `Monthly Savings${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
             : `Qard Hasan Installment${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
         )
@@ -531,8 +531,8 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         recipientEmail: payer.email,
         recipientName: payer.name,
         recipientUserId: payer.id,
-        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Installment' : createdAssignments[0].paymentType === 'contribution' ? 'Monthly Savings' : 'Loan Installment'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
-        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetLoan.borrowerName} (${targetLoan.borrowerCode}) for ${targetLoan.applicationId || targetLoan.id}.${note ? ` Note from Accounts Committee: "${note}"` : ''} Open your dashboard to view full account details and submit the transfer reference.`,
+        subject: `P2P Payment Instruction (${createdAssignments.length > 1 ? 'Savings + Installment' : createdAssignments[0].paymentType === 'saving' ? 'Monthly Savings' : 'Loan Installment'}): ${totalAssignedNow} ${draft.fundConfig.currency}`,
+        body: `Assalamu Alaikum ${payer.name}, Accounts Committee (${viewer.name}) assigned you to send ${totalAssignedNow} ${draft.fundConfig.currency} (${breakdownLabel}) via P2P (${payout.provider}${payout.accountMasked ? ` · ${payout.accountMasked}` : ''}) directly to ${targetQardHasan.borrowerName} (${targetQardHasan.borrowerCode}) for ${targetQardHasan.applicationId || targetQardHasan.id}.${note ? ` Note from Accounts Committee: "${note}"` : ''} Open your dashboard to view full account details and submit the transfer reference.`,
         relatedId: createdAssignments[0].id,
       });
 
@@ -548,7 +548,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
       });
       broadcastRealtimeEvent('audit:updated', {
         action: 'P2P_PAYMENT_ASSIGNED',
-        resourceType: 'loan',
+        resourceType: 'qardHasan',
         resourceId: item.id,
       });
     }
@@ -578,7 +578,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
           res.status(404).json({ error: message, code });
           return;
         }
-        if (code === 'PAYER_HAS_NO_ACTIVE_LOAN' || code === 'INSTALLMENT_ALREADY_SETTLED') {
+        if (code === 'PAYER_HAS_NO_ACTIVE_QARD_HASAN' || code === 'INSTALLMENT_ALREADY_SETTLED') {
           res.status(409).json({ error: message, code });
           return;
         }
@@ -599,7 +599,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         res.status(404).json({ error: 'Selected paying member was not found or is inactive.' });
         return;
       }
-      if (err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+      if (err.message === 'P2P_TARGET_QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Selected recipient borrower loan was not found.' });
         return;
       }
@@ -607,7 +607,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         res.status(400).json({ error: 'A member cannot be assigned to send P2P funds to their own loan.' });
         return;
       }
-      if (err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+      if (err.message === 'P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE') {
         res.status(409).json({
           error: 'Selected recipient loan is not currently awaiting disbursement funding.',
         });
@@ -619,7 +619,7 @@ apiRouter.post('/p2p-assignments', requireAuth, async (req: AuthenticatedRequest
         });
         return;
       }
-      if (err.message === 'PAYER_HAS_NO_ACTIVE_LOAN') {
+      if (err.message === 'PAYER_HAS_NO_ACTIVE_QARD_HASAN') {
         res.status(409).json({
           error: 'Selected member does not have an active Qard Hasan loan to pay an installment for.',
         });
@@ -660,10 +660,10 @@ apiRouter.patch(
         if (assignment.status === 'submitted') {
           throw new Error('CANNOT_CANCEL_PAID');
         }
-        const hasSubmittedContrib = (draft.contributions || []).some(
+        const hasSubmittedSaving = (draft.savings || []).some(
           (c) => c.p2pAssignmentId === assignment.id && c.status !== 'rejected'
         );
-        const hasSubmittedInst = (draft.loans || []).some((l) =>
+        const hasSubmittedInst = (draft.qardHasans || []).some((l) =>
           (l.installments || []).some((inst) => {
             if (Array.isArray(inst.partialSubmissions) && inst.partialSubmissions.length > 0) {
               return inst.partialSubmissions.some(
@@ -678,7 +678,7 @@ apiRouter.patch(
             );
           })
         );
-        if (hasSubmittedContrib || hasSubmittedInst) {
+        if (hasSubmittedSaving || hasSubmittedInst) {
           throw new Error('CANNOT_CANCEL_PAID');
         }
         if (assignment.status === 'completed' || assignment.status === 'cancelled') {
@@ -694,7 +694,7 @@ apiRouter.patch(
         appendAuditLog(draft, {
           actor: viewer,
           action: 'P2P_PAYMENT_ASSIGNMENT_CANCELLED',
-          resourceType: 'loan',
+          resourceType: 'qardHasan',
           resourceId: assignment.id,
           summary: `${viewer.name} (Accounts) cancelled P2P payment assignment ${assignment.id} for ${assignment.payerName}`,
           payload: {
@@ -719,7 +719,7 @@ apiRouter.patch(
       });
       broadcastRealtimeEvent('audit:updated', {
         action: 'P2P_PAYMENT_ASSIGNMENT_CANCELLED',
-        resourceType: 'loan',
+        resourceType: 'qardHasan',
         resourceId: finalAssignment.id,
       });
 
@@ -937,12 +937,12 @@ apiRouter.patch(
           }
         }
 
-        const targetLoan = draft.loans.find((l) => l.id === primary.targetLoanId);
-        const appId = primary.targetApplicationId || targetLoan?.applicationId || primary.targetLoanId;
+        const targetQardHasan = draft.qardHasans.find((l) => l.id === primary.targetQardHasanId);
+        const appId = primary.targetApplicationId || targetQardHasan?.applicationId || primary.targetQardHasanId;
         const totalAmount = round2(targets.reduce((sum, a) => sum + a.assignedAmount, 0));
         const breakdownLabel = targets
           .map((a) =>
-            a.paymentType === 'contribution'
+            a.paymentType === 'saving'
               ? `Monthly Savings${a.billingMonths?.length ? ` (${a.billingMonths.join(', ')})` : a.billingMonth ? ` (${a.billingMonth})` : ''}: ${a.assignedAmount}`
               : `Loan Installment${a.installmentNumbers?.length ? ` #${a.installmentNumbers.join(', #')}` : a.installmentNumber ? ` #${a.installmentNumber}` : ''}: ${a.assignedAmount}`
           )
@@ -1016,7 +1016,7 @@ apiRouter.patch(
           action: needsReassignment
             ? 'P2P_ASSIGNEE_UNABLE_REASSIGNMENT_REQUESTED'
             : 'P2P_ASSIGNEE_RESPONDED',
-          resourceType: 'loan',
+          resourceType: 'qardHasan',
           resourceId: primary.id,
           summary: `${viewer.name} responded (${responseStatus}${needsReassignment ? ', reassignment requested' : ''}) to P2P assignment ${primary.id} (${totalAmount} ${currency}) for ${primary.recipientName} (${appId})`,
           payload: {
@@ -1025,7 +1025,7 @@ apiRouter.patch(
             responseStatus,
             needsReassignment,
             hasPaymentDetails: Boolean(storedPaymentDetails),
-            targetLoanId: primary.targetLoanId,
+            targetQardHasanId: primary.targetQardHasanId,
           },
         });
 
@@ -1060,7 +1060,7 @@ apiRouter.patch(
         action: needsReassignment
           ? 'P2P_ASSIGNEE_UNABLE_REASSIGNMENT_REQUESTED'
           : 'P2P_ASSIGNEE_RESPONDED',
-        resourceType: 'loan',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
 
@@ -1099,7 +1099,7 @@ apiRouter.patch(
   }
 );
 
-apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.get('/savings', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadDatabaseState();
     const viewer = req.authUser!;
@@ -1110,22 +1110,22 @@ apiRouter.get('/contributions', requireAuth, async (req: AuthenticatedRequest, r
       !isGovernance && (access.isBankHolderMember || access.isSmsReceiver);
 
     const list = isGovernance
-      ? state.contributions
+      ? state.savings
       : isBankHolderOnly
-        ? state.contributions.filter((c) => c.settlementChannel !== 'p2p')
-        : state.contributions.filter(
+        ? state.savings.filter((c) => c.settlementChannel !== 'p2p')
+        : state.savings.filter(
             (c) => c.userId === viewer.id || c.p2pRecipientUserId === viewer.id
           );
 
-    const hydrated = list.map((c) => hydrateContributionForViewer(c, viewer, state));
-    res.json({ contributions: hydrated });
+    const hydrated = list.map((c) => hydrateSavingForViewer(c, viewer, state));
+    res.json({ savings: hydrated });
   } catch (err) {
     console.error('List contributions error:', err);
     res.status(500).json({ error: 'Failed to load savings records.' });
   }
 });
 
-apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/savings', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
     if (viewer.role === 'admin') {
@@ -1155,7 +1155,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const p2pAssignmentId = String(req.body?.p2pAssignmentId || '').trim();
     const settlementChannel: SettlementChannel =
       p2pAssignmentId || req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
-    let p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
+    let p2pTargetQardHasanId = String(req.body?.p2pTargetQardHasanId || '').trim();
 
     if (billingMonths.length === 0 || billingMonths.length > 12) {
       res.status(400).json({ error: 'Select between 1 and 12 billing months.' });
@@ -1175,7 +1175,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         .json({ error: 'Provider/bank name, sender account/number, and TrxID/reference are required.' });
       return;
     }
-    if (settlementChannel === 'p2p' && !p2pTargetLoanId && !p2pAssignmentId) {
+    if (settlementChannel === 'p2p' && !p2pTargetQardHasanId && !p2pAssignmentId) {
       res.status(400).json({
         error: 'Select the approved Qard Hasan borrower to receive this P2P direct transfer.',
       });
@@ -1190,7 +1190,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     const batchGroupId =
       count > 1 ? `batch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` : undefined;
     const submittedAt = new Date().toISOString();
-    const createdList: Contribution[] = [];
+    const createdList: Saving[] = [];
 
     const latestState = await updateDatabaseState((draft) => {
       const refDate = new Date();
@@ -1201,9 +1201,9 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       }
       const remainingDueByMonth = new Map<string, number>();
       const duplicateMonths = billingMonths.filter((m) => {
-        const monthTarget = resolveMonthlyContributionTarget(draft.fundConfig, m, refDate);
+        const monthTarget = resolveMonthlySavingTarget(draft.fundConfig, m, refDate);
         const committed = round2(
-          draft.contributions
+          draft.savings
             .filter(
               (c) => c.userId === viewer.id && c.billingMonth === m && c.status !== 'rejected'
             )
@@ -1236,7 +1236,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             }
           }
           if (zeroCentralMonths.length > 0) {
-            throw new Error(`P2P_RESERVED_FOR_CONTRIBUTION:${zeroCentralMonths.join(', ')}`);
+            throw new Error(`P2P_RESERVED_FOR_SAVING:${zeroCentralMonths.join(', ')}`);
           }
           if (amount > totalCentralCap) {
             throw new Error(`CENTRAL_EXCEEDS_UNASSIGNED_DUE:${totalCentralCap}`);
@@ -1253,48 +1253,48 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         if (linkedAssignment.payerUserId !== viewer.id) {
           throw new Error('P2P_ASSIGNMENT_NOT_YOURS');
         }
-        if (linkedAssignment.paymentType !== 'contribution') {
+        if (linkedAssignment.paymentType !== 'saving') {
           throw new Error('P2P_ASSIGNMENT_TYPE_MISMATCH');
         }
         if (linkedAssignment.status !== 'assigned') {
           throw new Error('P2P_ASSIGNMENT_NOT_OPEN');
         }
-        if (!p2pTargetLoanId) {
-          p2pTargetLoanId = linkedAssignment.targetLoanId;
+        if (!p2pTargetQardHasanId) {
+          p2pTargetQardHasanId = linkedAssignment.targetQardHasanId;
         }
       }
 
-      let targetLoan: LoanRequest | undefined;
+      let targetQardHasan: QardHasanRequest | undefined;
       let targetAccountMasked: string | undefined;
       if (settlementChannel === 'p2p') {
-        targetLoan = draft.loans.find((l) => l.id === p2pTargetLoanId);
-        if (!targetLoan) {
-          throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+        targetQardHasan = draft.qardHasans.find((l) => l.id === p2pTargetQardHasanId);
+        if (!targetQardHasan) {
+          throw new Error('P2P_TARGET_QARD_HASAN_NOT_FOUND');
         }
-        if (targetLoan.borrowerId === viewer.id) {
+        if (targetQardHasan.borrowerId === viewer.id) {
           throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
         }
         if (
-          targetLoan.status !== 'approved_pending_disbursement' &&
-          targetLoan.status !== 'pending_accounts_decision' &&
-          targetLoan.status !== 'active'
+          targetQardHasan.status !== 'approved_pending_disbursement' &&
+          targetQardHasan.status !== 'pending_accounts_decision' &&
+          targetQardHasan.status !== 'active'
         ) {
-          throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+          throw new Error('P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE');
         }
-        if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+        if (targetQardHasan.accountsDecision?.settlementChannel === 'central_account') {
           throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
         }
         if (!linkedAssignment) {
-          const targetFunding = computeTargetLoanP2pFundingSummary(draft, targetLoan.id);
+          const targetFunding = computeTargetQardHasanP2pFundingSummary(draft, targetQardHasan.id);
           if (targetFunding.remainingAssignableAmount <= 0 || amount > targetFunding.remainingAssignableAmount) {
             throw new Error(
-              `P2P_EXCEEDS_TARGET_LOAN_DEMAND:${targetFunding.remainingAssignableAmount}`
+              `P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:${targetFunding.remainingAssignableAmount}`
             );
           }
         }
         try {
           const dec = decryptSensitiveObject<{ disbursementAccount?: string }>(
-            targetLoan.encryptedSensitiveNotes
+            targetQardHasan.encryptedSensitiveNotes
           );
           if (dec.disbursementAccount) {
             targetAccountMasked = maskReference(dec.disbursementAccount);
@@ -1305,23 +1305,23 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       }
 
       const linkedAllocs =
-        linkedAssignment?.contributionAllocations &&
-        linkedAssignment.contributionAllocations.length > 0 &&
+        linkedAssignment?.savingAllocations &&
+        linkedAssignment.savingAllocations.length > 0 &&
         Math.abs(amount - linkedAssignment.assignedAmount) < 0.01 &&
         billingMonths.join(',') ===
-          [...linkedAssignment.contributionAllocations.map((a) => a.billingMonth)].sort().join(',')
-          ? linkedAssignment.contributionAllocations
+          [...linkedAssignment.savingAllocations.map((a) => a.billingMonth)].sort().join(',')
+          ? linkedAssignment.savingAllocations
           : null;
 
       const monthAllocations =
         linkedAllocs ||
-        allocateContributionAmountFifo(amount, billingMonths, remainingDueByMonth);
+        allocateSavingAmountFifo(amount, billingMonths, remainingDueByMonth);
 
       monthAllocations.forEach((alloc, idx) => {
         const month = alloc.billingMonth;
         const allocAmount = round2(alloc.amount);
 
-        const id = `contrib-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+        const id = `saving-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
         const encryptedDetails = encryptSensitiveObject({
           referenceId,
           senderAccount,
@@ -1333,7 +1333,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
               : `Monthly contribution for ${month}`),
         });
 
-        const item: Contribution = {
+        const item: Saving = {
           id,
           userId: viewer.id,
           memberName: viewer.name,
@@ -1349,14 +1349,14 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
           encryptedDetails,
           status: settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending',
           settlementChannel,
-          ...(settlementChannel === 'p2p' && targetLoan
+          ...(settlementChannel === 'p2p' && targetQardHasan
             ? {
                 ...(linkedAssignment ? { p2pAssignmentId: linkedAssignment.id } : {}),
-                p2pTargetLoanId: targetLoan.id,
-                p2pTargetApplicationId: targetLoan.applicationId || targetLoan.id,
-                p2pRecipientUserId: targetLoan.borrowerId,
-                p2pRecipientName: targetLoan.borrowerName,
-                p2pRecipientCode: targetLoan.borrowerCode,
+                p2pTargetQardHasanId: targetQardHasan.id,
+                p2pTargetApplicationId: targetQardHasan.applicationId || targetQardHasan.id,
+                p2pRecipientUserId: targetQardHasan.borrowerId,
+                p2pRecipientName: targetQardHasan.borrowerName,
+                p2pRecipientCode: targetQardHasan.borrowerCode,
                 p2pRecipientAccountMasked: targetAccountMasked,
                 p2pPayerConfirmedAt: submittedAt,
               }
@@ -1370,13 +1370,13 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             channel,
             settlementChannel,
             p2pAssignmentId: linkedAssignment?.id,
-            p2pTargetLoanId: targetLoan?.id,
+            p2pTargetQardHasanId: targetQardHasan?.id,
             referenceId,
             batchGroupId: monthAllocations.length > 1 ? batchGroupId : undefined,
           }),
         };
 
-        draft.contributions.unshift(item);
+        draft.savings.unshift(item);
         createdList.push(item);
       });
 
@@ -1388,8 +1388,8 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       }
 
       const monthsLabel = billingMonths.join(', ');
-      if (settlementChannel === 'p2p' && targetLoan) {
-        const recipientUser = draft.users.find((u) => u.id === targetLoan!.borrowerId);
+      if (settlementChannel === 'p2p' && targetQardHasan) {
+        const recipientUser = draft.users.find((u) => u.id === targetQardHasan!.borrowerId);
         if (recipientUser) {
           queueEmailNotification(draft, {
             type: 'p2p_transfer_ack_requested',
@@ -1397,7 +1397,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
             recipientName: recipientUser.name,
             recipientUserId: recipientUser.id,
             subject: `P2P Transfer Sent — Please Acknowledge Receipt (${amount} ${draft.fundConfig.currency})`,
-            body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} (${viewer.memberCode}) sent a P2P monthly savings deposit of ${amount} ${draft.fundConfig.currency} directly to your account via ${providerName} (Ref ${maskReference(referenceId)}) for your Qard Hasan (${targetLoan.applicationId || targetLoan.id}). Confirm receipt in the app to record this transaction in the cooperative ledger.`,
+            body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} (${viewer.memberCode}) sent a P2P monthly savings deposit of ${amount} ${draft.fundConfig.currency} directly to your account via ${providerName} (Ref ${maskReference(referenceId)}) for your Qard Hasan (${targetQardHasan.applicationId || targetQardHasan.id}). Confirm receipt in the app to record this transaction in the cooperative ledger.`,
             relatedId: createdList[0].id,
           });
         }
@@ -1405,7 +1405,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
         const reviewers = resolveCentralDepositReviewers(draft);
         reviewers.forEach((acct) => {
           queueEmailNotification(draft, {
-            type: 'contribution_placed_manager',
+            type: 'saving_placed_manager',
             recipientEmail: acct.email,
             recipientName: acct.name,
             recipientUserId: acct.id,
@@ -1421,20 +1421,20 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: settlementChannel === 'p2p' ? 'CONTRIBUTION_P2P_SUBMITTED' : 'CONTRIBUTION_SUBMITTED',
-        resourceType: 'contribution',
+        action: settlementChannel === 'p2p' ? 'SAVING_P2P_SUBMITTED' : 'SAVING_SUBMITTED',
+        resourceType: 'saving',
         resourceId: createdList[0].id,
         summary:
-          settlementChannel === 'p2p' && targetLoan
-            ? `${viewer.name} confirmed P2P direct contribution (${amount}) to ${targetLoan.borrowerName} (${targetLoan.applicationId || targetLoan.id}) awaiting recipient acknowledgement`
+          settlementChannel === 'p2p' && targetQardHasan
+            ? `${viewer.name} confirmed P2P direct contribution (${amount}) to ${targetQardHasan.borrowerName} (${targetQardHasan.applicationId || targetQardHasan.id}) awaiting recipient acknowledgement`
             : `${viewer.name} submitted ${channel.toUpperCase()} central contribution (${providerName}) for ${monthsLabel} totaling ${amount}`,
         payload: {
-          contributionIds: createdList.map((c) => c.id),
+          savingIds: createdList.map((c) => c.id),
           billingMonths,
           amount,
           channel,
           settlementChannel,
-          p2pTargetLoanId: targetLoan?.id,
+          p2pTargetQardHasanId: targetQardHasan?.id,
           providerName,
           batchGroupId,
         },
@@ -1480,19 +1480,19 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     }
     if (txEmailPayload) dispatchTransactionEmails([txEmailPayload]);
 
-    broadcastRealtimeEvent('contribution:submitted', {
-      contributionId: createdList[0].id,
+    broadcastRealtimeEvent('saving:submitted', {
+      savingId: createdList[0].id,
       billingMonth: billingMonths[0],
       amount,
       count,
       settlementChannel,
     });
     broadcastRealtimeEvent('notification:created', {
-      type: settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'contribution_placed_manager',
+      type: settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'saving_placed_manager',
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: settlementChannel === 'p2p' ? 'CONTRIBUTION_P2P_SUBMITTED' : 'CONTRIBUTION_SUBMITTED',
-      resourceType: 'contribution',
+      action: settlementChannel === 'p2p' ? 'SAVING_P2P_SUBMITTED' : 'SAVING_SUBMITTED',
+      resourceType: 'saving',
       resourceId: createdList[0].id,
     });
 
@@ -1506,8 +1506,8 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
     }
 
     res.status(201).json({
-      contribution: hydrateContributionForViewer(createdList[0], viewer, latestState),
-      contributions: createdList.map((c) => hydrateContributionForViewer(c, viewer, latestState)),
+      saving: hydrateSavingForViewer(createdList[0], viewer, latestState),
+      savings: createdList.map((c) => hydrateSavingForViewer(c, viewer, latestState)),
     });
   } catch (err) {
     if (err instanceof Error && err.message.startsWith('FUTURE_BILLING_MONTHS:')) {
@@ -1518,10 +1518,10 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       });
       return;
     }
-    if (err instanceof Error && err.message.startsWith('P2P_RESERVED_FOR_CONTRIBUTION:')) {
-      const months = err.message.slice('P2P_RESERVED_FOR_CONTRIBUTION:'.length);
+    if (err instanceof Error && err.message.startsWith('P2P_RESERVED_FOR_SAVING:')) {
+      const months = err.message.slice('P2P_RESERVED_FOR_SAVING:'.length);
       res.status(409).json({
-        code: 'P2P_RESERVED_FOR_CONTRIBUTION',
+        code: 'P2P_RESERVED_FOR_SAVING',
         error: `Savings for ${months} are already covered by an open P2P payment assignment. Complete the P2P transfer or ask Accounts Committee to cancel the assignment before paying to Central Account.`,
       });
       return;
@@ -1534,10 +1534,10 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       });
       return;
     }
-    if (err instanceof Error && err.message.startsWith('P2P_EXCEEDS_TARGET_LOAN_DEMAND:')) {
-      const cap = err.message.slice('P2P_EXCEEDS_TARGET_LOAN_DEMAND:'.length);
+    if (err instanceof Error && err.message.startsWith('P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:')) {
+      const cap = err.message.slice('P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:'.length);
       res.status(400).json({
-        code: 'P2P_EXCEEDS_TARGET_LOAN_DEMAND',
+        code: 'P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND',
         error: `P2P transfer amount exceeds the recipient borrower's remaining demanded loan balance (${cap}).`,
       });
       return;
@@ -1565,7 +1565,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       res.status(409).json({ error: 'This P2P payment assignment has already been submitted or closed.' });
       return;
     }
-    if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+    if (err instanceof Error && err.message === 'P2P_TARGET_QARD_HASAN_NOT_FOUND') {
       res.status(404).json({ error: 'Selected P2P recipient loan was not found.' });
       return;
     }
@@ -1573,7 +1573,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
       res.status(403).json({ error: 'You cannot route a P2P payment to your own loan.' });
       return;
     }
-    if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+    if (err instanceof Error && err.message === 'P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE') {
       res.status(409).json({ error: 'Selected loan is not currently eligible to receive P2P funds.' });
       return;
     }
@@ -1589,7 +1589,7 @@ apiRouter.post('/contributions', requireAuth, async (req: AuthenticatedRequest, 
 });
 
 apiRouter.post(
-  '/contributions/:id/p2p-acknowledge',
+  '/savings/:id/p2p-acknowledge',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -1613,15 +1613,15 @@ apiRouter.post(
       }
 
       const viewer = req.authUser!;
-      let updated: Contribution | null = null;
-      let batchUpdated: Contribution[] = [];
+      let updated: Saving | null = null;
+      let batchUpdated: Saving[] = [];
 
       const latestState = await updateDatabaseState((draft) => {
-        const target = draft.contributions.find((c) => c.id === id);
+        const target = draft.savings.find((c) => c.id === id);
         if (!target) return draft;
 
         if (target.settlementChannel !== 'p2p') {
-          throw new Error('NOT_P2P_CONTRIBUTION');
+          throw new Error('NOT_P2P_SAVING');
         }
         if (target.p2pRecipientUserId !== viewer.id) {
           throw new Error('NOT_P2P_RECIPIENT');
@@ -1632,7 +1632,7 @@ apiRouter.post(
 
         const targets =
           target.batchGroupId && target.p2pAssignmentId
-            ? draft.contributions.filter(
+            ? draft.savings.filter(
                 (c) =>
                   c.userId === target.userId &&
                   c.batchGroupId === target.batchGroupId &&
@@ -1665,14 +1665,14 @@ apiRouter.post(
           .sort()
           .join(', ');
 
-        if (decision === 'acknowledge' && target.p2pTargetLoanId) {
-          const targetLoan = draft.loans.find((l) => l.id === target.p2pTargetLoanId);
-          if (targetLoan) {
-            targetLoan.p2pFundedAmount = round2(
-              (targetLoan.p2pFundedAmount || 0) + totalBatchAmount
+        if (decision === 'acknowledge' && target.p2pTargetQardHasanId) {
+          const targetQardHasan = draft.qardHasans.find((l) => l.id === target.p2pTargetQardHasanId);
+          if (targetQardHasan) {
+            targetQardHasan.p2pFundedAmount = round2(
+              (targetQardHasan.p2pFundedAmount || 0) + totalBatchAmount
             );
-            targetLoan.p2pFundedContributionsCount =
-              (targetLoan.p2pFundedContributionsCount || 0) + targets.length;
+            targetQardHasan.p2pFundedSavingsCount =
+              (targetQardHasan.p2pFundedSavingsCount || 0) + targets.length;
           }
         }
 
@@ -1721,14 +1721,14 @@ apiRouter.post(
           actor: viewer,
           action:
             decision === 'acknowledge'
-              ? 'CONTRIBUTION_P2P_ACKNOWLEDGED'
-              : 'CONTRIBUTION_P2P_DISPUTED',
-          resourceType: 'contribution',
+              ? 'SAVING_P2P_ACKNOWLEDGED'
+              : 'SAVING_P2P_DISPUTED',
+          resourceType: 'saving',
           resourceId: target.id,
           summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P savings (${totalBatchAmount}) from ${target.memberName}${targets.length > 1 ? ` covering ${monthsLabel}` : ''}`,
           payload: {
-            contributionId: target.id,
-            contributionIds: targets.map((entry) => entry.id),
+            savingId: target.id,
+            savingIds: targets.map((entry) => entry.id),
             payerId: target.userId,
             recipientId: viewer.id,
             amount: totalBatchAmount,
@@ -1745,8 +1745,8 @@ apiRouter.post(
         return;
       }
 
-      broadcastRealtimeEvent('contribution:reviewed', {
-        contributionId: (updated as Contribution).id,
+      broadcastRealtimeEvent('saving:reviewed', {
+        savingId: (updated as Saving).id,
         decision: decision === 'acknowledge' ? 'approved' : 'rejected',
         settlementChannel: 'p2p',
       });
@@ -1757,28 +1757,28 @@ apiRouter.post(
       broadcastRealtimeEvent('audit:updated', {
         action:
           decision === 'acknowledge'
-            ? 'CONTRIBUTION_P2P_ACKNOWLEDGED'
-            : 'CONTRIBUTION_P2P_DISPUTED',
-        resourceType: 'contribution',
-        resourceId: (updated as Contribution).id,
+            ? 'SAVING_P2P_ACKNOWLEDGED'
+            : 'SAVING_P2P_DISPUTED',
+        resourceType: 'saving',
+        resourceId: (updated as Saving).id,
       });
-      if ((updated as Contribution).p2pAssignmentId) {
+      if ((updated as Saving).p2pAssignmentId) {
         broadcastRealtimeEvent('p2p:assignment-updated', {
-          assignmentId: (updated as Contribution).p2pAssignmentId,
+          assignmentId: (updated as Saving).p2pAssignmentId,
           action: decision === 'acknowledge' ? 'completed' : 'assigned',
-          payerUserId: (updated as Contribution).userId,
+          payerUserId: (updated as Saving).userId,
           recipientUserId: viewer.id,
         });
       }
 
       res.json({
-        contribution: hydrateContributionForViewer(updated, viewer, latestState),
-        contributions: batchUpdated.map((entry) =>
-          hydrateContributionForViewer(entry, viewer, latestState)
+        saving: hydrateSavingForViewer(updated, viewer, latestState),
+        savings: batchUpdated.map((entry) =>
+          hydrateSavingForViewer(entry, viewer, latestState)
         ),
       });
     } catch (err) {
-      if (err instanceof Error && err.message === 'NOT_P2P_CONTRIBUTION') {
+      if (err instanceof Error && err.message === 'NOT_P2P_SAVING') {
         res.status(409).json({
           error: 'Only P2P direct savings require recipient acknowledgement.',
         });
@@ -1801,7 +1801,7 @@ apiRouter.post(
 );
 
 apiRouter.patch(
-  '/contributions/:id/review',
+  '/savings/:id/review',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -1827,7 +1827,7 @@ apiRouter.patch(
       }
 
       const viewer = req.authUser!;
-      let updated: Contribution | null = null;
+      let updated: Saving | null = null;
 
       const latestState = await updateDatabaseState((draft) => {
         if (!hasCentralDepositVerifierAccess(draft, viewer)) {
@@ -1839,10 +1839,10 @@ apiRouter.patch(
           );
         }
 
-        const idx = draft.contributions.findIndex((c) => c.id === id);
+        const idx = draft.savings.findIndex((c) => c.id === id);
         if (idx === -1) return draft;
 
-        const target = draft.contributions[idx];
+        const target = draft.savings[idx];
         const effectiveAccess = getEffectiveMemberCommitteeAccess(draft, viewer);
         const isSmsReceiverVerifier =
           effectiveAccess.hasDesignatedSmsReceiver && effectiveAccess.isSmsReceiver;
@@ -1877,7 +1877,7 @@ apiRouter.patch(
         if (member) {
           if (decision === 'approved') {
             queueEmailNotification(draft, {
-              type: 'contribution_accepted',
+              type: 'saving_accepted',
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
@@ -1887,7 +1887,7 @@ apiRouter.patch(
             });
           } else {
             queueEmailNotification(draft, {
-              type: 'contribution_rejected',
+              type: 'saving_rejected',
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
@@ -1900,12 +1900,12 @@ apiRouter.patch(
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
-          resourceType: 'contribution',
+          action: decision === 'approved' ? 'SAVING_APPROVED' : 'SAVING_REJECTED',
+          resourceType: 'saving',
           resourceId: target.id,
           summary: `${viewer.name} (${verifierRoleLabel}) ${decision} ${target.memberName}'s ${target.billingMonth} Central savings (${target.amount})`,
           payload: {
-            contributionId: target.id,
+            savingId: target.id,
             memberId: target.userId,
             amount: target.amount,
             settlementChannel: target.settlementChannel || 'central_account',
@@ -1925,7 +1925,7 @@ apiRouter.patch(
       }
 
       {
-        const finalC = updated as Contribution;
+        const finalC = updated as Saving;
         const member = latestState.users.find((u) => u.id === finalC.userId);
         if (member?.email) {
           dispatchTransactionEmails([
@@ -1957,19 +1957,19 @@ apiRouter.patch(
         }
       }
 
-      broadcastRealtimeEvent('contribution:reviewed', {
-        contributionId: (updated as Contribution).id,
+      broadcastRealtimeEvent('saving:reviewed', {
+        savingId: (updated as Saving).id,
         decision,
       });
       broadcastRealtimeEvent('notification:created', {
-        type: decision === 'approved' ? 'contribution_accepted' : 'contribution_rejected',
+        type: decision === 'approved' ? 'saving_accepted' : 'saving_rejected',
       });
       broadcastRealtimeEvent('audit:updated', {
-        action: decision === 'approved' ? 'CONTRIBUTION_APPROVED' : 'CONTRIBUTION_REJECTED',
-        resourceType: 'contribution',
-        resourceId: (updated as Contribution).id,
+        action: decision === 'approved' ? 'SAVING_APPROVED' : 'SAVING_REJECTED',
+        resourceType: 'saving',
+        resourceId: (updated as Saving).id,
       });
-      res.json({ contribution: hydrateContributionForViewer(updated, viewer, latestState) });
+      res.json({ saving: hydrateSavingForViewer(updated, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'NOT_SMS_RECEIVER_VERIFIER') {
         res.status(403).json({

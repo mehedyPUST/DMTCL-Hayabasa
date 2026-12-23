@@ -26,8 +26,8 @@ export default async function HomePage() {
             publicTerms={
               fundConfig
                 ? {
-                    monthlyContributionAmount: fundConfig.monthlyContributionAmount,
-                    maxLoanAmount: fundConfig.maxLoanAmount,
+                    monthlySavingAmount: fundConfig.monthlySavingAmount,
+                    maxQardHasanAmount: fundConfig.maxQardHasanAmount,
                     maxInstallmentMonths: fundConfig.maxInstallmentMonths,
                     currency: fundConfig.currency,
                   }

@@ -232,11 +232,11 @@ export function P2pAssignmentResponsePanel({
           </span>
           <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
           <span>{assignment.recipientName}</span>
-          {(assignment.targetApplicationId || assignment.targetLoanId) && (
+          {(assignment.targetApplicationId || assignment.targetQardHasanId) && (
             <>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
               <span className="text-slate-500 dark:text-slate-400">
-                {assignment.targetApplicationId || assignment.targetLoanId}
+                {assignment.targetApplicationId || assignment.targetQardHasanId}
               </span>
             </>
           )}

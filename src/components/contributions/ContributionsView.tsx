@@ -17,10 +17,10 @@ import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../../lib/queryKeys.ts';
 import type {
-  Contribution,
+  Saving,
   FundConfig,
   P2pPaymentAssignment,
-  P2pTargetLoanOption,
+  P2pTargetQardHasanOption,
   PublicUser,
   ReceiptAiExtraction,
   SettlementChannel,
@@ -37,20 +37,20 @@ import {
   round2,
   shortHash,
 } from '../../utils/format.ts';
-import { resolveMonthlyContributionTarget } from '../../utils/contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from '../../utils/contributionSchedule.ts';
 import {
   getMemberOpenP2pAssignedByMonth,
   listBillingMonthsBetweenInclusive,
 } from '../../utils/p2pDues.ts';
 import {
   computeEffectiveMemberStartMonth,
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   resolveProjectStartDate,
   resolveProjectStartMonth,
 } from '../../utils/projectDates.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
-import { ContributionGoalTracker } from './ContributionGoalTracker.tsx';
+import { SavingGoalTracker } from './ContributionGoalTracker.tsx';
 import { MotionCard } from '../layout/MotionCard.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
 import { SubmitCapitalDepositModal } from './SubmitCapitalDepositModal.tsx';
@@ -66,7 +66,7 @@ function matchProviderOption(extracted: string, channel: 'bank' | 'mfs'): string
   return exactOrPartial || list[0];
 }
 
-type ContributionModalState =
+type SavingModalState =
   | {
       mode: 'confirm';
       tone: 'emerald' | 'amber' | 'red';
@@ -88,8 +88,8 @@ type ContributionModalState =
       details?: ActionModalDetailItem[];
     };
 
-interface ContributionsViewProps {
-  contributions: Contribution[];
+interface SavingsViewProps {
+  savings: Saving[];
   config: FundConfig | null;
   user: PublicUser;
   loading: boolean;
@@ -110,8 +110,8 @@ interface ContributionsViewProps {
   onRefresh: () => Promise<void>;
 }
 
-export function ContributionsView({
-  contributions,
+export function SavingsView({
+  savings,
   config,
   user,
   loading,
@@ -130,8 +130,8 @@ export function ContributionsView({
   hasSeatedAccountsCommittee = false,
   onViewMemberProfile,
   onRefresh,
-}: ContributionsViewProps) {
-  const t = useTranslations('Contributions');
+}: SavingsViewProps) {
+  const t = useTranslations('Savings');
   const tCommon = useTranslations('Common');
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -178,17 +178,17 @@ export function ContributionsView({
   }, [initialBillingMonth, currentMonth, isAdmin]);
 
   const effectiveProjectStartDate = resolveProjectStartDate(config);
-  const scopedContributions = useMemo(
+  const scopedSavings = useMemo(
     () =>
-      contributions.filter((c) =>
-        isContributionOnOrAfterProjectStart(c, effectiveProjectStartDate)
+      savings.filter((c) =>
+        isSavingOnOrAfterProjectStart(c, effectiveProjectStartDate)
       ),
-    [contributions, effectiveProjectStartDate]
+    [savings, effectiveProjectStartDate]
   );
 
-  const myContributions = useMemo(
-    () => scopedContributions.filter((c) => c.userId === user.id),
-    [scopedContributions, user.id]
+  const mySavings = useMemo(
+    () => scopedSavings.filter((c) => c.userId === user.id),
+    [scopedSavings, user.id]
   );
 
   const p2pAssignmentsQuery = useQuery({
@@ -202,12 +202,12 @@ export function ContributionsView({
     [p2pAssignmentsQuery.data]
   );
 
-  const myAssignedP2pContributions = useMemo(
+  const myAssignedP2pSavings = useMemo(
     () =>
       allP2pAssignments.filter(
         (a) =>
           a.payerUserId === user.id &&
-          a.paymentType === 'contribution' &&
+          a.paymentType === 'saving' &&
           a.status === 'assigned'
       ),
     [allP2pAssignments, user.id]
@@ -221,10 +221,10 @@ export function ContributionsView({
   const [channel, setChannel] = useState<'bank' | 'mfs'>('bank');
   const [providerName, setProviderName] = useState<string>(BANK_PROVIDERS[0]);
   const [settlementChannel, setSettlementChannel] = useState<SettlementChannel>('central_account');
-  const [p2pTargetLoanId, setP2pTargetLoanId] = useState('');
+  const [p2pTargetQardHasanId, setP2pTargetQardHasanId] = useState('');
   const [activeP2pAssignmentId, setActiveP2pAssignmentId] = useState<string | null>(null);
   const [copiedAccountKey, setCopiedAccountKey] = useState<string | null>(null);
-  const [p2pTargets, setP2pTargets] = useState<P2pTargetLoanOption[]>([]);
+  const [p2pTargets, setP2pTargets] = useState<P2pTargetQardHasanOption[]>([]);
   const [loadingP2pTargets, setLoadingP2pTargets] = useState(false);
   const [senderAccountHolder, setSenderAccountHolder] = useState('');
   const [senderAccount, setSenderAccount] = useState('');
@@ -238,15 +238,15 @@ export function ContributionsView({
 
   const activeP2pAssignment = useMemo(
     () =>
-      myAssignedP2pContributions.find((a) => a.id === activeP2pAssignmentId) || null,
-    [myAssignedP2pContributions, activeP2pAssignmentId]
+      myAssignedP2pSavings.find((a) => a.id === activeP2pAssignmentId) || null,
+    [myAssignedP2pSavings, activeP2pAssignmentId]
   );
 
   const getMonthDueStats = useMemo(() => {
     return (ym: string) => {
-      const target = config ? resolveMonthlyContributionTarget(config, ym) : 3000;
+      const target = config ? resolveMonthlySavingTarget(config, ym) : 3000;
       const settledOrPending = round2(
-        myContributions
+        mySavings
           .filter((c) => c.status !== 'rejected' && c.billingMonth === ym)
           .reduce((sum, c) => sum + c.amount, 0)
       );
@@ -262,7 +262,7 @@ export function ContributionsView({
         remainingCentralPayable,
       };
     };
-  }, [config, myContributions, openP2pAssignedByMonth]);
+  }, [config, mySavings, openP2pAssignedByMonth]);
 
   const unpaidDueMonths = useMemo(() => {
     if (isAdmin || isPreLaunchMonth) return [];
@@ -337,7 +337,7 @@ export function ContributionsView({
     return selectionDueStats.targetSum;
   }, [activeP2pAssignment, settlementChannel, selectionDueStats]);
 
-  const [amount, setAmount] = useState(String(resolveMonthlyContributionTarget(config, currentMonth)));
+  const [amount, setAmount] = useState(String(resolveMonthlySavingTarget(config, currentMonth)));
   const [amountEdited, setAmountEdited] = useState(false);
   const amountEditedRef = useRef(false);
   useEffect(() => {
@@ -360,18 +360,18 @@ export function ContributionsView({
           (item) => (item.remainingAssignableAmount ?? item.remainingToFund) > 0
         );
         if (list.length > 0) {
-          setP2pTargetLoanId((prev) =>
+          setP2pTargetQardHasanId((prev) =>
             prev &&
             list.some(
               (item) =>
-                item.loanId === prev &&
+                item.qardHasanId === prev &&
                 (item.remainingAssignableAmount ?? item.remainingToFund) > 0
             )
               ? prev
-              : firstEligible?.loanId || list[0].loanId
+              : firstEligible?.qardHasanId || list[0].qardHasanId
           );
         } else {
-          setP2pTargetLoanId('');
+          setP2pTargetQardHasanId('');
         }
       })
       .catch(() => {
@@ -385,7 +385,7 @@ export function ContributionsView({
     };
   }, [depositModalOpen, settlementChannel, isAdmin]);
 
-  const [modal, setModal] = useState<ContributionModalState | null>(null);
+  const [modal, setModal] = useState<SavingModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
 
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
@@ -475,7 +475,7 @@ export function ContributionsView({
     setAmount(String(directive.assignedAmount));
     setActiveP2pAssignmentId(directive.id);
     setSettlementChannel('p2p');
-    setP2pTargetLoanId(directive.targetLoanId);
+    setP2pTargetQardHasanId(directive.targetQardHasanId);
     if (directive.recipientChannel) {
       setChannel(directive.recipientChannel);
       if (directive.recipientProvider) {
@@ -495,7 +495,7 @@ export function ContributionsView({
   useEffect(() => {
     if (!initialP2pRequest || isAdmin) return;
     if (lastHandledP2pRequestKeyRef.current === initialP2pRequest.key) return;
-    const match = myAssignedP2pContributions.find(
+    const match = myAssignedP2pSavings.find(
       (item) => item.id === initialP2pRequest.assignmentId
     );
     if (!match) return;
@@ -543,7 +543,7 @@ export function ContributionsView({
       const [uploadRes, aiRes] = await Promise.allSettled([
         api.uploadFile(file, {
           name: file.name,
-          category: 'contribution-receipt',
+          category: 'saving-receipt',
           subject: `${user.memberCode}-${billingMonth}`,
         }),
         api.verifyReceiptWithGemini(file),
@@ -648,13 +648,13 @@ export function ContributionsView({
       );
       return;
     }
-    if (settlementChannel === 'p2p' && !p2pTargetLoanId) {
+    if (settlementChannel === 'p2p' && !p2pTargetQardHasanId) {
       showNotice('red', t('p2pTargetRequiredTitle'), t('p2pTargetRequiredDesc'));
       return;
     }
     const selectedP2pTarget =
       settlementChannel === 'p2p'
-        ? p2pTargets.find((target) => target.loanId === p2pTargetLoanId) || null
+        ? p2pTargets.find((target) => target.qardHasanId === p2pTargetQardHasanId) || null
         : null;
     if (settlementChannel === 'p2p' && !activeP2pAssignment && selectedP2pTarget) {
       const targetRemaining =
@@ -662,8 +662,8 @@ export function ContributionsView({
       if (targetRemaining <= 0 || numericAmount > targetRemaining) {
         showNotice(
           'red',
-          t('p2pExceedsTargetLoanTitle'),
-          t('p2pExceedsTargetLoanDesc', {
+          t('p2pExceedsTargetQardHasanTitle'),
+          t('p2pExceedsTargetQardHasanDesc', {
             remaining: formatMoney(Math.max(0, targetRemaining), ccy),
           })
         );
@@ -676,10 +676,10 @@ export function ContributionsView({
       t('p2pRecipientFallback');
     const p2pTargetAppLabel =
       selectedP2pTarget?.applicationId ||
-      selectedP2pTarget?.loanId ||
+      selectedP2pTarget?.qardHasanId ||
       activeP2pAssignment?.targetApplicationId ||
-      activeP2pAssignment?.targetLoanId ||
-      p2pTargetLoanId;
+      activeP2pAssignment?.targetQardHasanId ||
+      p2pTargetQardHasanId;
 
     const monthsLabel =
       effectiveBillingMonths.length > 1
@@ -713,11 +713,11 @@ export function ContributionsView({
         { label: t('detailSenderAccount'), value: senderAccount.trim() },
         { label: t('detailTxNumber'), value: referenceId.trim() },
       ],
-      confirmLabel: t('submitContributionBtn'),
+      confirmLabel: t('submitSavingBtn'),
       run: async () => {
         const countMonths = effectiveBillingMonths.length;
         const wasP2p = settlementChannel === 'p2p';
-        await api.submitContribution({
+        await api.submitSaving({
           billingMonth,
           billingMonths: countMonths > 1 ? effectiveBillingMonths : undefined,
           amount: numericAmount,
@@ -733,7 +733,7 @@ export function ContributionsView({
           receiptPhotoUrl: receiptPhotoUrl || undefined,
           receiptAiSummary: receiptAiResult?.summary || undefined,
           settlementChannel,
-          p2pTargetLoanId: wasP2p ? p2pTargetLoanId : undefined,
+          p2pTargetQardHasanId: wasP2p ? p2pTargetQardHasanId : undefined,
           p2pAssignmentId:
             wasP2p && activeP2pAssignmentId ? activeP2pAssignmentId : undefined,
         });
@@ -749,7 +749,7 @@ export function ContributionsView({
         setAdvanceMode(false);
         setAdvanceMonths([billingMonth]);
         setSettlementChannel('central_account');
-        setP2pTargetLoanId('');
+        setP2pTargetQardHasanId('');
         setActiveP2pAssignmentId(null);
         amountEditedRef.current = false;
         setAmountEdited(false);
@@ -772,7 +772,7 @@ export function ContributionsView({
     });
   }
 
-  function confirmP2pAck(item: Contribution, decision: 'acknowledge' | 'dispute') {
+  function confirmP2pAck(item: Saving, decision: 'acknowledge' | 'dispute') {
     const txNo = item.decryptedDetails?.referenceId || item.maskedReference;
     if (decision === 'acknowledge') {
       setModal({
@@ -792,7 +792,7 @@ export function ContributionsView({
         inputRequired: false,
         confirmLabel: t('p2pConfirmReceiptBtn'),
         run: async (note) => {
-          await api.acknowledgeP2pContribution(item.id, 'acknowledge', note || undefined);
+          await api.acknowledgeP2pSaving(item.id, 'acknowledge', note || undefined);
           setModal(null);
           await onRefresh();
           toast.success(
@@ -821,7 +821,7 @@ export function ContributionsView({
         inputMultiline: true,
         confirmLabel: t('p2pDisputeBtn'),
         run: async (note) => {
-          await api.acknowledgeP2pContribution(item.id, 'dispute', note);
+          await api.acknowledgeP2pSaving(item.id, 'dispute', note);
           setModal(null);
           await onRefresh();
           toast.warning(
@@ -833,7 +833,7 @@ export function ContributionsView({
     }
   }
 
-  function confirmReview(item: Contribution, decision: 'approved' | 'rejected') {
+  function confirmReview(item: Saving, decision: 'approved' | 'rejected') {
     const txNo = item.decryptedDetails?.referenceId || item.maskedReference;
     if (decision === 'approved') {
       setModal({
@@ -853,7 +853,7 @@ export function ContributionsView({
         inputRequired: false,
         confirmLabel: t('approveCreditBtn'),
         run: async (note) => {
-          await api.reviewContribution(item.id, 'approved', note || undefined);
+          await api.reviewSaving(item.id, 'approved', note || undefined);
           setModal(null);
           await onRefresh();
           toast.success(
@@ -884,7 +884,7 @@ export function ContributionsView({
         inputMultiline: true,
         confirmLabel: t('denySendNoteBtn'),
         run: async (note) => {
-          await api.reviewContribution(item.id, 'rejected', note);
+          await api.reviewSaving(item.id, 'rejected', note);
           setModal(null);
           await onRefresh();
           toast.warning(
@@ -896,7 +896,7 @@ export function ContributionsView({
     }
   }
 
-  function handlePrefillForCorrection(item: Contribution) {
+  function handlePrefillForCorrection(item: Saving) {
     setBillingMonth(item.billingMonth);
     setAdvanceMode(false);
     setAdvanceMonths([item.billingMonth]);
@@ -918,27 +918,27 @@ export function ContributionsView({
     }, 180);
   }
 
-  const otherContributions = useMemo(
-    () => scopedContributions.filter((c) => c.userId !== user.id),
-    [scopedContributions, user.id]
+  const otherSavings = useMemo(
+    () => scopedSavings.filter((c) => c.userId !== user.id),
+    [scopedSavings, user.id]
   );
 
-  const ownApprovedContributions = useMemo(
-    () => myContributions.filter((c) => c.status === 'approved'),
-    [myContributions]
+  const ownApprovedSavings = useMemo(
+    () => mySavings.filter((c) => c.status === 'approved'),
+    [mySavings]
   );
   const ownApprovedTotal = round2(
-    ownApprovedContributions.reduce((sum, c) => sum + c.amount, 0)
+    ownApprovedSavings.reduce((sum, c) => sum + c.amount, 0)
   );
-  const ownApprovedCount = ownApprovedContributions.length;
-  const ownActiveCount = myContributions.filter(
+  const ownApprovedCount = ownApprovedSavings.length;
+  const ownActiveCount = mySavings.filter(
     (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
   ).length;
-  const ownDeniedCount = myContributions.filter((c) => c.status === 'rejected').length;
+  const ownDeniedCount = mySavings.filter((c) => c.status === 'rejected').length;
 
   const fallbackOthersApproved = useMemo(
-    () => otherContributions.filter((c) => c.status === 'approved'),
-    [otherContributions]
+    () => otherSavings.filter((c) => c.status === 'approved'),
+    [otherSavings]
   );
   const hasServerPoolTotal =
     typeof poolApprovedTotal === 'number' && Number.isFinite(poolApprovedTotal);
@@ -967,14 +967,14 @@ export function ContributionsView({
   const othersSummaryLoading = loading || (summaryLoading && !hasServerPoolTotal);
 
   const myIncomingP2p = useMemo(() => {
-    const raw = scopedContributions.filter(
+    const raw = scopedSavings.filter(
       (c) => c.status === 'awaiting_recipient_ack' && c.p2pRecipientUserId === user.id
     );
-    const out: Array<{ item: Contribution; totalAmount: number; months: string[] }> = [];
+    const out: Array<{ item: Saving; totalAmount: number; months: string[] }> = [];
     const batchIdxMap = new Map<string, number>();
     for (const c of raw) {
       if (c.batchGroupId) {
-        const key = `${c.userId}:${c.batchGroupId}:${c.p2pAssignmentId || c.p2pTargetLoanId || ''}`;
+        const key = `${c.userId}:${c.batchGroupId}:${c.p2pAssignmentId || c.p2pTargetQardHasanId || ''}`;
         const existingIdx = batchIdxMap.get(key);
         if (existingIdx !== undefined) {
           out[existingIdx].totalAmount = round2(out[existingIdx].totalAmount + c.amount);
@@ -989,15 +989,15 @@ export function ContributionsView({
       out.push({ item: c, totalAmount: c.amount, months: [c.billingMonth] });
     }
     return out;
-  }, [scopedContributions, user.id]);
+  }, [scopedSavings, user.id]);
 
-  const activeCount = scopedContributions.filter(
+  const activeCount = scopedSavings.filter(
     (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
   ).length;
-  const deniedCount = scopedContributions.filter((c) => c.status === 'rejected').length;
-  const historyCount = scopedContributions.filter((c) => c.status === 'approved').length;
+  const deniedCount = scopedSavings.filter((c) => c.status === 'rejected').length;
+  const historyCount = scopedSavings.filter((c) => c.status === 'approved').length;
 
-  const filtered = scopedContributions.filter((c) => {
+  const filtered = scopedSavings.filter((c) => {
     if (filter === 'pending') {
       if (c.status !== 'pending' && c.status !== 'awaiting_recipient_ack') return false;
     } else if (filter !== 'all' && c.status !== filter) {
@@ -1021,12 +1021,12 @@ export function ContributionsView({
   return (
     <div className="space-y-6">
       {!isAdmin && (
-        <ContributionGoalTracker
+        <SavingGoalTracker
           user={user}
-          contributions={contributions}
+          savings={savings}
           config={config}
           loading={loading}
-          onSubmitContribution={(month) => openDepositModal(month)}
+          onSubmitSaving={(month) => openDepositModal(month)}
         />
       )}
 
@@ -1050,7 +1050,7 @@ export function ContributionsView({
                 </div>
                 <div className="mt-1 text-xs font-mono text-slate-500 dark:text-slate-400 leading-snug">
                   {t('ownSummaryCounts', {
-                    approved: myContributions.filter((c) => c.status === 'approved').length,
+                    approved: mySavings.filter((c) => c.status === 'approved').length,
                     active: ownActiveCount,
                     denied: ownDeniedCount,
                   })}
@@ -1198,13 +1198,13 @@ export function ContributionsView({
         </section>
       )}
 
-      {!isAdmin && myAssignedP2pContributions.length > 0 && (
+      {!isAdmin && myAssignedP2pSavings.length > 0 && (
         <section className="amanah-card-emerald rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm sm:text-base font-semibold text-emerald-950 dark:text-emerald-100 inline-flex items-center gap-2">
                 <ArrowRightLeft className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>{t('assignedP2pHeading', { count: myAssignedP2pContributions.length })}</span>
+                <span>{t('assignedP2pHeading', { count: myAssignedP2pSavings.length })}</span>
               </h3>
               <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
                 {t('assignedP2pDesc')}
@@ -1212,10 +1212,10 @@ export function ContributionsView({
             </div>
           </div>
           <div className="divide-y divide-emerald-200/75 dark:divide-emerald-900/50 border-t border-emerald-200/75 dark:border-emerald-900/50 -mx-4 sm:-mx-5 px-4 sm:px-5">
-            {myAssignedP2pContributions.map((directive) => {
+            {myAssignedP2pSavings.map((directive) => {
               const accountText =
                 directive.recipientAccountFull || directive.recipientAccountMasked || '';
-              const copyKey = `contrib-dir-${directive.id}`;
+              const copyKey = `saving-dir-${directive.id}`;
               return (
                 <div
                   key={directive.id}
@@ -1255,7 +1255,7 @@ export function ContributionsView({
                       ) : null}
                       <span>·</span>
                       <span className="font-mono text-sky-700 dark:text-sky-400">
-                        {directive.targetApplicationId || directive.targetLoanId}
+                        {directive.targetApplicationId || directive.targetQardHasanId}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 font-mono text-slate-700 dark:text-slate-300">
@@ -1372,7 +1372,7 @@ export function ContributionsView({
               <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#00151F]/80 rounded-xl border border-slate-200/75 dark:border-[#163948] w-full sm:w-fit">
                 {(
                   [
-                    { id: 'all', label: t('tabAllCount', { count: scopedContributions.length }) },
+                    { id: 'all', label: t('tabAllCount', { count: scopedSavings.length }) },
                     { id: 'pending', label: t('tabActiveCount', { count: activeCount }) },
                     { id: 'rejected', label: t('tabDeniedCount', { count: deniedCount }) },
                     { id: 'approved', label: t('tabHistoryCount', { count: historyCount }) },
@@ -1392,7 +1392,7 @@ export function ContributionsView({
                     >
                       {active && (
                         <motion.span
-                          layoutId="contrib-filter-pill"
+                          layoutId="saving-filter-pill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                           className="absolute inset-0 rounded-lg bg-white dark:bg-[#02232D] shadow-xs ring-1 ring-emerald-500/25"
                         />
@@ -1495,8 +1495,8 @@ export function ContributionsView({
                           {item.settlementChannel === 'p2p' && (
                             <div className="text-xs font-medium text-sky-700 dark:text-sky-400 truncate">
                               P2P → {item.p2pRecipientName || '—'}
-                              {item.p2pTargetApplicationId || item.p2pTargetLoanId
-                                ? ` (${item.p2pTargetApplicationId || item.p2pTargetLoanId})`
+                              {item.p2pTargetApplicationId || item.p2pTargetQardHasanId
+                                ? ` (${item.p2pTargetApplicationId || item.p2pTargetQardHasanId})`
                                 : ''}
                             </div>
                           )}
@@ -1720,8 +1720,8 @@ export function ContributionsView({
                                 {item.settlementChannel === 'p2p' && (
                                   <div className="text-xs font-medium text-sky-700 dark:text-sky-400 truncate">
                                     P2P → {item.p2pRecipientName || '—'}
-                                    {item.p2pTargetApplicationId || item.p2pTargetLoanId
-                                      ? ` (${item.p2pTargetApplicationId || item.p2pTargetLoanId})`
+                                    {item.p2pTargetApplicationId || item.p2pTargetQardHasanId
+                                      ? ` (${item.p2pTargetApplicationId || item.p2pTargetQardHasanId})`
                                       : ''}
                                   </div>
                                 )}
@@ -2016,7 +2016,7 @@ export function ContributionsView({
               setAmountEdited(false);
             }
           }}
-          myAssignedP2pContributions={myAssignedP2pContributions}
+          myAssignedP2pSavings={myAssignedP2pSavings}
           activeP2pAssignment={activeP2pAssignment}
           onSelectP2pDirective={openDepositForP2pDirective}
           onDetachP2pDirective={() => {
@@ -2026,12 +2026,12 @@ export function ContributionsView({
           }}
           p2pTargets={p2pTargets}
           loadingP2pTargets={loadingP2pTargets}
-          p2pTargetLoanId={p2pTargetLoanId}
-          onSelectP2pTargetLoanId={(nextLoanId) => {
-            setP2pTargetLoanId(nextLoanId);
+          p2pTargetQardHasanId={p2pTargetQardHasanId}
+          onSelectP2pTargetQardHasanId={(nextQardHasanId) => {
+            setP2pTargetQardHasanId(nextQardHasanId);
             if (
               activeP2pAssignment &&
-              activeP2pAssignment.targetLoanId !== nextLoanId
+              activeP2pAssignment.targetQardHasanId !== nextQardHasanId
             ) {
               setActiveP2pAssignmentId(null);
             }

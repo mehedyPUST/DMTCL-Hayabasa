@@ -55,7 +55,7 @@ apiRouter.post(
 const ALLOWED_AI_REWRITE_CONTEXTS = new Set<AiRewriteContext>([
   'meeting_schedule',
   'notice',
-  'loan_purpose',
+  'qard_hasan_purpose',
   'poll',
   'investment_thesis',
   'faq',

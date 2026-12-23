@@ -50,7 +50,7 @@ describe('FAQ bilingual localization & sorting', () => {
     const items: FaqItem[] = [
       {
         id: 'faq-3',
-        category: 'loans',
+        category: 'qardHasans',
         articleRef: 'Art 9',
         question: 'Third',
         answer: 'Third answer',

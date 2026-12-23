@@ -45,49 +45,49 @@ describe('Role-based notification classification & filtering', () => {
   it('classifies dual-purpose notification types accurately by subject', () => {
     expect(
       getNotificationTargetRoles({
-        type: 'loan_vote_requested',
+        type: 'qard_hasan_vote_requested',
         subject: 'Shura Approved — Ready to Initiate Vote: Rahim (LN-1)',
       })
     ).toEqual(['shura_member', 'accounts_committee', 'admin']);
 
     expect(
       getNotificationTargetRoles({
-        type: 'loan_vote_requested',
+        type: 'qard_hasan_vote_requested',
         subject: 'Opinion Ballot Open — Qard Hasan Vote: Rahim (LN-1)',
       })
     ).toEqual(['shura_member', 'member', 'admin']);
 
     expect(
       getNotificationTargetRoles({
-        type: 'loan_accounts_handover',
+        type: 'qard_hasan_accounts_handover',
         subject: 'Cheque Disbursement Ready: LN-1 (10000 BDT)',
       })
     ).toEqual(['bank_holder', 'accounts_committee', 'admin']);
 
     expect(
       getNotificationTargetRoles({
-        type: 'loan_accounts_handover',
+        type: 'qard_hasan_accounts_handover',
         subject: 'Forwarded to Accounts Committee (LN-1)',
       })
     ).toEqual(['member']);
 
     expect(
       getNotificationTargetRoles({
-        type: 'loan_repayment_notice',
+        type: 'qard_hasan_repayment_notice',
         subject: 'Central Account Kisti Verification: LN-1 Installment #2',
       })
     ).toEqual(['accounts_committee', 'bank_holder', 'admin']);
 
     expect(
       getNotificationTargetRoles({
-        type: 'loan_repayment_notice',
+        type: 'qard_hasan_repayment_notice',
         subject: 'Loan Reschedule Request: LN-1 (Rahim)',
       })
     ).toEqual(['accounts_committee', 'admin']);
 
     expect(
       getNotificationTargetRoles({
-        type: 'loan_repayment_notice',
+        type: 'qard_hasan_repayment_notice',
         subject: 'Repayment Verified: LN-1 Installment #2',
       })
     ).toEqual(['member']);
@@ -129,15 +129,15 @@ describe('Role-based notification classification & filtering', () => {
         recipientUserId: 'm1',
         recipientEmail: 'm1@amanah.org',
       }),
-      makeNotif('shura-review', 'loan_shura_review_requested', {
+      makeNotif('shura-review', 'qard_hasan_shura_review_requested', {
         recipientUserId: 'm1',
         recipientEmail: 'm1@amanah.org',
       }),
-      makeNotif('deposit-verify', 'contribution_placed_manager', {
+      makeNotif('deposit-verify', 'saving_placed_manager', {
         recipientUserId: 'm1',
         recipientEmail: 'm1@amanah.org',
       }),
-      makeNotif('contrib-ok', 'contribution_accepted', {
+      makeNotif('saving-ok', 'saving_accepted', {
         recipientUserId: 'm1',
         recipientEmail: 'm1@amanah.org',
       }),
@@ -149,14 +149,14 @@ describe('Role-based notification classification & filtering', () => {
         recipientUserId: 'm1',
         recipientEmail: 'm1@amanah.org',
       }),
-      makeNotif('other-outbox', 'monthly_contribution_reminder', {
+      makeNotif('other-outbox', 'monthly_saving_reminder', {
         recipientUserId: 'm2',
         recipientEmail: 'm2@amanah.org',
       }),
     ];
 
     const filtered = filterNotificationsByRoleScope(list, 'member', member, ['member']);
-    expect(filtered.map((n) => n.id)).toEqual(['contrib-ok', 'meeting', 'poll']);
+    expect(filtered.map((n) => n.id)).toEqual(['saving-ok', 'meeting', 'poll']);
   });
 
   it('isolates notifications per role for a multi-role user and combines them in all_my_roles', () => {
@@ -173,24 +173,24 @@ describe('Role-based notification classification & filtering', () => {
         recipientUserId: 'u-multi',
         recipientEmail: 'multi@amanah.org',
       }),
-      makeNotif('n-shura', 'loan_shura_review_requested', {
+      makeNotif('n-shura', 'qard_hasan_shura_review_requested', {
         recipientUserId: 'u-multi',
         recipientEmail: 'multi@amanah.org',
       }),
-      makeNotif('n-contrib-verify', 'contribution_placed_manager', {
+      makeNotif('n-saving-verify', 'saving_placed_manager', {
         recipientUserId: 'u-multi',
         recipientEmail: 'multi@amanah.org',
       }),
-      makeNotif('n-cheque', 'loan_accounts_handover', {
+      makeNotif('n-cheque', 'qard_hasan_accounts_handover', {
         recipientUserId: 'u-multi',
         recipientEmail: 'multi@amanah.org',
         subject: 'Cheque Disbursement Ready: LN-1 (5000 BDT)',
       }),
-      makeNotif('n-personal-rem', 'monthly_contribution_reminder', {
+      makeNotif('n-personal-rem', 'monthly_saving_reminder', {
         recipientUserId: 'u-multi',
         recipientEmail: 'multi@amanah.org',
       }),
-      makeNotif('n-other-rem', 'monthly_contribution_reminder', {
+      makeNotif('n-other-rem', 'monthly_saving_reminder', {
         recipientUserId: 'u-other',
         recipientEmail: 'other@amanah.org',
       }),
@@ -216,18 +216,18 @@ describe('Role-based notification classification & filtering', () => {
 
     expect(
       filterNotificationsByRoleScope(list, 'accounts_committee', multiUser, available).map((n) => n.id)
-    ).toEqual(['n-contrib-verify', 'n-cheque', 'n-meeting']);
+    ).toEqual(['n-saving-verify', 'n-cheque', 'n-meeting']);
 
     expect(
       filterNotificationsByRoleScope(list, 'bank_holder', multiUser, available).map((n) => n.id)
-    ).toEqual(['n-contrib-verify', 'n-cheque', 'n-meeting']);
+    ).toEqual(['n-saving-verify', 'n-cheque', 'n-meeting']);
 
     expect(
       filterNotificationsByRoleScope(list, 'admin', multiUser, available).map((n) => n.id)
     ).toEqual([
       'n-signup-admin',
       'n-shura',
-      'n-contrib-verify',
+      'n-saving-verify',
       'n-cheque',
       'n-other-rem',
       'n-meeting',
@@ -278,7 +278,7 @@ describe('Role-based notification classification & filtering', () => {
       availableSessionRoles: ['shura_member', 'member'],
     });
 
-    const shuraNotif = makeNotif('n-shura', 'loan_shura_review_requested', {
+    const shuraNotif = makeNotif('n-shura', 'qard_hasan_shura_review_requested', {
       recipientUserId: 'u-shura',
       recipientEmail: 'shura@amanah.org',
     });

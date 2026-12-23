@@ -23,11 +23,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
   DashboardSectionId,
   EmailNotification,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../../types/cooperative.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
@@ -48,13 +48,13 @@ import {
 interface HeaderNotificationBellProps {
   user: PublicUser;
   overview: DashboardOverview | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   notifications: EmailNotification[];
   notificationsLoading?: boolean;
   onNavigate: (tab: DashboardSectionId) => void;
   onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
-  onOpenContributionMonth: (billingMonth: string) => void;
+  onOpenSavingMonth: (billingMonth: string) => void;
   onOpenMonthlyRateSettings?: () => void;
   onMarkRead: (notificationId: string) => Promise<void>;
   onOpenChange?: (open: boolean) => void;
@@ -80,9 +80,9 @@ const TONE_ICON_SURFACE: Record<AlertTone, string> = {
 function renderAlertIcon(iconKey: AlertIconKey) {
   const cls = 'w-4 h-4';
   switch (iconKey) {
-    case 'loan':
+    case 'qardHasan':
       return <HandCoins className={cls} aria-hidden="true" />;
-    case 'contribution':
+    case 'saving':
       return <CreditCard className={cls} aria-hidden="true" />;
     case 'poll':
       return <Vote className={cls} aria-hidden="true" />;
@@ -103,13 +103,13 @@ function renderAlertIcon(iconKey: AlertIconKey) {
 export function HeaderNotificationBell({
   user,
   overview,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   notifications,
   notificationsLoading = false,
   onNavigate,
   onOpenManagerDeskTab,
-  onOpenContributionMonth,
+  onOpenSavingMonth,
   onOpenMonthlyRateSettings,
   onMarkRead,
   onOpenChange,
@@ -242,11 +242,11 @@ export function HeaderNotificationBell({
         user,
         userUnread,
         overview,
-        contributions,
-        loans,
+        savings,
+        qardHasans,
         tNotif,
       }),
-    [user, userUnread, overview, contributions, loans, tNotif]
+    [user, userUnread, overview, savings, qardHasans, tNotif]
   );
 
   const treasuryCount = useMemo(
@@ -286,11 +286,11 @@ export function HeaderNotificationBell({
     }
     if (alert.targetTab === 'committee-desk' && alert.managerDeskTab && onOpenManagerDeskTab) {
       onOpenManagerDeskTab(alert.managerDeskTab);
-    } else if (alert.targetTab === 'monthly-contribution' && alert.billingMonth) {
-      onOpenContributionMonth(alert.billingMonth);
+    } else if (alert.targetTab === 'monthly-savings' && alert.billingMonth) {
+      onOpenSavingMonth(alert.billingMonth);
     } else if (
       alert.targetTab === 'site-settings' &&
-      alert.settingsFocus === 'monthly-contribution' &&
+      alert.settingsFocus === 'monthly-savings' &&
       onOpenMonthlyRateSettings
     ) {
       onOpenMonthlyRateSettings();

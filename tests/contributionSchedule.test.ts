@@ -4,12 +4,12 @@ import { buildDashboardOverview, buildMonthlySheetData } from '../src/server/coo
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import { createEmptyDatabaseState, normalizeDatabaseState, type DatabaseState } from '../src/server/database.ts';
 import { buildMonthlyFundSummaryData } from '../src/server/monthlyReportService.ts';
-import type { Contribution } from '../src/types/cooperative.ts';
+import type { Saving } from '../src/types/cooperative.ts';
 import {
-  applyMonthlyContributionRateChange,
-  computeContributionRateReviewStatus,
-  normalizeContributionRateReviews,
-  resolveMonthlyContributionTarget,
+  applyMonthlySavingRateChange,
+  computeSavingRateReviewStatus,
+  normalizeSavingRateReviews,
+  resolveMonthlySavingTarget,
 } from '../src/utils/contributionSchedule.ts';
 
 function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: boolean }): DatabaseState {
@@ -18,7 +18,7 @@ function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: b
     ...state.fundConfig,
     projectStartDate: '2026-01-01',
     maturityDate: '2036-12-31',
-    monthlyContributionAmount: 3000,
+    monthlySavingAmount: 3000,
   };
 
   state.users = [
@@ -34,17 +34,17 @@ function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: b
     },
   ];
 
-  const encContrib = encryptSensitiveObject({
+  const encSaving = encryptSensitiveObject({
     senderAccount: '01700000001',
     referenceId: 'TXN-001',
   });
 
   const omit = new Set(opts?.omitMonths || []);
-  const contributions: Contribution[] = [];
+  const savings: Saving[] = [];
   for (let m = 1; m <= 6; m += 1) {
     const ym = `2026-${String(m).padStart(2, '0')}`;
     if (omit.has(ym)) continue;
-    contributions.push({
+    savings.push({
       id: `c-${ym}`,
       userId: 'mem-1',
       memberCode: 'AC001',
@@ -54,7 +54,7 @@ function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: b
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: `***00${m}`,
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: `${ym}-10T10:00:00.000Z`,
       entryHash: `hash-${ym}`,
@@ -62,7 +62,7 @@ function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: b
   }
 
   if (opts?.includeJuly5k) {
-    contributions.push({
+    savings.push({
       id: 'c-2026-07',
       userId: 'mem-1',
       memberCode: 'AC001',
@@ -72,14 +72,14 @@ function createSixMonthFixture(opts?: { omitMonths?: string[]; includeJuly5k?: b
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: '***007',
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: '2026-07-08T10:00:00.000Z',
       entryHash: 'hash-2026-07',
     });
   }
 
-  state.contributions = contributions;
+  state.savings = savings;
   return state;
 }
 
@@ -88,26 +88,26 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     const refJuly = new Date('2026-07-15T10:00:00.000Z');
     const state = createSixMonthFixture({ includeJuly5k: true });
 
-    const applied = applyMonthlyContributionRateChange(state.fundConfig, {
+    const applied = applyMonthlySavingRateChange(state.fundConfig, {
       amount: 5000,
       effectiveFromMonth: '2026-07',
       actorName: 'System Admin',
       earliestAnchorMonth: '2026-01',
       referenceDate: refJuly,
     });
-    state.fundConfig.monthlyContributionSchedule = applied.schedule;
-    state.fundConfig.monthlyContributionEffectiveMonth = applied.effectiveFromMonth;
-    state.fundConfig.monthlyContributionAmount = applied.activeAmount;
+    state.fundConfig.monthlySavingSchedule = applied.schedule;
+    state.fundConfig.monthlySavingEffectiveMonth = applied.effectiveFromMonth;
+    state.fundConfig.monthlySavingAmount = applied.activeAmount;
 
     expect(applied.activeAmount).toBe(5000);
     expect(applied.schedule).toHaveLength(2);
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-01', refJuly)).toBe(3000);
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-06', refJuly)).toBe(3000);
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-07', refJuly)).toBe(5000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2026-01', refJuly)).toBe(3000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2026-06', refJuly)).toBe(3000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2026-07', refJuly)).toBe(5000);
 
     const overviewPaid = buildDashboardOverview(state, sanitizeUser(state.users[0]), refJuly);
-    expect(overviewPaid.personal.dueContributionMonths).toBe(0);
-    expect(overviewPaid.personal.dueContributionAmount).toBe(0);
+    expect(overviewPaid.personal.dueSavingMonths).toBe(0);
+    expect(overviewPaid.personal.dueSavingAmount).toBe(0);
     expect(overviewPaid.treasury.thisMonthDueTarget).toBe(23000); // 6*3000 + 5000
     expect(overviewPaid.treasury.thisMonthDueRemaining).toBe(0);
 
@@ -119,8 +119,8 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
       sanitizeUser(stateJulyUnpaid.users[0]),
       refJuly
     );
-    expect(overviewJulyDue.personal.dueContributionMonths).toBe(1);
-    expect(overviewJulyDue.personal.dueContributionAmount).toBe(5000);
+    expect(overviewJulyDue.personal.dueSavingMonths).toBe(1);
+    expect(overviewJulyDue.personal.dueSavingAmount).toBe(5000);
     expect(overviewJulyDue.treasury.thisMonthDueRemaining).toBe(5000);
 
     // If May (3000) and July (5000) were both unpaid, total due is exactly 8000 across 2 months
@@ -134,39 +134,39 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
       sanitizeUser(stateMayAndJulyUnpaid.users[0]),
       refJuly
     );
-    expect(overviewMixedDue.personal.dueContributionMonths).toBe(2);
-    expect(overviewMixedDue.personal.dueContributionAmount).toBe(8000);
+    expect(overviewMixedDue.personal.dueSavingMonths).toBe(2);
+    expect(overviewMixedDue.personal.dueSavingAmount).toBe(8000);
     expect(overviewMixedDue.treasury.thisMonthDueRemaining).toBe(8000);
   });
 
   it('preserves historical monthlyTarget and Paid status in Balance Sheet and Monthly PDF Summary', () => {
     const refJuly = new Date('2026-07-15T10:00:00.000Z');
     const state = createSixMonthFixture({ includeJuly5k: true });
-    const applied = applyMonthlyContributionRateChange(state.fundConfig, {
+    const applied = applyMonthlySavingRateChange(state.fundConfig, {
       amount: 5000,
       effectiveFromMonth: '2026-07',
       actorName: 'System Admin',
       referenceDate: refJuly,
     });
-    state.fundConfig.monthlyContributionSchedule = applied.schedule;
-    state.fundConfig.monthlyContributionAmount = applied.activeAmount;
+    state.fundConfig.monthlySavingSchedule = applied.schedule;
+    state.fundConfig.monthlySavingAmount = applied.activeAmount;
 
     const marchSheet = buildMonthlySheetData(state, '2026-03', refJuly);
     expect(marchSheet.monthlyTarget).toBe(3000);
-    expect(marchSheet.rows[0]?.contributionTarget).toBe(3000);
-    expect(marchSheet.rows[0]?.contributionStatus).toBe('paid');
+    expect(marchSheet.rows[0]?.savingTarget).toBe(3000);
+    expect(marchSheet.rows[0]?.savingStatus).toBe('paid');
 
     const julySheet = buildMonthlySheetData(state, '2026-07', refJuly);
     expect(julySheet.monthlyTarget).toBe(5000);
-    expect(julySheet.rows[0]?.contributionTarget).toBe(5000);
-    expect(julySheet.rows[0]?.contributionStatus).toBe('paid');
+    expect(julySheet.rows[0]?.savingTarget).toBe(5000);
+    expect(julySheet.rows[0]?.savingStatus).toBe('paid');
 
     const marchPdf = buildMonthlyFundSummaryData(state, '2026-03');
-    expect(marchPdf.monthContributionsTarget).toBe(3000);
+    expect(marchPdf.monthSavingsTarget).toBe(3000);
     expect(marchPdf.monthDueRemaining).toBe(0);
 
     const julyPdf = buildMonthlyFundSummaryData(state, '2026-07');
-    expect(julyPdf.monthContributionsTarget).toBe(5000);
+    expect(julyPdf.monthSavingsTarget).toBe(5000);
     expect(julyPdf.monthDueRemaining).toBe(0);
   });
 
@@ -175,51 +175,51 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     const refAugust = new Date('2026-08-02T10:00:00.000Z');
     const state = createSixMonthFixture();
 
-    const scheduled = applyMonthlyContributionRateChange(state.fundConfig, {
+    const scheduled = applyMonthlySavingRateChange(state.fundConfig, {
       amount: 5000,
       effectiveFromMonth: '2026-08',
       actorName: 'System Admin',
       referenceDate: refJuly,
     });
-    state.fundConfig.monthlyContributionSchedule = scheduled.schedule;
-    state.fundConfig.monthlyContributionEffectiveMonth = scheduled.effectiveFromMonth;
-    state.fundConfig.monthlyContributionAmount = scheduled.activeAmount;
+    state.fundConfig.monthlySavingSchedule = scheduled.schedule;
+    state.fundConfig.monthlySavingEffectiveMonth = scheduled.effectiveFromMonth;
+    state.fundConfig.monthlySavingAmount = scheduled.activeAmount;
 
     // During July, rate remains 3000
     expect(scheduled.activeAmount).toBe(3000);
     const julyOverview = buildDashboardOverview(state, sanitizeUser(state.users[0]), refJuly);
-    expect(julyOverview.config.monthlyContributionAmount).toBe(3000);
+    expect(julyOverview.config.monthlySavingAmount).toBe(3000);
 
     // Once August arrives, rate automatically becomes 5000 without touching July's 3000 target
     const augustOverview = buildDashboardOverview(state, sanitizeUser(state.users[0]), refAugust);
-    expect(augustOverview.config.monthlyContributionAmount).toBe(5000);
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-07', refAugust)).toBe(3000);
+    expect(augustOverview.config.monthlySavingAmount).toBe(5000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2026-07', refAugust)).toBe(3000);
 
     // normalizeDatabaseState filters invalid entries safely
-    state.fundConfig.monthlyContributionSchedule.push({
+    state.fundConfig.monthlySavingSchedule.push({
       effectiveFromMonth: 'bad-month',
       amount: -100,
     });
     const normalized = normalizeDatabaseState(state);
-    expect(normalized.fundConfig.monthlyContributionSchedule).toHaveLength(2);
+    expect(normalized.fundConfig.monthlySavingSchedule).toHaveLength(2);
   });
 
   it('computes Balance Sheet member card metrics accurately (installment status, overall due/clear counts, net Amanah balance)', () => {
     const refJuly = new Date('2026-07-15T10:00:00.000Z');
     const state = createSixMonthFixture({ omitMonths: ['2026-05'], includeJuly5k: true });
-    const applied = applyMonthlyContributionRateChange(state.fundConfig, {
+    const applied = applyMonthlySavingRateChange(state.fundConfig, {
       amount: 5000,
       effectiveFromMonth: '2026-07',
       actorName: 'System Admin',
       earliestAnchorMonth: '2026-01',
       referenceDate: refJuly,
     });
-    state.fundConfig.monthlyContributionSchedule = applied.schedule;
-    state.fundConfig.monthlyContributionAmount = applied.activeAmount;
+    state.fundConfig.monthlySavingSchedule = applied.schedule;
+    state.fundConfig.monthlySavingAmount = applied.activeAmount;
 
-    state.loans = [
+    state.qardHasans = [
       {
-        id: 'loan-1',
+        id: 'qard-hasan-1',
         borrowerId: 'mem-1',
         borrowerName: 'Tariq Mahmud',
         borrowerCode: 'AC001',
@@ -234,7 +234,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
           provider: 'bKash',
         }),
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           beforeMaturityDate: true,
           eligible: true,
@@ -249,7 +249,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
         disbursedAt: '2026-04-12T10:00:00.000Z',
         totalRepaid: 2500,
         remainingBalance: 7500,
-        entryHash: 'loan-hash-1',
+        entryHash: 'qard-hasan-hash-1',
         installments: [
           {
             installmentNumber: 1,
@@ -288,32 +288,32 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     const row = julySheet.rows[0];
     expect(row).toBeDefined();
     // 5 * 3000 (Jan-Apr, Jun) + 5000 (Jul) = 20000
-    expect(row.thisMonthSummary.contributionAmount).toBe(20000);
+    expect(row.thisMonthSummary.savingAmount).toBe(20000);
     expect(row.thisMonthSummary.dueHasanaAmount).toBe(7500);
     expect(row.netAmanahBalance).toBe(12500);
-    expect(row.contributionStatus).toBe('paid');
+    expect(row.savingStatus).toBe('paid');
     expect(row.thisMonthInstallmentStatus).toBe('due');
     expect(row.thisMonthInstallmentDue).toBe(2500);
     // Only May (3000) is missed across Jan..Jul (Jan..Apr, Jun paid 3000; Jul paid 5000)
-    expect(row.overallContributionDueMonths).toBe(1);
-    expect(row.overallContributionDueAmount).toBe(3000);
+    expect(row.overallSavingDueMonths).toBe(1);
+    expect(row.overallSavingDueAmount).toBe(3000);
     // June + July installments unpaid as of July
     expect(row.overallQardDueMonths).toBe(2);
 
     // If June + July installments are paid and May contribution is also paid -> both Overall fields are Clear (0)
-    state.loans[0].installments[1] = {
-      ...state.loans[0].installments[1],
+    state.qardHasans[0].installments[1] = {
+      ...state.qardHasans[0].installments[1],
       paidAmount: 2500,
       status: 'paid',
       paidAt: '2026-06-15T10:00:00.000Z',
     };
-    state.loans[0].installments[2] = {
-      ...state.loans[0].installments[2],
+    state.qardHasans[0].installments[2] = {
+      ...state.qardHasans[0].installments[2],
       paidAmount: 2500,
       status: 'paid',
       paidAt: '2026-07-14T10:00:00.000Z',
     };
-    state.contributions.push({
+    state.savings.push({
       id: 'c-2026-05',
       userId: 'mem-1',
       memberCode: 'AC001',
@@ -323,7 +323,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: '***005',
-      encryptedDetails: state.contributions[0].encryptedDetails,
+      encryptedDetails: state.savings[0].encryptedDetails,
       status: 'approved',
       submittedAt: '2026-05-10T10:00:00.000Z',
       entryHash: 'hash-2026-05',
@@ -331,11 +331,11 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
 
     const clearedSheet = buildMonthlySheetData(state, '2026-07', refJuly);
     const clearedRow = clearedSheet.rows[0];
-    expect(clearedRow.thisMonthSummary.contributionAmount).toBe(23000);
+    expect(clearedRow.thisMonthSummary.savingAmount).toBe(23000);
     expect(clearedRow.thisMonthSummary.dueHasanaAmount).toBe(2500);
     expect(clearedRow.netAmanahBalance).toBe(20500);
     expect(clearedRow.thisMonthInstallmentStatus).toBe('paid');
-    expect(clearedRow.overallContributionDueMonths).toBe(0);
+    expect(clearedRow.overallSavingDueMonths).toBe(0);
     expect(clearedRow.overallQardDueMonths).toBe(0);
   });
 
@@ -346,7 +346,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
       ...state.fundConfig,
       projectStartDate: '2027-01-01',
     };
-    const preStart = computeContributionRateReviewStatus(
+    const preStart = computeSavingRateReviewStatus(
       futureConfig,
       new Date('2026-12-15T10:00:00.000Z')
     );
@@ -355,7 +355,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(preStart.nextReviewMonth).toBe('2027-06');
 
     // Month 5 (May 2026) when start is Jan 2026: upcoming Jun 2026
-    const mayStatus = computeContributionRateReviewStatus(
+    const mayStatus = computeSavingRateReviewStatus(
       state.fundConfig,
       new Date('2026-05-15T10:00:00.000Z')
     );
@@ -365,7 +365,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(mayStatus.nextReviewMonth).toBe('2026-06');
 
     // Month 6 (June 2026): review becomes due
-    const juneDue = computeContributionRateReviewStatus(
+    const juneDue = computeSavingRateReviewStatus(
       state.fundConfig,
       new Date('2026-06-15T10:00:00.000Z')
     );
@@ -375,7 +375,7 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(juneDue.periodEndMonth).toBe('2026-06');
 
     // Outcome A: 6-month review decides to KEEP current rate unchanged (3000)
-    state.fundConfig.contributionRateReviews = [
+    state.fundConfig.savingRateReviews = [
       {
         id: 'rev-2026-06',
         cycleMonth: '2026-06',
@@ -391,10 +391,10 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
         note: 'June policy review: rate kept unchanged.',
       },
     ];
-    state.fundConfig.lastContributionRateReviewMonth = '2026-06';
-    state.fundConfig.lastContributionRateReviewOutcome = 'kept';
+    state.fundConfig.lastSavingRateReviewMonth = '2026-06';
+    state.fundConfig.lastSavingRateReviewOutcome = 'kept';
 
-    const juneAfterKept = computeContributionRateReviewStatus(
+    const juneAfterKept = computeSavingRateReviewStatus(
       state.fundConfig,
       new Date('2026-06-20T10:00:00.000Z')
     );
@@ -402,10 +402,10 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(juneAfterKept.isDue).toBe(false);
     expect(juneAfterKept.nextReviewMonth).toBe('2026-12');
     expect(juneAfterKept.currentCycleReview?.decision).toBe('kept');
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-07')).toBe(3000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2026-07')).toBe(3000);
 
     // Month 12 (Dec 2026): second 6-month review becomes due
-    const decDue = computeContributionRateReviewStatus(
+    const decDue = computeSavingRateReviewStatus(
       state.fundConfig,
       new Date('2026-12-15T10:00:00.000Z')
     );
@@ -416,15 +416,15 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
     expect(decDue.periodEndMonth).toBe('2026-12');
 
     // Outcome B: Dec 2026 review updates rate from 3000 to 4000 starting Jan 2027 (non-retroactive)
-    const applied = applyMonthlyContributionRateChange(state.fundConfig, {
+    const applied = applyMonthlySavingRateChange(state.fundConfig, {
       amount: 4000,
       effectiveFromMonth: '2027-01',
       actorName: 'System Admin',
       referenceDate: new Date('2026-12-18T10:00:00.000Z'),
     });
-    state.fundConfig.monthlyContributionSchedule = applied.schedule;
-    state.fundConfig.monthlyContributionAmount = applied.activeAmount;
-    state.fundConfig.contributionRateReviews.push({
+    state.fundConfig.monthlySavingSchedule = applied.schedule;
+    state.fundConfig.monthlySavingAmount = applied.activeAmount;
+    state.fundConfig.savingRateReviews.push({
       id: 'rev-2026-12',
       cycleMonth: '2026-12',
       periodStartMonth: '2026-07',
@@ -437,22 +437,22 @@ describe('Monthly contribution schedule & non-retroactive due calculation', () =
       reviewedById: 'admin-1',
       reviewedByName: 'System Admin',
     });
-    state.fundConfig.lastContributionRateReviewMonth = '2026-12';
-    state.fundConfig.lastContributionRateReviewOutcome = 'changed';
+    state.fundConfig.lastSavingRateReviewMonth = '2026-12';
+    state.fundConfig.lastSavingRateReviewOutcome = 'changed';
 
-    const decAfterChanged = computeContributionRateReviewStatus(
+    const decAfterChanged = computeSavingRateReviewStatus(
       state.fundConfig,
       new Date('2026-12-20T10:00:00.000Z')
     );
     expect(decAfterChanged.status).toBe('reviewed');
     expect(decAfterChanged.isDue).toBe(false);
     expect(decAfterChanged.nextReviewMonth).toBe('2027-06');
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2026-12')).toBe(3000);
-    expect(resolveMonthlyContributionTarget(state.fundConfig, '2027-01')).toBe(4000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2026-12')).toBe(3000);
+    expect(resolveMonthlySavingTarget(state.fundConfig, '2027-01')).toBe(4000);
 
     // Sanitizing invalid review records preserves only valid ones
-    const cleaned = normalizeContributionRateReviews([
-      ...state.fundConfig.contributionRateReviews,
+    const cleaned = normalizeSavingRateReviews([
+      ...state.fundConfig.savingRateReviews,
       {
         id: 'bad',
         cycleMonth: 'invalid',

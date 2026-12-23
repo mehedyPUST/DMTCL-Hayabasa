@@ -18,7 +18,7 @@ import {
 export type MyAmanahRequestedTab =
   | 'payment-assignment'
   | 'overview'
-  | 'contributions'
+  | 'savings'
   | 'qard-hasan';
 
 export type CommitteeDeskUrlSlug =
@@ -130,7 +130,7 @@ export interface DashboardRoleAccess {
 
 export const ALL_COMMITTEE_DESK_TABS: readonly CommitteeDeskTab[] = [
   'p2p-routing',
-  'contributions',
+  'savings',
   'qard-hasan',
   'installments',
   'ballots',
@@ -254,7 +254,7 @@ export function getAllowedCommitteeDeskTabs(
     allowed.add('meetings-profiles');
   }
   if (access.isBankHolderMember || access.isSmsReceiver) {
-    allowed.add('contributions');
+    allowed.add('savings');
     allowed.add('installments');
   }
   return ALL_COMMITTEE_DESK_TABS.filter((tab) => allowed.has(tab));
@@ -276,7 +276,7 @@ export function canAccessDashboardSection(
 ): boolean {
   switch (sectionId) {
     case 'my-amanah':
-    case 'monthly-contribution':
+    case 'monthly-savings':
     case 'qard-hasan':
       return !access.isAdmin;
     case 'committee-desk':
@@ -314,7 +314,7 @@ export interface NormalizedDashboardNavigationTarget {
 
 const KNOWN_DASHBOARD_SECTIONS = new Set<DashboardSectionId>([
   'fund-overview',
-  'monthly-contribution',
+  'monthly-savings',
   'qard-hasan',
   'my-amanah',
   'my-profile',
@@ -358,7 +358,7 @@ export function normalizeRequestedDashboardSection(
                 : rawRequested === 'notification'
                   ? 'notifications'
                   : !access.isAdmin &&
-                      (rawRequested === 'monthly-contribution' ||
+                      (rawRequested === 'monthly-savings' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
                     ? 'my-amanah'
@@ -367,13 +367,13 @@ export function normalizeRequestedDashboardSection(
                       : rawRequested;
 
   const myAmanahTab: MyAmanahRequestedTab | null =
-    !access.isAdmin && rawRequested === 'monthly-contribution'
-      ? 'contributions'
+    !access.isAdmin && rawRequested === 'monthly-savings'
+      ? 'savings'
       : !access.isAdmin && (rawRequested === 'qard-hasan' || rawRequested === 'quard-hasan')
         ? 'qard-hasan'
         : aliased === 'my-amanah' &&
             (rawTab === 'payment-assignment' ||
-              rawTab === 'contributions' ||
+              rawTab === 'savings' ||
               rawTab === 'qard-hasan' ||
               rawTab === 'overview')
           ? rawTab
@@ -475,8 +475,8 @@ export function getDashboardSectionLabel(
       return nav.overview;
     case 'my-amanah':
       return nav.myAmanah;
-    case 'monthly-contribution':
-      return nav.contributions;
+    case 'monthly-savings':
+      return nav.savings;
     case 'qard-hasan':
       return nav.qardHasan;
     case 'transaction-history':
@@ -537,7 +537,7 @@ export function resolveSectionAlias(
                 : rawRequested === 'notification'
                   ? 'notifications'
                   : !access.isAdmin &&
-                      (rawRequested === 'monthly-contribution' ||
+                      (rawRequested === 'monthly-savings' ||
                         rawRequested === 'qard-hasan' ||
                         rawRequested === 'quard-hasan')
                     ? 'my-amanah'

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  Contribution,
+  Saving,
   EncryptedEnvelope,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   P2pPaymentAssignment,
   PublicUser,
 } from '../src/types/cooperative.ts';
@@ -26,10 +26,10 @@ function makeConfig(): FundConfig {
     fundName: 'Amanah Cooperative',
     currency: 'BDT',
     projectStartDate: '2026-10-01',
-    monthlyContributionAmount: 3000,
+    monthlySavingAmount: 3000,
     monthlyDueDay: 10,
-    maxLoanAmount: 50000,
-    loanSavingsCapPct: 75,
+    maxQardHasanAmount: 50000,
+    qardHasanSavingsCapPct: 75,
     maxInstallmentMonths: 10,
     voteThresholdNumerator: 2,
     voteThresholdDenominator: 3,
@@ -66,13 +66,13 @@ function makeUser(
   };
 }
 
-function makeApprovedContrib(
+function makeApprovedSaving(
   id: string,
   userId: string,
   memberCode: string,
   billingMonth: string,
   amount = 3000
-): Contribution {
+): Saving {
   return {
     id,
     userId,
@@ -106,34 +106,34 @@ describe('monthlyPaymentOrders', () => {
     const splitUser = makeUser('u-4', 'AC-004', 'Zayd Split');
     const reviewUser = makeUser('u-5', 'AC-005', 'Nadia Review');
 
-    const contributions: Contribution[] = [
+    const savings: Saving[] = [
       // AC-001 paid all 3 months (Oct, Nov, Dec)
-      makeApprovedContrib('c1', settled.id, settled.memberCode, '2026-10'),
-      makeApprovedContrib('c2', settled.id, settled.memberCode, '2026-11'),
-      makeApprovedContrib('c3', settled.id, settled.memberCode, '2026-12'),
+      makeApprovedSaving('c1', settled.id, settled.memberCode, '2026-10'),
+      makeApprovedSaving('c2', settled.id, settled.memberCode, '2026-11'),
+      makeApprovedSaving('c3', settled.id, settled.memberCode, '2026-12'),
       // AC-002 paid Oct, Nov (owes Dec = 3000 central)
-      makeApprovedContrib('c4', centralDue.id, centralDue.memberCode, '2026-10'),
-      makeApprovedContrib('c5', centralDue.id, centralDue.memberCode, '2026-11'),
+      makeApprovedSaving('c4', centralDue.id, centralDue.memberCode, '2026-10'),
+      makeApprovedSaving('c5', centralDue.id, centralDue.memberCode, '2026-11'),
       // AC-003 paid Oct, Nov (owes Dec = 3000, fully assigned via P2P)
-      makeApprovedContrib('c6', p2pFull.id, p2pFull.memberCode, '2026-10'),
-      makeApprovedContrib('c7', p2pFull.id, p2pFull.memberCode, '2026-11'),
+      makeApprovedSaving('c6', p2pFull.id, p2pFull.memberCode, '2026-10'),
+      makeApprovedSaving('c7', p2pFull.id, p2pFull.memberCode, '2026-11'),
       // AC-004 paid Oct, Nov (owes Dec = 3000 savings + 2000 kisti = 5000; 1500 P2P assigned => split)
-      makeApprovedContrib('c8', splitUser.id, splitUser.memberCode, '2026-10'),
-      makeApprovedContrib('c9', splitUser.id, splitUser.memberCode, '2026-11'),
+      makeApprovedSaving('c8', splitUser.id, splitUser.memberCode, '2026-10'),
+      makeApprovedSaving('c9', splitUser.id, splitUser.memberCode, '2026-11'),
       // AC-005 paid Oct, Nov, and Dec is awaiting recipient acknowledgement (in_review)
-      makeApprovedContrib('c10', reviewUser.id, reviewUser.memberCode, '2026-10'),
-      makeApprovedContrib('c11', reviewUser.id, reviewUser.memberCode, '2026-11'),
+      makeApprovedSaving('c10', reviewUser.id, reviewUser.memberCode, '2026-10'),
+      makeApprovedSaving('c11', reviewUser.id, reviewUser.memberCode, '2026-11'),
       {
-        ...makeApprovedContrib('c12', reviewUser.id, reviewUser.memberCode, '2026-12'),
+        ...makeApprovedSaving('c12', reviewUser.id, reviewUser.memberCode, '2026-12'),
         status: 'awaiting_recipient_ack',
         settlementChannel: 'p2p',
         p2pAssignmentId: 'p2p-3',
       },
     ];
 
-    const loans: LoanRequest[] = [
+    const qardHasans: QardHasanRequest[] = [
       {
-        id: 'loan-zayd',
+        id: 'qard-hasan-zayd',
         applicationId: 'APP-ACT-4',
         borrowerId: splitUser.id,
         borrowerName: splitUser.name,
@@ -171,25 +171,25 @@ describe('monthlyPaymentOrders', () => {
         totalRepaid: 0,
         remainingBalance: 4000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
           eligible: true,
           reasons: [],
         },
-        entryHash: 'h-loan-zayd',
+        entryHash: 'h-qard-hasan-zayd',
       },
     ];
 
     const p2pAssignments: P2pPaymentAssignment[] = [
       {
         id: 'p2p-1',
-        paymentType: 'contribution',
+        paymentType: 'saving',
         payerUserId: p2pFull.id,
         payerName: p2pFull.name,
         payerCode: p2pFull.memberCode,
-        targetLoanId: 'loan-target-1',
+        targetQardHasanId: 'qard-hasan-target-1',
         recipientUserId: settled.id,
         recipientName: settled.name,
         recipientCode: settled.memberCode,
@@ -209,11 +209,11 @@ describe('monthlyPaymentOrders', () => {
       },
       {
         id: 'p2p-2',
-        paymentType: 'contribution',
+        paymentType: 'saving',
         payerUserId: splitUser.id,
         payerName: splitUser.name,
         payerCode: splitUser.memberCode,
-        targetLoanId: 'loan-target-1',
+        targetQardHasanId: 'qard-hasan-target-1',
         recipientUserId: settled.id,
         recipientName: settled.name,
         recipientCode: settled.memberCode,
@@ -234,11 +234,11 @@ describe('monthlyPaymentOrders', () => {
       },
       {
         id: 'p2p-3',
-        paymentType: 'contribution',
+        paymentType: 'saving',
         payerUserId: reviewUser.id,
         payerName: reviewUser.name,
         payerCode: reviewUser.memberCode,
-        targetLoanId: 'loan-target-1',
+        targetQardHasanId: 'qard-hasan-target-1',
         recipientUserId: settled.id,
         recipientName: settled.name,
         recipientCode: settled.memberCode,
@@ -260,8 +260,8 @@ describe('monthlyPaymentOrders', () => {
     const source: P2pDuesCalculationSource = {
       fundConfig: makeConfig(),
       users: [admin, settled, centralDue, p2pFull, splitUser, reviewUser],
-      contributions,
-      loans,
+      savings,
+      qardHasans,
       p2pAssignments,
     };
 
@@ -408,8 +408,8 @@ describe('monthlyPaymentOrders', () => {
     const source: P2pDuesCalculationSource = {
       fundConfig: makeConfig(),
       users: [member],
-      contributions: [],
-      loans: [],
+      savings: [],
+      qardHasans: [],
       p2pAssignments: [],
     };
 

@@ -19,22 +19,22 @@ import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import type {
-  Contribution,
+  Saving,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   MonthlyCashflowPoint,
 } from '../../types/cooperative.ts';
 import { formatBillingMonth, formatMoney, round2 } from '../../utils/format.ts';
 import {
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 
 interface AuditTrendsChartsProps {
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   monthlySeries: MonthlyCashflowPoint[];
   currency: FundConfig['currency'];
   isReviewer?: boolean;
@@ -45,12 +45,12 @@ interface AuditTrendsChartsProps {
 interface AuditChartPoint {
   month: string;
   monthLabel: string;
-  monthlyContributions: number;
-  pendingContributions: number;
-  cumulativeContributions: number;
-  monthlyLoanVolume: number;
+  monthlySavings: number;
+  pendingSavings: number;
+  cumulativeSavings: number;
+  monthlyQardHasanVolume: number;
   monthlyRepaid: number;
-  cumulativeLoanVolume: number;
+  cumulativeQardHasanVolume: number;
 }
 
 interface ChartTooltipProps {
@@ -102,8 +102,8 @@ function formatAxisCompact(value: number): string {
 }
 
 export function AuditTrendsCharts({
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   monthlySeries,
   currency,
   isReviewer = true,
@@ -115,7 +115,7 @@ export function AuditTrendsCharts({
   const isClassic = theme === 'classic';
   const primaryStroke = isClassic ? '#e04800' : '#059669';
   const primaryBar = isClassic ? '#f85606' : '#10b981';
-  const [chartView, setChartView] = useState<'both' | 'contributions' | 'loans'>('both');
+  const [chartView, setChartView] = useState<'both' | 'savings' | 'qardHasans'>('both');
   const [chartMounted, setChartMounted] = useState(false);
 
   useEffect(() => {
@@ -143,9 +143,9 @@ export function AuditTrendsCharts({
     const monthBuckets = new Map<
       string,
       {
-        monthlyContributions: number;
-        pendingContributions: number;
-        monthlyLoanVolume: number;
+        monthlySavings: number;
+        pendingSavings: number;
+        monthlyQardHasanVolume: number;
         monthlyRepaid: number;
       }
     >();
@@ -153,9 +153,9 @@ export function AuditTrendsCharts({
     const ensureBucket = (ym: string) => {
       if (!monthBuckets.has(ym)) {
         monthBuckets.set(ym, {
-          monthlyContributions: 0,
-          pendingContributions: 0,
-          monthlyLoanVolume: 0,
+          monthlySavings: 0,
+          pendingSavings: 0,
+          monthlyQardHasanVolume: 0,
           monthlyRepaid: 0,
         });
       }
@@ -165,46 +165,46 @@ export function AuditTrendsCharts({
     monthlySeries.forEach((pt) => {
       if (pt.month < effectiveStartYm) return;
       const b = ensureBucket(pt.month);
-      b.monthlyContributions = Math.max(b.monthlyContributions, pt.contributions);
+      b.monthlySavings = Math.max(b.monthlySavings, pt.savings);
       b.monthlyRepaid = Math.max(b.monthlyRepaid, pt.repaid);
     });
 
-    if (contributions.length > 0) {
-      const canRebuildCoopContributions = isReviewer || monthlySeries.length === 0;
+    if (savings.length > 0) {
+      const canRebuildCoopSavings = isReviewer || monthlySeries.length === 0;
       monthBuckets.forEach((b) => {
-        if (canRebuildCoopContributions) {
-          b.monthlyContributions = 0;
+        if (canRebuildCoopSavings) {
+          b.monthlySavings = 0;
         }
-        b.pendingContributions = 0;
+        b.pendingSavings = 0;
       });
-      contributions.forEach((c) => {
-        if (!isContributionOnOrAfterProjectStart(c, effectiveStartDate)) return;
+      savings.forEach((c) => {
+        if (!isSavingOnOrAfterProjectStart(c, effectiveStartDate)) return;
         const ym = c.billingMonth || c.submittedAt.slice(0, 7);
         const b = ensureBucket(ym);
         if (c.status === 'approved') {
-          if (canRebuildCoopContributions) {
-            b.monthlyContributions = round2(b.monthlyContributions + c.amount);
+          if (canRebuildCoopSavings) {
+            b.monthlySavings = round2(b.monthlySavings + c.amount);
           }
         } else if (c.status === 'pending') {
-          b.pendingContributions = round2(b.pendingContributions + c.amount);
+          b.pendingSavings = round2(b.pendingSavings + c.amount);
         }
       });
     }
 
-    loans.forEach((loan) => {
-      if (loan.status !== 'active' && loan.status !== 'repaid') return;
-      if (!isLoanOnOrAfterProjectStart(loan, effectiveStartDate)) return;
-      const ym = (loan.disbursedAt || loan.approvedAt || loan.requestedAt).slice(0, 7);
+    qardHasans.forEach((qardHasan) => {
+      if (qardHasan.status !== 'active' && qardHasan.status !== 'repaid') return;
+      if (!isQardHasanOnOrAfterProjectStart(qardHasan, effectiveStartDate)) return;
+      const ym = (qardHasan.disbursedAt || qardHasan.approvedAt || qardHasan.requestedAt).slice(0, 7);
       const b = ensureBucket(ym);
-      b.monthlyLoanVolume = round2(b.monthlyLoanVolume + loan.amount);
+      b.monthlyQardHasanVolume = round2(b.monthlyQardHasanVolume + qardHasan.amount);
     });
 
-    if (loans.length > 0) {
+    if (qardHasans.length > 0) {
       monthBuckets.forEach((b) => {
         b.monthlyRepaid = 0;
       });
-      loans.forEach((loan) => {
-        loan.installments.forEach((inst) => {
+      qardHasans.forEach((qardHasan) => {
+        qardHasan.installments.forEach((inst) => {
           if (
             inst.status === 'paid' &&
             inst.paidAt &&
@@ -218,36 +218,36 @@ export function AuditTrendsCharts({
     }
 
     const sortedMonths = Array.from(monthBuckets.keys()).sort((a, b) => a.localeCompare(b));
-    let runningContributions = 0;
-    let runningLoanVolume = 0;
+    let runningSavings = 0;
+    let runningQardHasanVolume = 0;
 
     return sortedMonths.map((month) => {
       const b = monthBuckets.get(month)!;
-      runningContributions = round2(runningContributions + b.monthlyContributions);
-      runningLoanVolume = round2(runningLoanVolume + b.monthlyLoanVolume);
+      runningSavings = round2(runningSavings + b.monthlySavings);
+      runningQardHasanVolume = round2(runningQardHasanVolume + b.monthlyQardHasanVolume);
 
       return {
         month,
         monthLabel: formatBillingMonth(month),
-        monthlyContributions: round2(b.monthlyContributions),
-        pendingContributions: round2(b.pendingContributions),
-        cumulativeContributions: runningContributions,
-        monthlyLoanVolume: round2(b.monthlyLoanVolume),
+        monthlySavings: round2(b.monthlySavings),
+        pendingSavings: round2(b.pendingSavings),
+        cumulativeSavings: runningSavings,
+        monthlyQardHasanVolume: round2(b.monthlyQardHasanVolume),
         monthlyRepaid: round2(b.monthlyRepaid),
-        cumulativeLoanVolume: runningLoanVolume,
+        cumulativeQardHasanVolume: runningQardHasanVolume,
       };
     });
-  }, [contributions, loans, monthlySeries, isReviewer, projectStartDate]);
+  }, [savings, qardHasans, monthlySeries, isReviewer, projectStartDate]);
 
   const totals = useMemo(() => {
-    const totalApprovedContrib = round2(
-      chartData.reduce((s, d) => s + d.monthlyContributions, 0)
+    const totalApprovedSaving = round2(
+      chartData.reduce((s, d) => s + d.monthlySavings, 0)
     );
-    const totalLoanVol = round2(chartData.reduce((s, d) => s + d.monthlyLoanVolume, 0));
+    const totalQardHasanVol = round2(chartData.reduce((s, d) => s + d.monthlyQardHasanVolume, 0));
     const totalRepaid = round2(chartData.reduce((s, d) => s + d.monthlyRepaid, 0));
     const recoveryPct =
-      totalLoanVol > 0 ? Math.min(100, Math.round((totalRepaid / totalLoanVol) * 100)) : 100;
-    return { totalApprovedContrib, totalLoanVol, totalRepaid, recoveryPct };
+      totalQardHasanVol > 0 ? Math.min(100, Math.round((totalRepaid / totalQardHasanVol) * 100)) : 100;
+    return { totalApprovedSaving, totalQardHasanVol, totalRepaid, recoveryPct };
   }, [chartData]);
 
   return (
@@ -274,8 +274,8 @@ export function AuditTrendsCharts({
           {(
             [
               { id: 'both', label: t('tabCombinedView') },
-              { id: 'contributions', label: t('tabContributions') },
-              { id: 'loans', label: t('tabLoanVolume') },
+              { id: 'savings', label: t('tabSavings') },
+              { id: 'qardHasans', label: t('tabQardHasanVolume') },
             ] as const
           ).map((tab) => {
             const active = chartView === tab.id;
@@ -318,18 +318,18 @@ export function AuditTrendsCharts({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pt-1 border-t border-slate-100 dark:border-slate-800">
           <div className="pt-2 sm:pt-3 min-w-0">
             <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
-              {t('cumulativeApprovedContributions')}
+              {t('cumulativeApprovedSavings')}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatMoney(totals.totalApprovedContrib, currency)}
+              {formatMoney(totals.totalApprovedSaving, currency)}
             </div>
           </div>
           <div className="pt-2 sm:pt-3 min-w-0">
             <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
-              {t('cumulativeLoanVolume')}
+              {t('cumulativeQardHasanVolume')}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-              {formatMoney(totals.totalLoanVol, currency)}
+              {formatMoney(totals.totalQardHasanVol, currency)}
             </div>
           </div>
           <div className="pt-2 sm:pt-3 col-span-2 sm:col-span-1 min-w-0">
@@ -361,11 +361,11 @@ export function AuditTrendsCharts({
             chartView === 'both' ? 'xl:grid-cols-2' : ''
           } gap-6`}
         >
-          {(chartView === 'both' || chartView === 'contributions') && (
+          {(chartView === 'both' || chartView === 'savings') && (
             <div className="space-y-3 min-w-0">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {t('monthlyContributionTrends')}
+                  {t('monthlySavingTrends')}
                 </h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {t('monthlyInflowAndPool')}
@@ -380,7 +380,7 @@ export function AuditTrendsCharts({
                     margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
                   >
                     <defs>
-                      <linearGradient id="contribAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <linearGradient id="savingAreaGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor={primaryStroke} stopOpacity={0.22} />
                         <stop offset="95%" stopColor={primaryStroke} stopOpacity={0.02} />
                       </linearGradient>
@@ -410,21 +410,21 @@ export function AuditTrendsCharts({
                     <Legend wrapperStyle={legendStyle} />
                     <Area
                       type="monotone"
-                      dataKey="cumulativeContributions"
-                      name={t('seriesCumulativeContributions')}
+                      dataKey="cumulativeSavings"
+                      name={t('seriesCumulativeSavings')}
                       stroke={primaryStroke}
                       strokeWidth={2}
                       fill="url(#contribAreaGrad)"
                     />
                     <Bar
-                      dataKey="monthlyContributions"
+                      dataKey="monthlySavings"
                       name={t('seriesApprovedMonthly')}
                       fill={primaryBar}
                       radius={[4, 4, 0, 0]}
                       barSize={20}
                     />
                     <Bar
-                      dataKey="pendingContributions"
+                      dataKey="pendingSavings"
                       name={t('seriesPendingReview')}
                       fill="#f59e0b"
                       radius={[4, 4, 0, 0]}
@@ -439,11 +439,11 @@ export function AuditTrendsCharts({
             </div>
           )}
 
-          {(chartView === 'both' || chartView === 'loans') && (
+          {(chartView === 'both' || chartView === 'qardHasans') && (
             <div className="space-y-3 min-w-0">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {t('totalLoanVolumeOverTime')}
+                  {t('totalQardHasanVolumeOverTime')}
                 </h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {t('monthlyIssuedRepaidVolume')}
@@ -481,8 +481,8 @@ export function AuditTrendsCharts({
                     />
                     <Legend wrapperStyle={legendStyle} />
                     <Bar
-                      dataKey="monthlyLoanVolume"
-                      name={t('seriesMonthlyLoanVolume')}
+                      dataKey="monthlyQardHasanVolume"
+                      name={t('seriesMonthlyQardHasanVolume')}
                       fill="#d97706"
                       radius={[4, 4, 0, 0]}
                       barSize={20}
@@ -496,8 +496,8 @@ export function AuditTrendsCharts({
                     />
                     <Line
                       type="monotone"
-                      dataKey="cumulativeLoanVolume"
-                      name={t('seriesCumulativeLoanVolume')}
+                      dataKey="cumulativeQardHasanVolume"
+                      name={t('seriesCumulativeQardHasanVolume')}
                       stroke="#0f766e"
                       strokeWidth={2}
                       dot={{ r: 3, fill: '#0f766e' }}

@@ -24,8 +24,8 @@ import { useTranslations } from 'next-intl';
 import type {
   EligibilityCheck,
   FundConfig,
-  LoanRequest,
-  LoanUrgencyLevel,
+  QardHasanRequest,
+  QardHasanUrgencyLevel,
   MemberPrimaryBankInfo,
   PublicUser,
 } from '../../types/cooperative.ts';
@@ -36,27 +36,27 @@ import {
   formatMoney,
   formatShortDate,
 } from '../../utils/format.ts';
-import { downloadLoanSignedJson } from '../../utils/loanDossierPdf.ts';
+import { downloadQardHasanSignedJson } from '../../utils/loanDossierPdf.ts';
 import { BangladeshBankBranchFields } from '../forms/BangladeshBankBranchFields.tsx';
 import { ProviderSelect } from '../forms/ProviderSelect.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
 
-interface RequestQardHasanLoanFormProps {
+interface RequestQardHasanQardHasanFormProps {
   user: PublicUser;
   eligibility: EligibilityCheck | null;
   config: FundConfig | null;
   availableLiquidity: number;
   variant?: 'card' | 'modal';
-  resubmitLoan?: LoanRequest | null;
+  resubmitQardHasan?: QardHasanRequest | null;
   onClose?: () => void;
-  onSubmitted: (loan: LoanRequest) => Promise<void> | void;
+  onSubmitted: (qardHasan: QardHasanRequest) => Promise<void> | void;
 }
 
-type LoanSubmitPayload = {
+type QardHasanSubmitPayload = {
   amount: number;
   installmentMonths: number;
   purpose: string;
-  urgencyLevel: LoanUrgencyLevel;
+  urgencyLevel: QardHasanUrgencyLevel;
   emergencyContext?: string;
   channel: 'bank' | 'mfs';
   provider: string;
@@ -70,23 +70,23 @@ type LoanSubmitPayload = {
 /** Inline banner state — no nested ActionModal (nested portals were breaking submit). */
 type FormFeedback =
   | { kind: 'error'; title: string; message: string }
-  | { kind: 'success'; title: string; message: string; loanId: string; loan?: LoanRequest };
+  | { kind: 'success'; title: string; message: string; qardHasanId: string; qardHasan?: QardHasanRequest };
 
-export function RequestQardHasanLoanForm({
+export function RequestQardHasanQardHasanForm({
   user,
   eligibility: eligibilityProp,
   config,
   availableLiquidity,
   variant = 'card',
-  resubmitLoan = null,
+  resubmitQardHasan = null,
   onClose,
   onSubmitted,
-}: RequestQardHasanLoanFormProps) {
-  const t = useTranslations('Loans.form');
-  const tLoans = useTranslations('Loans');
+}: RequestQardHasanQardHasanFormProps) {
+  const t = useTranslations('QardHasans.form');
+  const tQardHasans = useTranslations('QardHasans');
   const toast = useToast();
   const ccy = config?.currency || 'BDT';
-  const configMaxLoanAmount = Math.min(config?.maxLoanAmount || 50000, 50000);
+  const configMaxQardHasanAmount = Math.min(config?.maxQardHasanAmount || 50000, 50000);
   const configMaxInstallmentMonths = config?.maxInstallmentMonths || 10;
 
   const [localEligibility, setLocalEligibility] = useState<EligibilityCheck | null>(null);
@@ -95,10 +95,10 @@ export function RequestQardHasanLoanForm({
   const [eligibilityRetryKey, setEligibilityRetryKey] = useState(0);
 
   const eligibility = eligibilityProp ?? localEligibility;
-  const maxLoanAmount =
-    typeof eligibility?.effectiveMaxLoanAmount === 'number'
-      ? Math.max(0, Math.min(configMaxLoanAmount, eligibility.effectiveMaxLoanAmount))
-      : configMaxLoanAmount;
+  const maxQardHasanAmount =
+    typeof eligibility?.effectiveMaxQardHasanAmount === 'number'
+      ? Math.max(0, Math.min(configMaxQardHasanAmount, eligibility.effectiveMaxQardHasanAmount))
+      : configMaxQardHasanAmount;
   const maxInstallmentMonths =
     typeof eligibility?.effectiveMaxInstallmentMonths === 'number' &&
     eligibility.effectiveMaxInstallmentMonths >= 1
@@ -177,28 +177,28 @@ export function RequestQardHasanLoanForm({
   }, [user.id, user.role, user.registrationDetails?.primaryBankInfo, isVerifiedMember]);
 
   const initialChannel: 'bank' | 'mfs' =
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';
 
   const [amount, setAmount] = useState(
-    resubmitLoan ? String(resubmitLoan.amount) : String(Math.min(20000, maxLoanAmount))
+    resubmitQardHasan ? String(resubmitQardHasan.amount) : String(Math.min(20000, maxQardHasanAmount))
   );
   const [installmentMonths, setInstallmentMonths] = useState(
-    resubmitLoan ? String(resubmitLoan.installmentMonths) : String(Math.min(6, maxInstallmentMonths))
+    resubmitQardHasan ? String(resubmitQardHasan.installmentMonths) : String(Math.min(6, maxInstallmentMonths))
   );
-  const [purpose, setPurpose] = useState(resubmitLoan?.purpose || '');
-  const [urgencyLevel, setUrgencyLevel] = useState<LoanUrgencyLevel>(
-    resubmitLoan?.urgencyLevel || 'normal'
+  const [purpose, setPurpose] = useState(resubmitQardHasan?.purpose || '');
+  const [urgencyLevel, setUrgencyLevel] = useState<QardHasanUrgencyLevel>(
+    resubmitQardHasan?.urgencyLevel || 'normal'
   );
   const [emergencyContext, setEmergencyContext] = useState(
-    resubmitLoan?.decryptedSensitiveNotes?.emergencyContext || ''
+    resubmitQardHasan?.decryptedSensitiveNotes?.emergencyContext || ''
   );
   const [resubmissionNote, setResubmissionNote] = useState('');
   const [rewritingField, setRewritingField] = useState<'purpose' | 'context' | null>(null);
   const [channel, setChannel] = useState<'bank' | 'mfs'>(initialChannel);
   const [bankSource, setBankSource] = useState<'default' | 'other'>(() => {
-    if (resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank') {
-      const prevProvider = (resubmitLoan.decryptedSensitiveNotes.provider || '').trim();
-      const prevAcct = (resubmitLoan.decryptedSensitiveNotes.disbursementAccount || '').trim();
+    if (resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'bank') {
+      const prevProvider = (resubmitQardHasan.decryptedSensitiveNotes.provider || '').trim();
+      const prevAcct = (resubmitQardHasan.decryptedSensitiveNotes.disbursementAccount || '').trim();
       const saved = user.registrationDetails?.primaryBankInfo;
       if (saved && prevProvider === saved.bankName?.trim() && prevAcct === saved.accountNo?.trim()) {
         return 'default';
@@ -208,34 +208,34 @@ export function RequestQardHasanLoanForm({
     return defaultBankInfo ? 'default' : 'other';
   });
   const [otherBankName, setOtherBankName] = useState<string>(() =>
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
-      ? resubmitLoan.decryptedSensitiveNotes.provider || ''
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitQardHasan.decryptedSensitiveNotes.provider || ''
       : ''
   );
   const [otherBranchName, setOtherBranchName] = useState<string>(() =>
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
-      ? resubmitLoan.decryptedSensitiveNotes.bankBranch || ''
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitQardHasan.decryptedSensitiveNotes.bankBranch || ''
       : ''
   );
   const [otherAccountName, setOtherAccountName] = useState<string>(() =>
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
-      ? resubmitLoan.decryptedSensitiveNotes.bankAccountName || user.name || ''
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitQardHasan.decryptedSensitiveNotes.bankAccountName || user.name || ''
       : user.name || ''
   );
   const [otherAccountNo, setOtherAccountNo] = useState<string>(() =>
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank'
-      ? resubmitLoan.decryptedSensitiveNotes.disbursementAccount || ''
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'bank'
+      ? resubmitQardHasan.decryptedSensitiveNotes.disbursementAccount || ''
       : ''
   );
   const [otherBankResetTrigger, setOtherBankResetTrigger] = useState(0);
   const [mfsProvider, setMfsProvider] = useState<string>(() =>
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs'
-      ? resubmitLoan.decryptedSensitiveNotes.provider || MFS_PROVIDERS[0]
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'mfs'
+      ? resubmitQardHasan.decryptedSensitiveNotes.provider || MFS_PROVIDERS[0]
       : MFS_PROVIDERS[0]
   );
   const [mfsAccount, setMfsAccount] = useState<string>(() =>
-    resubmitLoan?.decryptedSensitiveNotes?.channel === 'mfs'
-      ? resubmitLoan.decryptedSensitiveNotes.disbursementAccount || ''
+    resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'mfs'
+      ? resubmitQardHasan.decryptedSensitiveNotes.disbursementAccount || ''
       : ''
   );
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -245,8 +245,8 @@ export function RequestQardHasanLoanForm({
   const [showAuthSecret, setShowAuthSecret] = useState(false);
   const [showSchedulePreview, setShowSchedulePreview] = useState(false);
 
-  const amountEditedRef = useRef(Boolean(resubmitLoan));
-  const monthsEditedRef = useRef(Boolean(resubmitLoan));
+  const amountEditedRef = useRef(Boolean(resubmitQardHasan));
+  const monthsEditedRef = useRef(Boolean(resubmitQardHasan));
   const bankSourceTouchedRef = useRef(false);
   const submittingRef = useRef(false);
 
@@ -254,38 +254,38 @@ export function RequestQardHasanLoanForm({
   // unless the user already interacted with the bank selector.
   useEffect(() => {
     if (!defaultBankInfo || bankSourceTouchedRef.current) return;
-    if (resubmitLoan?.decryptedSensitiveNotes?.channel === 'bank') {
-      const prevProvider = (resubmitLoan.decryptedSensitiveNotes.provider || '').trim();
-      const prevAcct = (resubmitLoan.decryptedSensitiveNotes.disbursementAccount || '').trim();
+    if (resubmitQardHasan?.decryptedSensitiveNotes?.channel === 'bank') {
+      const prevProvider = (resubmitQardHasan.decryptedSensitiveNotes.provider || '').trim();
+      const prevAcct = (resubmitQardHasan.decryptedSensitiveNotes.disbursementAccount || '').trim();
       const matchesDefault =
         prevProvider === defaultBankInfo.bankName && prevAcct === defaultBankInfo.accountNo;
       setBankSource(matchesDefault ? 'default' : 'other');
       return;
     }
-    if (!resubmitLoan) {
+    if (!resubmitQardHasan) {
       setBankSource('default');
     }
-  }, [defaultBankInfo, resubmitLoan]);
+  }, [defaultBankInfo, resubmitQardHasan]);
 
   useEffect(() => {
-    if (!resubmitLoan) return;
+    if (!resubmitQardHasan) return;
     amountEditedRef.current = true;
     monthsEditedRef.current = true;
     bankSourceTouchedRef.current = false;
-    setAmount(String(resubmitLoan.amount));
-    setInstallmentMonths(String(resubmitLoan.installmentMonths));
-    setPurpose(resubmitLoan.purpose || '');
-    setUrgencyLevel(resubmitLoan.urgencyLevel || 'normal');
-    setEmergencyContext(resubmitLoan.decryptedSensitiveNotes?.emergencyContext || '');
+    setAmount(String(resubmitQardHasan.amount));
+    setInstallmentMonths(String(resubmitQardHasan.installmentMonths));
+    setPurpose(resubmitQardHasan.purpose || '');
+    setUrgencyLevel(resubmitQardHasan.urgencyLevel || 'normal');
+    setEmergencyContext(resubmitQardHasan.decryptedSensitiveNotes?.emergencyContext || '');
     const ch: 'bank' | 'mfs' =
-      resubmitLoan.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';
+      resubmitQardHasan.decryptedSensitiveNotes?.channel === 'mfs' ? 'mfs' : 'bank';
     setChannel(ch);
     if (ch === 'mfs') {
-      setMfsProvider(resubmitLoan.decryptedSensitiveNotes?.provider || MFS_PROVIDERS[0]);
-      setMfsAccount(resubmitLoan.decryptedSensitiveNotes?.disbursementAccount || '');
+      setMfsProvider(resubmitQardHasan.decryptedSensitiveNotes?.provider || MFS_PROVIDERS[0]);
+      setMfsAccount(resubmitQardHasan.decryptedSensitiveNotes?.disbursementAccount || '');
     } else {
-      const prevProvider = (resubmitLoan.decryptedSensitiveNotes?.provider || '').trim();
-      const prevAcct = (resubmitLoan.decryptedSensitiveNotes?.disbursementAccount || '').trim();
+      const prevProvider = (resubmitQardHasan.decryptedSensitiveNotes?.provider || '').trim();
+      const prevAcct = (resubmitQardHasan.decryptedSensitiveNotes?.disbursementAccount || '').trim();
       const matchesDefault =
         Boolean(defaultBankInfo) &&
         prevProvider === defaultBankInfo!.bankName &&
@@ -293,9 +293,9 @@ export function RequestQardHasanLoanForm({
       setBankSource(matchesDefault ? 'default' : 'other');
       if (!matchesDefault) {
         setOtherBankName(prevProvider);
-        setOtherBranchName(resubmitLoan.decryptedSensitiveNotes?.bankBranch || '');
+        setOtherBranchName(resubmitQardHasan.decryptedSensitiveNotes?.bankBranch || '');
         setOtherAccountName(
-          resubmitLoan.decryptedSensitiveNotes?.bankAccountName || user.name || ''
+          resubmitQardHasan.decryptedSensitiveNotes?.bankAccountName || user.name || ''
         );
         setOtherAccountNo(prevAcct);
         setOtherBankResetTrigger((n) => n + 1);
@@ -303,17 +303,17 @@ export function RequestQardHasanLoanForm({
     }
     setResubmissionNote('');
     setAgreedToTerms(false);
-  }, [resubmitLoan, defaultBankInfo, user.name]);
+  }, [resubmitQardHasan, defaultBankInfo, user.name]);
 
   useEffect(() => {
-    if (!config || resubmitLoan) return;
+    if (!config || resubmitQardHasan) return;
     if (!amountEditedRef.current) {
-      setAmount(String(Math.min(20000, maxLoanAmount)));
+      setAmount(String(Math.min(20000, maxQardHasanAmount)));
     }
     if (!monthsEditedRef.current) {
       setInstallmentMonths(String(Math.max(1, Math.min(6, maxInstallmentMonths))));
     }
-  }, [config, maxLoanAmount, maxInstallmentMonths, resubmitLoan]);
+  }, [config, maxQardHasanAmount, maxInstallmentMonths, resubmitQardHasan]);
 
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<FormFeedback | null>(null);
@@ -358,11 +358,11 @@ export function RequestQardHasanLoanForm({
     schedulePreview.length > 0 ? schedulePreview[schedulePreview.length - 1].dueDate : undefined;
 
   const presetAmounts = useMemo(() => {
-    const candidates = [10000, 25000, 50000, maxLoanAmount];
+    const candidates = [10000, 25000, 50000, maxQardHasanAmount];
     return Array.from(
-      new Set(candidates.filter((v) => v >= 500 && v <= maxLoanAmount))
+      new Set(candidates.filter((v) => v >= 500 && v <= maxQardHasanAmount))
     ).slice(0, 4);
-  }, [maxLoanAmount]);
+  }, [maxQardHasanAmount]);
 
   const durationPresets = useMemo(() => {
     const candidates = [3, 6, 8, 10, maxInstallmentMonths];
@@ -388,12 +388,12 @@ export function RequestQardHasanLoanForm({
     }
     // Eligibility is gated when the application modal opens — do not re-block here.
     // Server still enforces eligibility on POST /api/loans.
-    if (!Number.isFinite(rawAmount) || parsedAmount < 100 || parsedAmount > maxLoanAmount) {
+    if (!Number.isFinite(rawAmount) || parsedAmount < 100 || parsedAmount > maxQardHasanAmount) {
       showError(
         t('invalidAmountTitle'),
         t('invalidAmountDesc', {
           min: formatMoney(100, ccy),
-          max: formatMoney(maxLoanAmount, ccy),
+          max: formatMoney(maxQardHasanAmount, ccy),
         })
       );
       return;
@@ -458,7 +458,7 @@ export function RequestQardHasanLoanForm({
       return;
     }
 
-    const payload: LoanSubmitPayload = {
+    const payload: QardHasanSubmitPayload = {
       amount: parsedAmount,
       installmentMonths: months,
       purpose: purpose.trim(),
@@ -476,8 +476,8 @@ export function RequestQardHasanLoanForm({
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      const res = resubmitLoan
-        ? await api.resubmitLoan(resubmitLoan.id, {
+      const res = resubmitQardHasan
+        ? await api.resubmitQardHasan(resubmitQardHasan.id, {
             amount: payload.amount,
             installmentMonths: payload.installmentMonths,
             purpose: payload.purpose,
@@ -492,8 +492,8 @@ export function RequestQardHasanLoanForm({
             authMethod: payload.authMethod,
             authSecret: payload.authSecret,
           })
-        : await api.requestLoan(payload);
-      const created = res.loan;
+        : await api.requestQardHasan(payload);
+      const created = res.qardHasan;
       const appId = created.applicationId || created.id;
       setPurpose('');
       setUrgencyLevel('normal');
@@ -506,17 +506,17 @@ export function RequestQardHasanLoanForm({
       setTermsHighlight(false);
       setShowSchedulePreview(false);
 
-      const feedbackTitle = resubmitLoan
+      const feedbackTitle = resubmitQardHasan
         ? t('resubmittedTitle', { id: appId })
         : t('submittedTitle', { id: appId });
-      const feedbackDesc = resubmitLoan ? t('resubmittedDesc') : t('submittedDesc');
+      const feedbackDesc = resubmitQardHasan ? t('resubmittedDesc') : t('submittedDesc');
 
       setFeedback({
         kind: 'success',
         title: feedbackTitle,
         message: feedbackDesc,
-        loanId: appId,
-        loan: created,
+        qardHasanId: appId,
+        qardHasan: created,
       });
       toast.success(feedbackTitle, feedbackDesc);
 
@@ -562,15 +562,15 @@ export function RequestQardHasanLoanForm({
           </div>
 
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-            {tLoans('requestNew')}
+            {tQardHasans('requestNew')}
           </h3>
 
           <p className="text-[13px] text-slate-500 dark:text-slate-400">
-            {t('yourLimitPrefix', { limit: formatMoney(maxLoanAmount, ccy) })}
-            {config?.loanSavingsCapPct
+            {t('yourLimitPrefix', { limit: formatMoney(maxQardHasanAmount, ccy) })}
+            {config?.qardHasanSavingsCapPct
               ? t('savingsCapNote', {
-                  pct: config.loanSavingsCapPct,
-                  cap: formatMoney(configMaxLoanAmount, ccy),
+                  pct: config.qardHasanSavingsCapPct,
+                  cap: formatMoney(configMaxQardHasanAmount, ccy),
                 })
               : ''}{' '}
             · {t('liquidPoolPrefix')}{' '}
@@ -636,13 +636,13 @@ export function RequestQardHasanLoanForm({
             <p className="text-emerald-800 dark:text-emerald-300 leading-relaxed">{feedback.message}</p>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
               <p className="font-mono text-xs text-emerald-700 dark:text-emerald-400">
-                {t('applicationIdPrefix', { id: feedback.loanId })}
+                {t('applicationIdPrefix', { id: feedback.qardHasanId })}
               </p>
-              {feedback.loan?.signedApplicationJson && (
+              {feedback.qardHasan?.signedApplicationJson && (
                 <button
                   type="button"
                   onClick={() =>
-                    downloadLoanSignedJson(feedback.loan!, feedback.loan!.signedApplicationJson!)
+                    downloadQardHasanSignedJson(feedback.qardHasan!, feedback.qardHasan!.signedApplicationJson!)
                   }
                   className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
@@ -654,7 +654,7 @@ export function RequestQardHasanLoanForm({
           </motion.div>
         )}
 
-        {resubmitLoan?.shuraDeclineSummary && (
+        {resubmitQardHasan?.shuraDeclineSummary && (
           <motion.div
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -671,7 +671,7 @@ export function RequestQardHasanLoanForm({
               </span>
             </div>
             <p className="text-rose-800 dark:text-rose-300 leading-relaxed">
-              “{resubmitLoan.shuraDeclineSummary.reason}”
+              “{resubmitQardHasan.shuraDeclineSummary.reason}”
             </p>
           </motion.div>
         )}
@@ -699,7 +699,7 @@ export function RequestQardHasanLoanForm({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <label
-              htmlFor={`qard-loan-amount-${variant}`}
+              htmlFor={`qard-qard-hasan-amount-${variant}`}
               className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('requestedAmountLabel', { ccy })}
@@ -726,10 +726,10 @@ export function RequestQardHasanLoanForm({
             </div>
           </div>
           <input
-            id={`qard-loan-amount-${variant}`}
+            id={`qard-qard-hasan-amount-${variant}`}
             type="number"
             min={100}
-            max={maxLoanAmount}
+            max={maxQardHasanAmount}
             step="any"
             required
             disabled={fieldsLocked}
@@ -750,7 +750,7 @@ export function RequestQardHasanLoanForm({
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
             <label
-              htmlFor={`qard-loan-purpose-${variant}`}
+              htmlFor={`qard-qard-hasan-purpose-${variant}`}
               className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('purposeLabel')}
@@ -762,7 +762,7 @@ export function RequestQardHasanLoanForm({
                 setRewritingField('purpose');
                 try {
                   const res = await api.rewriteWithAi({
-                    context: 'loan_purpose',
+                    context: 'qard_hasan_purpose',
                     text: purpose,
                     tone: 'clear',
                   });
@@ -782,7 +782,7 @@ export function RequestQardHasanLoanForm({
             </button>
           </div>
           <input
-            id={`qard-loan-purpose-${variant}`}
+            id={`qard-qard-hasan-purpose-${variant}`}
             type="text"
             required
             disabled={fieldsLocked}
@@ -836,7 +836,7 @@ export function RequestQardHasanLoanForm({
         <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center justify-between gap-2">
             <label
-              htmlFor={`qard-loan-months-${variant}`}
+              htmlFor={`qard-qard-hasan-months-${variant}`}
               className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('timelineLabel')}
@@ -864,7 +864,7 @@ export function RequestQardHasanLoanForm({
           </div>
 
           <input
-            id={`qard-loan-months-${variant}`}
+            id={`qard-qard-hasan-months-${variant}`}
             type="number"
             min={1}
             max={maxInstallmentMonths}
@@ -1194,13 +1194,13 @@ export function RequestQardHasanLoanForm({
                     </div>
                     <div>
                       <label
-                        htmlFor={`qard-loan-account-${variant}`}
+                        htmlFor={`qard-qard-hasan-account-${variant}`}
                         className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1"
                       >
                         {t('bankAccountNumberLabel')} <span className="text-red-500">*</span>
                       </label>
                       <input
-                        id={`qard-loan-account-${variant}`}
+                        id={`qard-qard-hasan-account-${variant}`}
                         type="text"
                         required
                         disabled={fieldsLocked}
@@ -1218,13 +1218,13 @@ export function RequestQardHasanLoanForm({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200/70 dark:border-slate-800">
               <div>
                 <label
-                  htmlFor={`qard-loan-provider-${variant}`}
+                  htmlFor={`qard-qard-hasan-provider-${variant}`}
                   className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {t('mfsProviderLabel')}
                 </label>
                 <ProviderSelect
-                  id={`qard-loan-provider-${variant}`}
+                  id={`qard-qard-hasan-provider-${variant}`}
                   options={MFS_PROVIDERS}
                   value={mfsProvider}
                   onChange={setMfsProvider}
@@ -1234,13 +1234,13 @@ export function RequestQardHasanLoanForm({
               </div>
               <div>
                 <label
-                  htmlFor={`qard-loan-account-${variant}`}
+                  htmlFor={`qard-qard-hasan-account-${variant}`}
                   className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
                   {t('mfsWalletAccountLabel')} <span className="text-red-500">*</span>
                 </label>
                 <input
-                  id={`qard-loan-account-${variant}`}
+                  id={`qard-qard-hasan-account-${variant}`}
                   type="text"
                   required
                   disabled={fieldsLocked}
@@ -1257,7 +1257,7 @@ export function RequestQardHasanLoanForm({
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
             <label
-              htmlFor={`qard-loan-context-${variant}`}
+              htmlFor={`qard-qard-hasan-context-${variant}`}
               className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               {t('confidentialNotesLabel')}
@@ -1269,7 +1269,7 @@ export function RequestQardHasanLoanForm({
                 setRewritingField('context');
                 try {
                   const res = await api.rewriteWithAi({
-                    context: 'loan_purpose',
+                    context: 'qard_hasan_purpose',
                     text: emergencyContext,
                     tone: 'formal',
                   });
@@ -1289,7 +1289,7 @@ export function RequestQardHasanLoanForm({
             </button>
           </div>
           <textarea
-            id={`qard-loan-context-${variant}`}
+            id={`qard-qard-hasan-context-${variant}`}
             rows={2}
             disabled={fieldsLocked}
             value={emergencyContext}
@@ -1299,7 +1299,7 @@ export function RequestQardHasanLoanForm({
           />
         </div>
 
-        {resubmitLoan && (
+        {resubmitQardHasan && (
           <div>
             <label
               htmlFor={`qard-resubmit-note-${variant}`}
@@ -1438,7 +1438,7 @@ export function RequestQardHasanLoanForm({
                   ? t('encryptingSubmitting')
                   : eligibilityChecking && !eligibility
                     ? t('checkingEligibility')
-                    : resubmitLoan
+                    : resubmitQardHasan
                       ? t('resubmitBtn')
                       : t('submitBtn')}
             </span>

@@ -1,13 +1,13 @@
 import type {
-  Contribution,
+  Saving,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   P2pInstallmentDueItem,
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
   PublicUser,
 } from '../types/cooperative.ts';
-import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from './contributionSchedule.ts';
 import { getDhakaCurrentYearMonth, round2 } from './format.ts';
 import { computeMemberP2pDuesSummary } from './p2pDues.ts';
 import { resolveProjectStartMonth } from './projectDates.ts';
@@ -32,8 +32,8 @@ export interface MemberPaymentAssignmentSummary {
   totalSavingsDueBeforeP2p: number;
   openAssignedSavingsP2p: number;
   remainingCentralSavingsPayable: number;
-  hasActiveLoan: boolean;
-  activeLoanApplicationId?: string;
+  hasActiveQardHasan: boolean;
+  activeQardHasanApplicationId?: string;
   dueInstallmentsCount: number;
   nextDueInstallment: P2pInstallmentDueItem | null;
   totalKistiDueBeforeP2p: number;
@@ -51,12 +51,12 @@ export interface MemberPaymentAssignmentSummary {
 export function buildMemberPaymentAssignmentSummary(params: {
   user: Pick<PublicUser, 'id' | 'name' | 'memberCode' | 'role' | 'roles' | 'status' | 'joinedAt'>;
   config: FundConfig | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   p2pAssignments: P2pPaymentAssignment[];
   referenceDate?: Date;
 }): MemberPaymentAssignmentSummary {
-  const { user, config, contributions, loans, p2pAssignments, referenceDate = new Date() } = params;
+  const { user, config, savings, qardHasans, p2pAssignments, referenceDate = new Date() } = params;
   const calendarCurrentMonth = getDhakaCurrentYearMonth(referenceDate).monthKey;
   const projectStartMonth = config ? resolveProjectStartMonth(config) : calendarCurrentMonth;
   const isPreLaunchMonth = calendarCurrentMonth < projectStartMonth;
@@ -77,8 +77,8 @@ export function buildMemberPaymentAssignmentSummary(params: {
               joinedAt: user.joinedAt,
             },
           ],
-          contributions,
-          loans,
+          savings,
+          qardHasans,
           p2pAssignments,
         },
         user.id,
@@ -119,31 +119,31 @@ export function buildMemberPaymentAssignmentSummary(params: {
     .sort((a, b) => (b.submittedAt || b.createdAt).localeCompare(a.submittedAt || a.createdAt));
 
   const fallbackTarget = config
-    ? round2(resolveMonthlyContributionTarget(config, currentBillingMonth, referenceDate))
+    ? round2(resolveMonthlySavingTarget(config, currentBillingMonth, referenceDate))
     : 0;
   const currentMonthTarget = dues
-    ? dues.currentMonthContributionTarget || fallbackTarget
+    ? dues.currentMonthSavingTarget || fallbackTarget
     : fallbackTarget;
-  const currentMonthSettledOrPending = dues ? dues.currentMonthContributionPaidOrPending : 0;
-  const currentMonthOpenP2p = dues ? dues.currentMonthContributionOpenAssigned : 0;
-  const currentMonthRemainingBeforeP2p = dues ? dues.currentMonthContributionRemainingDue : 0;
+  const currentMonthSettledOrPending = dues ? dues.currentMonthSavingPaidOrPending : 0;
+  const currentMonthOpenP2p = dues ? dues.currentMonthSavingOpenAssigned : 0;
+  const currentMonthRemainingBeforeP2p = dues ? dues.currentMonthSavingRemainingDue : 0;
   const currentMonthRemainingCentral = round2(
     Math.max(0, currentMonthRemainingBeforeP2p - currentMonthOpenP2p)
   );
 
-  const unpaidSavingsMonthsCount = dues ? dues.unpaidContributionMonths.length : 0;
-  const totalSavingsDueBeforeP2p = dues ? dues.totalContributionDueBeforeP2p : 0;
+  const unpaidSavingsMonthsCount = dues ? dues.unpaidSavingMonths.length : 0;
+  const totalSavingsDueBeforeP2p = dues ? dues.totalSavingDueBeforeP2p : 0;
   const openAssignedSavingsP2p = dues
-    ? dues.openAssignedContributionAmount
+    ? dues.openAssignedSavingAmount
     : round2(
         rawActiveAssigned
-          .filter((a) => a.paymentType === 'contribution')
+          .filter((a) => a.paymentType === 'saving')
           .reduce((sum, a) => sum + (Number(a.assignedAmount) || 0), 0)
       );
-  const remainingCentralSavingsPayable = dues ? dues.remainingCentralContributionPayable : 0;
+  const remainingCentralSavingsPayable = dues ? dues.remainingCentralSavingPayable : 0;
 
-  const hasActiveLoan = dues ? dues.hasActiveLoan : false;
-  const activeLoanApplicationId = dues?.activeLoanApplicationId;
+  const hasActiveQardHasan = dues ? dues.hasActiveQardHasan : false;
+  const activeQardHasanApplicationId = dues?.activeQardHasanApplicationId;
   const dueInstallmentsCount = dues ? dues.dueInstallments.length : 0;
   const nextDueInstallment = dues?.dueInstallments[0] ?? null;
   const totalKistiDueBeforeP2p = dues ? dues.totalKistiDueBeforeP2p : 0;
@@ -179,8 +179,8 @@ export function buildMemberPaymentAssignmentSummary(params: {
     totalSavingsDueBeforeP2p,
     openAssignedSavingsP2p,
     remainingCentralSavingsPayable,
-    hasActiveLoan,
-    activeLoanApplicationId,
+    hasActiveQardHasan,
+    activeQardHasanApplicationId,
     dueInstallmentsCount,
     nextDueInstallment,
     totalKistiDueBeforeP2p,

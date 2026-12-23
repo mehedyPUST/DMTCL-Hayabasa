@@ -14,8 +14,8 @@ export const queryKeys = {
   dashboard: {
     all: ['dashboard'] as const,
     overview: () => ['dashboard', 'overview'] as const,
-    contributions: () => ['dashboard', 'contributions'] as const,
-    loans: () => ['dashboard', 'loans'] as const,
+    savings: () => ['dashboard', 'savings'] as const,
+    qardHasans: () => ['dashboard', 'qardHasans'] as const,
     halalProjects: () => ['dashboard', 'halal-projects'] as const,
     notifications: () => ['dashboard', 'notifications'] as const,
     polls: () => ['dashboard', 'polls'] as const,

@@ -19,9 +19,9 @@ import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 import type {
-  Contribution,
+  Saving,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   MonthlyCashflowPoint,
 } from '../../types/cooperative.ts';
 import {
@@ -31,15 +31,15 @@ import {
   round2,
 } from '../../utils/format.ts';
 import {
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 
 interface TreasuryGrowthChartProps {
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   monthlySeries: MonthlyCashflowPoint[];
   currency: FundConfig['currency'];
   currentUserId: string;
@@ -47,15 +47,15 @@ interface TreasuryGrowthChartProps {
   centralBalance: number;
   projectStartDate?: string;
   loading?: boolean;
-  onSubmitContribution?: () => void;
+  onSubmitSaving?: () => void;
 }
 
 interface TreasuryPoint {
   month: string;
   monthLabel: string;
-  approvedContributions: number;
-  pendingContributions: number;
-  myContributions: number;
+  approvedSavings: number;
+  pendingSavings: number;
+  mySavings: number;
   disbursed: number;
   repaid: number;
   cumulativePool: number;
@@ -111,8 +111,8 @@ function formatAxisCompact(value: number): string {
 }
 
 export function TreasuryGrowthChart({
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   monthlySeries,
   currency,
   currentUserId,
@@ -120,14 +120,14 @@ export function TreasuryGrowthChart({
   centralBalance,
   projectStartDate,
   loading = false,
-  onSubmitContribution,
+  onSubmitSaving,
 }: TreasuryGrowthChartProps) {
   const t = useTranslations('Charts');
   const { darkMode, theme } = useCoopSession();
   const isClassic = theme === 'classic';
   const primaryStroke = isClassic ? '#e04800' : '#059669';
   const primaryBar = isClassic ? '#f85606' : '#10b981';
-  const [viewMode, setViewMode] = useState<'combined' | 'contributions' | 'treasury'>('combined');
+  const [viewMode, setViewMode] = useState<'combined' | 'savings' | 'treasury'>('combined');
   const [range, setRange] = useState<'6m' | '12m' | 'all'>('12m');
   const [chartMounted, setChartMounted] = useState(false);
 
@@ -151,10 +151,10 @@ export function TreasuryGrowthChart({
     const buckets = new Map<
       string,
       {
-        approvedContributions: number;
-        pendingContributions: number;
-        myContributions: number;
-        loanOutflow: number;
+        approvedSavings: number;
+        pendingSavings: number;
+        mySavings: number;
+        qardHasanOutflow: number;
         repaid: number;
       }
     >();
@@ -162,10 +162,10 @@ export function TreasuryGrowthChart({
     const ensureBucket = (ym: string) => {
       if (!buckets.has(ym)) {
         buckets.set(ym, {
-          approvedContributions: 0,
-          pendingContributions: 0,
-          myContributions: 0,
-          loanOutflow: 0,
+          approvedSavings: 0,
+          pendingSavings: 0,
+          mySavings: 0,
+          qardHasanOutflow: 0,
           repaid: 0,
         });
       }
@@ -175,50 +175,50 @@ export function TreasuryGrowthChart({
     monthlySeries.forEach((pt) => {
       if (pt.month < effectiveStartYm) return;
       const b = ensureBucket(pt.month);
-      b.approvedContributions = pt.contributions;
-      b.loanOutflow = pt.disbursed;
+      b.approvedSavings = pt.savings;
+      b.qardHasanOutflow = pt.disbursed;
       b.repaid = pt.repaid;
     });
 
-    if (contributions.length > 0) {
-      const canRebuildCoopContributions = isReviewer || monthlySeries.length === 0;
+    if (savings.length > 0) {
+      const canRebuildCoopSavings = isReviewer || monthlySeries.length === 0;
       buckets.forEach((b) => {
-        if (canRebuildCoopContributions) {
-          b.approvedContributions = 0;
+        if (canRebuildCoopSavings) {
+          b.approvedSavings = 0;
         }
-        b.pendingContributions = 0;
-        b.myContributions = 0;
+        b.pendingSavings = 0;
+        b.mySavings = 0;
       });
-      contributions.forEach((c) => {
-        if (!isContributionOnOrAfterProjectStart(c, effectiveStartDate)) return;
+      savings.forEach((c) => {
+        if (!isSavingOnOrAfterProjectStart(c, effectiveStartDate)) return;
         const ym = c.billingMonth || c.submittedAt.slice(0, 7);
         const b = ensureBucket(ym);
         if (c.status === 'approved') {
-          if (canRebuildCoopContributions) {
-            b.approvedContributions = round2(b.approvedContributions + c.amount);
+          if (canRebuildCoopSavings) {
+            b.approvedSavings = round2(b.approvedSavings + c.amount);
           }
           if (c.userId === currentUserId) {
-            b.myContributions = round2(b.myContributions + c.amount);
+            b.mySavings = round2(b.mySavings + c.amount);
           }
         } else if (c.status === 'pending') {
-          b.pendingContributions = round2(b.pendingContributions + c.amount);
+          b.pendingSavings = round2(b.pendingSavings + c.amount);
         }
       });
     }
 
-    if (loans.length > 0) {
+    if (qardHasans.length > 0) {
       buckets.forEach((b) => {
-        b.loanOutflow = 0;
+        b.qardHasanOutflow = 0;
         b.repaid = 0;
       });
-      loans.forEach((l) => {
+      qardHasans.forEach((l) => {
         if (
           (l.status === 'active' || l.status === 'repaid') &&
-          isLoanOnOrAfterProjectStart(l, effectiveStartDate)
+          isQardHasanOnOrAfterProjectStart(l, effectiveStartDate)
         ) {
           const ym = (l.disbursedAt || l.approvedAt || l.requestedAt).slice(0, 7);
           const b = ensureBucket(ym);
-          b.loanOutflow = round2(b.loanOutflow + l.amount);
+          b.qardHasanOutflow = round2(b.qardHasanOutflow + l.amount);
         }
         l.installments.forEach((inst) => {
           if (
@@ -239,22 +239,22 @@ export function TreasuryGrowthChart({
 
     return sortedMonths.map((month) => {
       const b = buckets.get(month)!;
-      runningPool = round2(runningPool + b.approvedContributions);
-      runningTreasury = round2(runningTreasury + b.approvedContributions - b.loanOutflow + b.repaid);
+      runningPool = round2(runningPool + b.approvedSavings);
+      runningTreasury = round2(runningTreasury + b.approvedSavings - b.qardHasanOutflow + b.repaid);
 
       return {
         month,
         monthLabel: formatBillingMonth(month),
-        approvedContributions: round2(b.approvedContributions),
-        pendingContributions: round2(b.pendingContributions),
-        myContributions: round2(b.myContributions),
-        disbursed: round2(b.loanOutflow),
+        approvedSavings: round2(b.approvedSavings),
+        pendingSavings: round2(b.pendingSavings),
+        mySavings: round2(b.mySavings),
+        disbursed: round2(b.qardHasanOutflow),
         repaid: round2(b.repaid),
         cumulativePool: runningPool,
         treasuryBalance: runningTreasury,
       };
     });
-  }, [contributions, loans, monthlySeries, currentUserId, isReviewer, projectStartDate]);
+  }, [savings, qardHasans, monthlySeries, currentUserId, isReviewer, projectStartDate]);
 
   const visibleSeries = useMemo(() => {
     if (range === '6m') return fullSeries.slice(-6);
@@ -273,24 +273,24 @@ export function TreasuryGrowthChart({
     const endPoint = fullSeries[fullSeries.length - 1];
     const prevEndPoint = fullSeries.length > 1 ? fullSeries[fullSeries.length - 2] : undefined;
 
-    const latestMonthContrib = latestActive?.approvedContributions ?? 0;
-    const prevMonthContrib = previousActive?.approvedContributions ?? 0;
+    const latestMonthSaving = latestActive?.approvedSavings ?? 0;
+    const prevMonthSaving = previousActive?.approvedSavings ?? 0;
 
-    let contribDeltaPct: number | null = null;
-    if (previousActive && prevMonthContrib > 0) {
-      contribDeltaPct = Math.round(((latestMonthContrib - prevMonthContrib) / prevMonthContrib) * 100);
+    let savingDeltaPct: number | null = null;
+    if (previousActive && prevMonthSaving > 0) {
+      savingDeltaPct = Math.round(((latestMonthSaving - prevMonthSaving) / prevMonthSaving) * 100);
     }
 
     const totalPool = endPoint?.cumulativePool ?? 0;
     const latestTreasury = endPoint ? endPoint.treasuryBalance : centralBalance;
     const prevTreasury = prevEndPoint?.treasuryBalance ?? 0;
     const treasuryGrowthDelta = round2(latestTreasury - prevTreasury);
-    const memberTotal = round2(fullSeries.reduce((sum, pt) => sum + pt.myContributions, 0));
+    const memberTotal = round2(fullSeries.reduce((sum, pt) => sum + pt.mySavings, 0));
 
     return {
       latestMonthLabel: latestActive?.monthLabel || t('currentFallback'),
-      latestMonthContrib,
-      contribDeltaPct,
+      latestMonthSaving,
+      savingDeltaPct,
       totalPool,
       latestTreasury,
       treasuryGrowthDelta,
@@ -328,7 +328,7 @@ export function TreasuryGrowthChart({
             {(
               [
                 { id: 'combined', label: t('tabOverview') },
-                { id: 'contributions', label: t('tabContributions') },
+                { id: 'savings', label: t('tabSavings') },
                 { id: 'treasury', label: t('tabTreasuryGrowth') },
               ] as const
             ).map((tab) => {
@@ -427,13 +427,13 @@ export function TreasuryGrowthChart({
               {t('latestMonthLabel', { month: metrics.latestMonthLabel })}
             </div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
-              {formatMoney(metrics.latestMonthContrib, currency)}
+              {formatMoney(metrics.latestMonthSaving, currency)}
             </div>
             <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-              {metrics.contribDeltaPct !== null
+              {metrics.savingDeltaPct !== null
                 ? t('vsPriorMonth', {
-                    sign: metrics.contribDeltaPct >= 0 ? '+' : '',
-                    pct: metrics.contribDeltaPct,
+                    sign: metrics.savingDeltaPct >= 0 ? '+' : '',
+                    pct: metrics.savingDeltaPct,
                   })
                 : t('monthlyInflow')}
             </div>
@@ -475,13 +475,13 @@ export function TreasuryGrowthChart({
               {t('noTreasuryActivity')}
             </p>
           </div>
-          {onSubmitContribution && (
+          {onSubmitSaving && (
             <button
               type="button"
-              onClick={onSubmitContribution}
+              onClick={onSubmitSaving}
               className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98]"
             >
-              <span>{t('submitFirstContribution')}</span>
+              <span>{t('submitFirstSaving')}</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
@@ -499,7 +499,7 @@ export function TreasuryGrowthChart({
                   <stop offset="5%" stopColor={primaryStroke} stopOpacity={0.24} />
                   <stop offset="95%" stopColor={primaryStroke} stopOpacity={0.01} />
                 </linearGradient>
-                <linearGradient id="contribPoolAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id="savingPoolAreaGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#0f766e" stopOpacity={0.2} />
                   <stop offset="95%" stopColor="#6366f1" stopOpacity={0.01} />
                 </linearGradient>
@@ -548,15 +548,15 @@ export function TreasuryGrowthChart({
                   <Line
                     type="monotone"
                     dataKey="cumulativePool"
-                    name={t('seriesCumulativeContributions')}
+                    name={t('seriesCumulativeSavings')}
                     stroke="#6366f1"
                     strokeWidth={2}
                     dot={{ r: 3, fill: '#6366f1' }}
                     activeDot={{ r: 5 }}
                   />
                   <Bar
-                    dataKey="approvedContributions"
-                    name={t('seriesMonthlyContributions')}
+                    dataKey="approvedSavings"
+                    name={t('seriesMonthlySavings')}
                     fill={primaryBar}
                     radius={[4, 4, 0, 0]}
                     barSize={18}
@@ -571,24 +571,24 @@ export function TreasuryGrowthChart({
                 </>
               )}
 
-              {viewMode === 'contributions' && (
+              {viewMode === 'savings' && (
                 <>
                   <Bar
-                    dataKey="approvedContributions"
+                    dataKey="approvedSavings"
                     name={t('seriesPoolApprovedMonthly')}
                     fill={primaryStroke}
                     radius={[4, 4, 0, 0]}
                     barSize={20}
                   />
                   <Bar
-                    dataKey="myContributions"
+                    dataKey="mySavings"
                     name={t('seriesYourApprovedMonthly')}
                     fill="#6366f1"
                     radius={[4, 4, 0, 0]}
                     barSize={16}
                   />
                   <Bar
-                    dataKey="pendingContributions"
+                    dataKey="pendingSavings"
                     name={t('seriesPendingVerification')}
                     fill="#d97706"
                     radius={[4, 4, 0, 0]}
@@ -610,14 +610,14 @@ export function TreasuryGrowthChart({
                   <Area
                     type="monotone"
                     dataKey="cumulativePool"
-                    name={t('seriesCumulativeContributions')}
+                    name={t('seriesCumulativeSavings')}
                     stroke="#6366f1"
                     strokeWidth={2}
                     fill="url(#contribPoolAreaGrad)"
                   />
                   <Bar
                     dataKey="disbursed"
-                    name={t('seriesLoansDisbursed')}
+                    name={t('seriesQardHasansDisbursed')}
                     fill="#d97706"
                     radius={[4, 4, 0, 0]}
                     barSize={14}

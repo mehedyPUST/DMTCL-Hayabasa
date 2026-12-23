@@ -45,19 +45,19 @@ import type {
   DashboardSectionId,
   FundConfig,
   HalalProject,
-  LoanRequest,
-  MonthlyContributionRateEntry,
+  QardHasanRequest,
+  MonthlySavingRateEntry,
   PublicUser,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { subscribeRealtimeEvents } from '../../utils/realtimeClient.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import {
-  computeContributionRateReviewStatus,
+  computeSavingRateReviewStatus,
   isValidYearMonth,
-  normalizeContributionScheduleEntries,
-  resolveContributionReviewIntervalMonths,
-  resolveMonthlyContributionTarget,
+  normalizeSavingScheduleEntries,
+  resolveSavingReviewIntervalMonths,
+  resolveMonthlySavingTarget,
   shiftYearMonth,
 } from '../../utils/contributionSchedule.ts';
 import {
@@ -94,7 +94,7 @@ interface AdminSiteSettingsViewProps {
   overview: DashboardOverview | null;
   config: FundConfig | null;
   user: PublicUser;
-  loans?: LoanRequest[];
+  qardHasans?: QardHasanRequest[];
   projects: HalalProject[];
   loading: boolean;
   workspace: WorkspaceSessionInfo;
@@ -103,7 +103,7 @@ interface AdminSiteSettingsViewProps {
   onDisconnectGoogle: () => Promise<void>;
   onRefresh: () => Promise<void>;
   onNavigateSection?: (section: DashboardSectionId) => void;
-  requestedTab?: { tab: SettingsTabId; focus?: 'monthly-contribution'; key: number } | null;
+  requestedTab?: { tab: SettingsTabId; focus?: 'monthly-savings'; key: number } | null;
 }
 
 type SettingsModalState =
@@ -146,7 +146,7 @@ export function AdminSiteSettingsView({
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>('policy');
   const [activePolicyAnchor, setActivePolicyAnchor] = useState<
-    'identity' | 'contributions' | 'lending' | 'central'
+    'identity' | 'savings' | 'lending' | 'central'
   >('identity');
   const identityGroupRef = useRef<HTMLDivElement | null>(null);
   const monthlyGroupRef = useRef<HTMLDivElement | null>(null);
@@ -155,12 +155,12 @@ export function AdminSiteSettingsView({
   const monthlyRateInputRef = useRef<HTMLInputElement | null>(null);
 
   const scrollToPolicyAnchor = useCallback(
-    (anchor: 'identity' | 'contributions' | 'lending' | 'central') => {
+    (anchor: 'identity' | 'savings' | 'lending' | 'central') => {
       setActivePolicyAnchor(anchor);
       setActiveTab('policy');
       const refMap = {
         identity: identityGroupRef,
-        contributions: monthlyGroupRef,
+        savings: monthlyGroupRef,
         lending: lendingGroupRef,
         central: centralGroupRef,
       };
@@ -174,8 +174,8 @@ export function AdminSiteSettingsView({
   useEffect(() => {
     if (requestedTab?.tab) {
       setActiveTab(requestedTab.tab === 'faqs' ? 'charter' : requestedTab.tab);
-      if (requestedTab.tab === 'policy' && requestedTab.focus === 'monthly-contribution') {
-        setActivePolicyAnchor('contributions');
+      if (requestedTab.tab === 'policy' && requestedTab.focus === 'monthly-savings') {
+        setActivePolicyAnchor('savings');
         const timer = window.setTimeout(() => {
           monthlyGroupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           monthlyRateInputRef.current?.focus();
@@ -200,33 +200,33 @@ export function AdminSiteSettingsView({
   );
   const currentMonthYm = useMemo(() => getDhakaCurrentYearMonth().monthKey, []);
   const nextMonthYm = useMemo(() => shiftYearMonth(currentMonthYm, 1), [currentMonthYm]);
-  const [monthlyContributionAmount, setMonthlyContributionAmount] = useState(
-    String(config?.monthlyContributionAmount ?? 3000)
+  const [monthlySavingAmount, setMonthlySavingAmount] = useState(
+    String(config?.monthlySavingAmount ?? 3000)
   );
-  const [monthlyContributionEffectiveMonth, setMonthlyContributionEffectiveMonth] = useState(
+  const [monthlySavingEffectiveMonth, setMonthlySavingEffectiveMonth] = useState(
     () => getDhakaCurrentYearMonth().monthKey
   );
-  const [monthlyContributionSchedule, setMonthlyContributionSchedule] = useState<
-    MonthlyContributionRateEntry[]
-  >(() => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule));
-  const [contributionReviewIntervalMonths, setContributionReviewIntervalMonths] = useState(
-    String(resolveContributionReviewIntervalMonths(config))
+  const [monthlySavingSchedule, setMonthlySavingSchedule] = useState<
+    MonthlySavingRateEntry[]
+  >(() => normalizeSavingScheduleEntries(config?.monthlySavingSchedule));
+  const [savingReviewIntervalMonths, setSavingReviewIntervalMonths] = useState(
+    String(resolveSavingReviewIntervalMonths(config))
   );
   const [reviewDecisionMode, setReviewDecisionMode] = useState<'kept' | 'changed'>('kept');
   const [reviewDraftAmount, setReviewDraftAmount] = useState(
-    String(config?.monthlyContributionAmount ?? 3000)
+    String(config?.monthlySavingAmount ?? 3000)
   );
   const [reviewDraftEffectiveMonth, setReviewDraftEffectiveMonth] = useState(
     () => getDhakaCurrentYearMonth().monthKey
   );
   const [reviewDraftNote, setReviewDraftNote] = useState('');
   const [reviewNotifyMembers, setReviewNotifyMembers] = useState(true);
-  const [maxLoanAmount, setMaxLoanAmount] = useState(String(config?.maxLoanAmount ?? 50000));
+  const [maxQardHasanAmount, setMaxQardHasanAmount] = useState(String(config?.maxQardHasanAmount ?? 50000));
   const [maxInstallmentMonths, setMaxInstallmentMonths] = useState(
     String(config?.maxInstallmentMonths ?? 10)
   );
-  const [loanSavingsCapPct, setLoanSavingsCapPct] = useState(
-    String(config?.loanSavingsCapPct ?? 75)
+  const [qardHasanSavingsCapPct, setQardHasanSavingsCapPct] = useState(
+    String(config?.qardHasanSavingsCapPct ?? 75)
   );
   const [maxMembersCap, setMaxMembersCap] = useState(String(config?.maxMembersCap ?? 20));
   const [monthlyDueDay, setMonthlyDueDay] = useState(String(config?.monthlyDueDay ?? 10));
@@ -282,21 +282,21 @@ export function AdminSiteSettingsView({
 
   const syncFormFromConfig = useCallback((cfg: FundConfig) => {
     const activeYm = getDhakaCurrentYearMonth().monthKey;
-    const resolvedCurrentRate = resolveMonthlyContributionTarget(cfg, activeYm);
+    const resolvedCurrentRate = resolveMonthlySavingTarget(cfg, activeYm);
     setFundName(cfg.fundName || tRef.current('defaultFundName'));
     setCurrency(cfg.currency);
     setProjectStartDate(resolveProjectStartDate(cfg));
     setMaturityDate(cfg.maturityDate);
     setMembershipIntakeDeadline(cfg.membershipIntakeDeadline || '2027-07-31');
-    setMonthlyContributionAmount(String(resolvedCurrentRate));
-    setMonthlyContributionEffectiveMonth(activeYm);
-    setMonthlyContributionSchedule(normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule));
-    setContributionReviewIntervalMonths(String(resolveContributionReviewIntervalMonths(cfg)));
+    setMonthlySavingAmount(String(resolvedCurrentRate));
+    setMonthlySavingEffectiveMonth(activeYm);
+    setMonthlySavingSchedule(normalizeSavingScheduleEntries(cfg.monthlySavingSchedule));
+    setSavingReviewIntervalMonths(String(resolveSavingReviewIntervalMonths(cfg)));
     setReviewDraftAmount(String(resolvedCurrentRate));
     setReviewDraftEffectiveMonth(activeYm);
-    setMaxLoanAmount(String(cfg.maxLoanAmount));
+    setMaxQardHasanAmount(String(cfg.maxQardHasanAmount));
     setMaxInstallmentMonths(String(cfg.maxInstallmentMonths));
-    setLoanSavingsCapPct(String(cfg.loanSavingsCapPct ?? 75));
+    setQardHasanSavingsCapPct(String(cfg.qardHasanSavingsCapPct ?? 75));
     setMaxMembersCap(String(cfg.maxMembersCap ?? 20));
     setMonthlyDueDay(String(cfg.monthlyDueDay ?? 10));
     setRegistrationFeeAmount(String(cfg.registrationFeeAmount ?? 200));
@@ -431,27 +431,27 @@ export function AdminSiteSettingsView({
   }, [isAdmin, queryClient]);
 
   const savedScheduleNormalized = useMemo(
-    () => normalizeContributionScheduleEntries(config?.monthlyContributionSchedule),
-    [config?.monthlyContributionSchedule]
+    () => normalizeSavingScheduleEntries(config?.monthlySavingSchedule),
+    [config?.monthlySavingSchedule]
   );
 
   const isDirty = useMemo(() => {
     if (!config) return false;
-    const savedActiveRate = resolveMonthlyContributionTarget(config, currentMonthYm);
+    const savedActiveRate = resolveMonthlySavingTarget(config, currentMonthYm);
     const scheduleChanged =
-      JSON.stringify(monthlyContributionSchedule) !== JSON.stringify(savedScheduleNormalized);
+      JSON.stringify(monthlySavingSchedule) !== JSON.stringify(savedScheduleNormalized);
     return (
       fundName.trim() !== (config.fundName || '').trim() ||
       currency !== config.currency ||
       projectStartDate !== resolveProjectStartDate(config) ||
       maturityDate !== config.maturityDate ||
       membershipIntakeDeadline !== (config.membershipIntakeDeadline || '2027-07-31') ||
-      Number(monthlyContributionAmount) !== savedActiveRate ||
+      Number(monthlySavingAmount) !== savedActiveRate ||
       scheduleChanged ||
-      Number(contributionReviewIntervalMonths) !== resolveContributionReviewIntervalMonths(config) ||
-      Number(maxLoanAmount) !== config.maxLoanAmount ||
+      Number(savingReviewIntervalMonths) !== resolveSavingReviewIntervalMonths(config) ||
+      Number(maxQardHasanAmount) !== config.maxQardHasanAmount ||
       Number(maxInstallmentMonths) !== config.maxInstallmentMonths ||
-      Number(loanSavingsCapPct) !== (config.loanSavingsCapPct ?? 75) ||
+      Number(qardHasanSavingsCapPct) !== (config.qardHasanSavingsCapPct ?? 75) ||
       Number(maxMembersCap) !== (config.maxMembersCap ?? 20) ||
       Number(monthlyDueDay) !== (config.monthlyDueDay ?? 10) ||
       Number(registrationFeeAmount) !== (config.registrationFeeAmount ?? 200) ||
@@ -469,13 +469,13 @@ export function AdminSiteSettingsView({
     projectStartDate,
     maturityDate,
     membershipIntakeDeadline,
-    monthlyContributionAmount,
-    monthlyContributionSchedule,
+    monthlySavingAmount,
+    monthlySavingSchedule,
     savedScheduleNormalized,
-    contributionReviewIntervalMonths,
-    maxLoanAmount,
+    savingReviewIntervalMonths,
+    maxQardHasanAmount,
     maxInstallmentMonths,
-    loanSavingsCapPct,
+    qardHasanSavingsCapPct,
     maxMembersCap,
     monthlyDueDay,
     registrationFeeAmount,
@@ -547,7 +547,7 @@ export function AdminSiteSettingsView({
       return;
     }
 
-    const nextMonthlyNum = Number(monthlyContributionAmount);
+    const nextMonthlyNum = Number(monthlySavingAmount);
     if (!Number.isFinite(nextMonthlyNum) || nextMonthlyNum < 100) {
       setModal({
         mode: 'notice',
@@ -558,7 +558,7 @@ export function AdminSiteSettingsView({
       return;
     }
 
-    const reviewIntervalNum = Math.floor(Number(contributionReviewIntervalMonths));
+    const reviewIntervalNum = Math.floor(Number(savingReviewIntervalMonths));
     if (!Number.isInteger(reviewIntervalNum) || reviewIntervalNum < 1 || reviewIntervalNum > 24) {
       setModal({
         mode: 'notice',
@@ -569,11 +569,11 @@ export function AdminSiteSettingsView({
       return;
     }
 
-    const effectiveYmClean = isValidYearMonth(monthlyContributionEffectiveMonth)
-      ? monthlyContributionEffectiveMonth.trim()
+    const effectiveYmClean = isValidYearMonth(monthlySavingEffectiveMonth)
+      ? monthlySavingEffectiveMonth.trim()
       : currentMonthYm;
     const savedRateAtCurrent = config
-      ? resolveMonthlyContributionTarget(config, currentMonthYm)
+      ? resolveMonthlySavingTarget(config, currentMonthYm)
       : 3000;
     const rateWasEdited = nextMonthlyNum !== savedRateAtCurrent;
 
@@ -587,10 +587,10 @@ export function AdminSiteSettingsView({
         {
           label: t('detailCurrencyTarget'),
           value: rateWasEdited
-            ? `${monthlyContributionAmount} ${currency} (${t('effectiveFromBadge', {
+            ? `${monthlySavingAmount} ${currency} (${t('effectiveFromBadge', {
                 month: formatBillingMonth(effectiveYmClean),
               })})`
-            : `${monthlyContributionAmount} ${currency}`,
+            : `${monthlySavingAmount} ${currency}`,
         },
         ...(rateWasEdited
           ? [
@@ -603,9 +603,9 @@ export function AdminSiteSettingsView({
             ]
           : []),
         {
-          label: t('detailMaxLoanCap'),
-          value: t('maxLoanMonthsValue', {
-            amount: maxLoanAmount,
+          label: t('detailMaxQardHasanCap'),
+          value: t('maxQardHasanMonthsValue', {
+            amount: maxQardHasanAmount,
             currency,
             months: maxInstallmentMonths,
           }),
@@ -644,15 +644,15 @@ export function AdminSiteSettingsView({
           projectStartDate,
           maturityDate,
           membershipIntakeDeadline,
-          monthlyContributionAmount: nextMonthlyNum,
+          monthlySavingAmount: nextMonthlyNum,
           ...(rateWasEdited
-            ? { monthlyContributionEffectiveMonth: effectiveYmClean }
+            ? { monthlySavingEffectiveMonth: effectiveYmClean }
             : {}),
-          monthlyContributionSchedule,
-          contributionReviewIntervalMonths: reviewIntervalNum,
-          maxLoanAmount: Number(maxLoanAmount),
+          monthlySavingSchedule,
+          savingReviewIntervalMonths: reviewIntervalNum,
+          maxQardHasanAmount: Number(maxQardHasanAmount),
           maxInstallmentMonths: Number(maxInstallmentMonths),
-          loanSavingsCapPct: Number(loanSavingsCapPct),
+          qardHasanSavingsCapPct: Number(qardHasanSavingsCapPct),
           maxMembersCap: Number(maxMembersCap),
           monthlyDueDay: Number(monthlyDueDay),
           registrationFeeAmount: Number(registrationFeeAmount),
@@ -677,7 +677,7 @@ export function AdminSiteSettingsView({
   }
 
   const rateReviewStatus = useMemo(
-    () => computeContributionRateReviewStatus(config),
+    () => computeSavingRateReviewStatus(config),
     [config]
   );
 
@@ -701,7 +701,7 @@ export function AdminSiteSettingsView({
         return;
       }
       const baselineAtEffective = config
-        ? resolveMonthlyContributionTarget(config, effYmClean)
+        ? resolveMonthlySavingTarget(config, effYmClean)
         : activeRate;
       if (Math.round(nextAmt * 100) / 100 === baselineAtEffective) {
         setModal({
@@ -753,7 +753,7 @@ export function AdminSiteSettingsView({
         ],
         confirmLabel: t('rateReviewConfirmBtn'),
         run: async () => {
-          await api.recordContributionRateReview({
+          await api.recordSavingRateReview({
             decision: 'changed',
             cycleMonth: targetCycleMonth,
             newAmount: nextAmt,
@@ -810,7 +810,7 @@ export function AdminSiteSettingsView({
       ],
       confirmLabel: t('rateReviewConfirmBtn'),
       run: async () => {
-        await api.recordContributionRateReview({
+        await api.recordSavingRateReview({
           decision: 'kept',
           cycleMonth: targetCycleMonth,
           note: cleanNote,
@@ -830,7 +830,7 @@ export function AdminSiteSettingsView({
     });
   }
 
-  function downloadCsvReport(type: 'contributions' | 'loans' | 'members' | 'audit') {
+  function downloadCsvReport(type: 'savings' | 'qardHasans' | 'members' | 'audit') {
     window.location.assign(api.getCsvReportExportUrl(type));
   }
 
@@ -1046,7 +1046,7 @@ export function AdminSiteSettingsView({
 
   const policyAnchors = [
     { id: 'identity' as const, label: t('group1Title') },
-    { id: 'contributions' as const, label: t('group2Title') },
+    { id: 'savings' as const, label: t('group2Title') },
     { id: 'lending' as const, label: t('group3Title') },
     { id: 'central' as const, label: t('centralAccountGroupTitle') },
   ];
@@ -1059,15 +1059,15 @@ export function AdminSiteSettingsView({
   const surfaceCardCls =
     'rounded-2xl border border-slate-200/85 dark:border-[#163948] bg-white dark:bg-[#02232d] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-18px_rgba(15,23,42,0.16)] dark:shadow-[0_10px_28px_-16px_rgba(0,0,0,0.45)]';
 
-  const parsedMonthlyPreview = Number(monthlyContributionAmount);
-  const parsedMaxLoanPreview = Number(maxLoanAmount);
+  const parsedMonthlyPreview = Number(monthlySavingAmount);
+  const parsedMaxQardHasanPreview = Number(maxQardHasanAmount);
   const snapshotMonthly =
     Number.isFinite(parsedMonthlyPreview) && parsedMonthlyPreview > 0
       ? formatMoney(parsedMonthlyPreview, currency)
       : '—';
-  const snapshotMaxLoan =
-    Number.isFinite(parsedMaxLoanPreview) && parsedMaxLoanPreview > 0
-      ? formatMoney(parsedMaxLoanPreview, currency)
+  const snapshotMaxQardHasan =
+    Number.isFinite(parsedMaxQardHasanPreview) && parsedMaxQardHasanPreview > 0
+      ? formatMoney(parsedMaxQardHasanPreview, currency)
       : '—';
 
   return (
@@ -1319,10 +1319,10 @@ export function AdminSiteSettingsView({
                           </div>
                           <div className="sm:pl-6 space-y-0.5 min-w-0">
                             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                              {t('labelMaxLoanCap', { currency })}
+                              {t('labelMaxQardHasanCap', { currency })}
                             </div>
                             <div className="font-mono tabular-nums text-base font-bold text-slate-900 dark:text-white truncate">
-                              {snapshotMaxLoan}
+                              {snapshotMaxQardHasan}
                             </div>
                           </div>
                           <div className="sm:pl-6 space-y-0.5 min-w-0">
@@ -1527,8 +1527,8 @@ export function AdminSiteSettingsView({
                                   type="number"
                                   min={100}
                                   required
-                                  value={monthlyContributionAmount}
-                                  onChange={(e) => setMonthlyContributionAmount(e.target.value)}
+                                  value={monthlySavingAmount}
+                                  onChange={(e) => setMonthlySavingAmount(e.target.value)}
                                   className={inputMonoCls}
                                 />
                               </div>
@@ -1541,9 +1541,9 @@ export function AdminSiteSettingsView({
                                   <div className="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-[#01141C] border border-slate-200/80 dark:border-[#163948]">
                                     <button
                                       type="button"
-                                      onClick={() => setMonthlyContributionEffectiveMonth(currentMonthYm)}
+                                      onClick={() => setMonthlySavingEffectiveMonth(currentMonthYm)}
                                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                                        monthlyContributionEffectiveMonth === currentMonthYm
+                                        monthlySavingEffectiveMonth === currentMonthYm
                                           ? 'bg-white dark:bg-[#02232d] text-emerald-700 dark:text-emerald-300 shadow-xs'
                                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                                       }`}
@@ -1552,9 +1552,9 @@ export function AdminSiteSettingsView({
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => setMonthlyContributionEffectiveMonth(nextMonthYm)}
+                                      onClick={() => setMonthlySavingEffectiveMonth(nextMonthYm)}
                                       className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                                        monthlyContributionEffectiveMonth === nextMonthYm
+                                        monthlySavingEffectiveMonth === nextMonthYm
                                           ? 'bg-white dark:bg-[#02232d] text-emerald-700 dark:text-emerald-300 shadow-xs'
                                           : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                                       }`}
@@ -1565,8 +1565,8 @@ export function AdminSiteSettingsView({
                                 </div>
                                 <input
                                   type="month"
-                                  value={monthlyContributionEffectiveMonth}
-                                  onChange={(e) => setMonthlyContributionEffectiveMonth(e.target.value)}
+                                  value={monthlySavingEffectiveMonth}
+                                  onChange={(e) => setMonthlySavingEffectiveMonth(e.target.value)}
                                   aria-label={t('labelEffectiveFromMonth')}
                                   className={inputMonoCls}
                                 />
@@ -1592,9 +1592,9 @@ export function AdminSiteSettingsView({
                                   min={1}
                                   max={24}
                                   required
-                                  value={contributionReviewIntervalMonths}
+                                  value={savingReviewIntervalMonths}
                                   onChange={(e) =>
-                                    setContributionReviewIntervalMonths(e.target.value)
+                                    setSavingReviewIntervalMonths(e.target.value)
                                   }
                                   className={inputMonoCls}
                                 />
@@ -1604,15 +1604,15 @@ export function AdminSiteSettingsView({
                             {/* Non-retroactive protection notice + Schedule history */}
                             {(() => {
                               const activeSavedRate = config
-                                ? resolveMonthlyContributionTarget(config, currentMonthYm)
+                                ? resolveMonthlySavingTarget(config, currentMonthYm)
                                 : 3000;
-                              const typedRateNum = Number(monthlyContributionAmount);
+                              const typedRateNum = Number(monthlySavingAmount);
                               const hasRateDraft =
                                 Number.isFinite(typedRateNum) &&
                                 typedRateNum > 0 &&
                                 typedRateNum !== activeSavedRate;
-                              const effYm = isValidYearMonth(monthlyContributionEffectiveMonth)
-                                ? monthlyContributionEffectiveMonth
+                              const effYm = isValidYearMonth(monthlySavingEffectiveMonth)
+                                ? monthlySavingEffectiveMonth
                                 : currentMonthYm;
                               return (
                                 <div className="rounded-xl bg-slate-50/90 dark:bg-[#01141C]/80 border border-slate-200/75 dark:border-[#163948] p-4 space-y-3 text-xs">
@@ -1640,17 +1640,17 @@ export function AdminSiteSettingsView({
                                     </div>
                                   </div>
 
-                                  {monthlyContributionSchedule.length > 0 && (
+                                  {monthlySavingSchedule.length > 0 && (
                                     <div className="pt-3 border-t border-slate-200/75 dark:border-[#163948] space-y-1.5">
                                       <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                                         {t('rateScheduleHeading')}
                                       </div>
                                       <div className="divide-y divide-slate-200/60 dark:divide-[#163948]/80">
-                                        {monthlyContributionSchedule.map((entry, idx) => {
+                                        {monthlySavingSchedule.map((entry, idx) => {
                                           const isFuture = entry.effectiveFromMonth > currentMonthYm;
                                           const isCurrentActive =
                                             !isFuture &&
-                                            !monthlyContributionSchedule.some(
+                                            !monthlySavingSchedule.some(
                                               (other) =>
                                                 other.effectiveFromMonth > entry.effectiveFromMonth &&
                                                 other.effectiveFromMonth <= currentMonthYm
@@ -1690,25 +1690,25 @@ export function AdminSiteSettingsView({
                                                   {statusText}
                                                 </span>
                                               </div>
-                                              {monthlyContributionSchedule.length > 1 && idx > 0 && (
+                                              {monthlySavingSchedule.length > 1 && idx > 0 && (
                                                 <button
                                                   type="button"
                                                   onClick={() => {
-                                                    const remaining = monthlyContributionSchedule.filter(
+                                                    const remaining = monthlySavingSchedule.filter(
                                                       (item) =>
                                                         item.effectiveFromMonth !==
                                                         entry.effectiveFromMonth
                                                     );
-                                                    setMonthlyContributionSchedule(remaining);
-                                                    const nextActive = resolveMonthlyContributionTarget(
+                                                    setMonthlySavingSchedule(remaining);
+                                                    const nextActive = resolveMonthlySavingTarget(
                                                       {
-                                                        monthlyContributionAmount:
+                                                        monthlySavingAmount:
                                                           remaining[0]?.amount ?? activeSavedRate,
-                                                        monthlyContributionSchedule: remaining,
+                                                        monthlySavingSchedule: remaining,
                                                       },
                                                       currentMonthYm
                                                     );
-                                                    setMonthlyContributionAmount(String(nextActive));
+                                                    setMonthlySavingAmount(String(nextActive));
                                                   }}
                                                   className="text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer whitespace-nowrap"
                                                 >
@@ -1987,14 +1987,14 @@ export function AdminSiteSettingsView({
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                               <div>
                                 <label className={labelCls}>
-                                  {t('labelMaxLoanCap', { currency: ccy })}
+                                  {t('labelMaxQardHasanCap', { currency: ccy })}
                                 </label>
                                 <input
                                   type="number"
                                   min={500}
                                   required
-                                  value={maxLoanAmount}
-                                  onChange={(e) => setMaxLoanAmount(e.target.value)}
+                                  value={maxQardHasanAmount}
+                                  onChange={(e) => setMaxQardHasanAmount(e.target.value)}
                                   className={inputMonoCls}
                                 />
                               </div>
@@ -2013,14 +2013,14 @@ export function AdminSiteSettingsView({
                               </div>
 
                               <div>
-                                <label className={labelCls}>{t('labelLoanSavingsCapPct')}</label>
+                                <label className={labelCls}>{t('labelQardHasanSavingsCapPct')}</label>
                                 <input
                                   type="number"
                                   min={0}
                                   max={100}
                                   required
-                                  value={loanSavingsCapPct}
-                                  onChange={(e) => setLoanSavingsCapPct(e.target.value)}
+                                  value={qardHasanSavingsCapPct}
+                                  onChange={(e) => setQardHasanSavingsCapPct(e.target.value)}
                                   className={inputMonoCls}
                                 />
                               </div>
@@ -2629,8 +2629,8 @@ export function AdminSiteSettingsView({
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                         {(
                           [
-                            { id: 'contributions', label: t('csvContributions') },
-                            { id: 'loans', label: t('csvLoans') },
+                            { id: 'savings', label: t('csvSavings') },
+                            { id: 'qardHasans', label: t('csvQardHasans') },
                             { id: 'members', label: t('csvMembers') },
                             { id: 'audit', label: t('csvAudit') },
                           ] as const
@@ -2802,8 +2802,8 @@ export function AdminSiteSettingsView({
                           )}
                           <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 pt-0.5">
                             {t('storageTotals', {
-                              savings: systemStatus.totals.contributionsCount,
-                              loans: systemStatus.totals.loansCount,
+                              savings: systemStatus.totals.savingsCount,
+                              qardHasans: systemStatus.totals.qardHasansCount,
                               audits: systemStatus.totals.auditLogsCount,
                             })}
                           </div>

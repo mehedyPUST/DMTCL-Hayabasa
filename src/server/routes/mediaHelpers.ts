@@ -124,11 +124,11 @@ export function collectVaultMediaUrls(state: DatabaseState): {
     }
   }
 
-  for (const c of state.contributions || []) {
+  for (const c of state.savings || []) {
     add(c.receiptPhotoUrl);
   }
 
-  for (const l of state.loans || []) {
+  for (const l of state.qardHasans || []) {
     add(l.accountsDisbursement?.receiptPhotoUrl);
     for (const inst of l.installments || []) {
       add(inst.receiptPhotoUrl);

@@ -17,20 +17,20 @@ import type {
   DashboardSectionId,
   FundConfig,
   InstallmentItem,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../../types/cooperative.ts';
 import { formatMoney, formatShortDate, getDhakaTodayYmd } from '../../utils/format.ts';
 import { MotionCard } from '../layout/MotionCard.tsx';
 
 interface RepaymentScheduleProps {
-  loans: LoanRequest[];
+  qardHasans: QardHasanRequest[];
   config: FundConfig | null;
   user: PublicUser;
   loading?: boolean;
   isCommitteeStaff?: boolean;
   onNavigate?: (section: DashboardSectionId) => void;
-  onOpenLoanModal?: () => void;
+  onOpenQardHasanModal?: () => void;
   hideFooterLink?: boolean;
 }
 
@@ -79,55 +79,55 @@ function describeDueTiming(
 }
 
 export function RepaymentSchedule({
-  loans,
+  qardHasans,
   config,
   user,
   loading = false,
   isCommitteeStaff = false,
   onNavigate,
-  onOpenLoanModal,
+  onOpenQardHasanModal,
   hideFooterLink = false,
 }: RepaymentScheduleProps) {
-  const t = useTranslations('Loans.schedule');
+  const t = useTranslations('QardHasans.schedule');
   const ccy = config?.currency || 'BDT';
   const isStaff = user.role === 'admin' || isCommitteeStaff;
 
   const [scope, setScope] = useState<'mine' | 'all'>('mine');
   const [viewFilter, setViewFilter] = useState<'upcoming' | 'all'>('upcoming');
-  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
+  const [selectedQardHasanId, setSelectedQardHasanId] = useState<string | null>(null);
 
-  const myActiveLoans = useMemo(
+  const myActiveQardHasans = useMemo(
     () =>
-      loans.filter(
+      qardHasans.filter(
         (l) =>
           (l.borrowerId === user.id ||
             (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
           (l.status === 'active' || l.status === 'approved_pending_disbursement')
       ),
-    [loans, user.id, user.memberCode]
+    [qardHasans, user.id, user.memberCode]
   );
 
-  const allActiveLoans = useMemo(
+  const allActiveQardHasans = useMemo(
     () =>
-      loans.filter(
+      qardHasans.filter(
         (l) => l.status === 'active' || l.status === 'approved_pending_disbursement'
       ),
-    [loans]
+    [qardHasans]
   );
 
-  const scopedLoans = scope === 'all' && isStaff ? allActiveLoans : myActiveLoans;
-  const activeLoan =
-    scopedLoans.find((l) => l.id === selectedLoanId) || scopedLoans[0] || null;
+  const scopedQardHasans = scope === 'all' && isStaff ? allActiveQardHasans : myActiveQardHasans;
+  const activeQardHasan =
+    scopedQardHasans.find((l) => l.id === selectedQardHasanId) || scopedQardHasans[0] || null;
 
   const myRepaidCount = useMemo(
     () =>
-      loans.filter(
+      qardHasans.filter(
         (l) =>
           (l.borrowerId === user.id ||
             (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
           l.status === 'repaid'
       ).length,
-    [loans, user.id, user.memberCode]
+    [qardHasans, user.id, user.memberCode]
   );
 
   if (loading) {
@@ -151,24 +151,24 @@ export function RepaymentSchedule({
     );
   }
 
-  const paidCount = activeLoan
-    ? activeLoan.installments.filter((i) => i.status === 'paid').length
+  const paidCount = activeQardHasan
+    ? activeQardHasan.installments.filter((i) => i.status === 'paid').length
     : 0;
-  const totalCount = activeLoan ? activeLoan.installments.length : 0;
+  const totalCount = activeQardHasan ? activeQardHasan.installments.length : 0;
   const paidPct =
-    activeLoan && activeLoan.amount > 0
-      ? Math.min(100, Math.round((activeLoan.totalRepaid / activeLoan.amount) * 100))
+    activeQardHasan && activeQardHasan.amount > 0
+      ? Math.min(100, Math.round((activeQardHasan.totalRepaid / activeQardHasan.amount) * 100))
       : 0;
 
-  const nextDueInstallment = activeLoan
-    ? activeLoan.installments.find((i) => i.status !== 'paid') || null
+  const nextDueInstallment = activeQardHasan
+    ? activeQardHasan.installments.find((i) => i.status !== 'paid') || null
     : null;
   const nextDueTiming = nextDueInstallment ? describeDueTiming(nextDueInstallment, t) : null;
 
-  const visibleInstallments = activeLoan
+  const visibleInstallments = activeQardHasan
     ? viewFilter === 'upcoming'
-      ? activeLoan.installments.filter((i) => i.status !== 'paid')
-      : activeLoan.installments
+      ? activeQardHasan.installments.filter((i) => i.status !== 'paid')
+      : activeQardHasan.installments
     : [];
 
   return (
@@ -192,12 +192,12 @@ export function RepaymentSchedule({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isStaff && allActiveLoans.length > 0 && (
+            {isStaff && allActiveQardHasans.length > 0 && (
               <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75">
                 {(
                   [
-                    { id: 'mine', label: t('myLoan') },
-                    { id: 'all', label: t('allActive', { count: allActiveLoans.length }) },
+                    { id: 'mine', label: t('myQardHasan') },
+                    { id: 'all', label: t('allActive', { count: allActiveQardHasans.length }) },
                   ] as const
                 ).map((tab) => {
                   const active = scope === tab.id;
@@ -207,7 +207,7 @@ export function RepaymentSchedule({
                       type="button"
                       onClick={() => {
                         setScope(tab.id);
-                        setSelectedLoanId(null);
+                        setSelectedQardHasanId(null);
                       }}
                       className={`relative px-2.5 py-1 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                         active
@@ -230,7 +230,7 @@ export function RepaymentSchedule({
               </div>
             )}
 
-            {activeLoan && (
+            {activeQardHasan && (
               <div className="inline-flex items-center p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/75 dark:border-slate-700/75">
                 {(
                   [
@@ -268,15 +268,15 @@ export function RepaymentSchedule({
         </div>
 
         {/* Selector when viewing All Active Loans as staff */}
-        {scope === 'all' && isStaff && scopedLoans.length > 1 && activeLoan && (
+        {scope === 'all' && isStaff && scopedQardHasans.length > 1 && activeQardHasan && (
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-subtle">
-            {scopedLoans.map((l) => (
+            {scopedQardHasans.map((l) => (
               <button
                 key={l.id}
                 type="button"
-                onClick={() => setSelectedLoanId(l.id)}
+                onClick={() => setSelectedQardHasanId(l.id)}
                 className={`px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  activeLoan.id === l.id
+                  activeQardHasan.id === l.id
                     ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
                     : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                 }`}
@@ -287,7 +287,7 @@ export function RepaymentSchedule({
           </div>
         )}
 
-        {!activeLoan ? (
+        {!activeQardHasan ? (
           <div className="rounded-xl bg-slate-50/75 dark:bg-slate-950/45 p-5 text-center space-y-3">
             <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
               <ShieldCheck className="w-5 h-5" aria-hidden="true" />
@@ -305,13 +305,13 @@ export function RepaymentSchedule({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              {onOpenLoanModal && (
+              {onOpenQardHasanModal && (
                 <button
                   type="button"
-                  onClick={onOpenLoanModal}
+                  onClick={onOpenQardHasanModal}
                   className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 active:scale-[0.98] cursor-pointer transition-all"
                 >
-                  {t('requestLoan')}
+                  {t('requestQardHasan')}
                 </button>
               )}
               {!hideFooterLink && onNavigate && (
@@ -333,25 +333,25 @@ export function RepaymentSchedule({
                 <div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
                     <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                      {activeLoan.id}
+                      {activeQardHasan.id}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{activeLoan.borrowerName}</span>
+                    <span>{activeQardHasan.borrowerName}</span>
                     <span aria-hidden="true">·</span>
                     <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                      {activeLoan.status === 'approved_pending_disbursement'
+                      {activeQardHasan.status === 'approved_pending_disbursement'
                         ? t('approvedAwaiting')
                         : t('activeRepayment')}
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-2">
                     <span className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                      {formatMoney(activeLoan.remainingBalance, ccy)}
+                      {formatMoney(activeQardHasan.remainingBalance, ccy)}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
                       {t('remainingOf')}{' '}
                       <span className="font-mono tabular-nums font-medium text-slate-700 dark:text-slate-300">
-                        {formatMoney(activeLoan.amount, ccy)}
+                        {formatMoney(activeQardHasan.amount, ccy)}
                       </span>
                     </span>
                   </div>
@@ -360,7 +360,7 @@ export function RepaymentSchedule({
                 <div className="text-right">
                   <div className="text-xs text-slate-500 dark:text-slate-400">{t('totalRepaid')}</div>
                   <div className="text-sm font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
-                    {formatMoney(activeLoan.totalRepaid, ccy)} ({paidPct}%)
+                    {formatMoney(activeQardHasan.totalRepaid, ccy)} ({paidPct}%)
                   </div>
                 </div>
               </div>
@@ -375,7 +375,7 @@ export function RepaymentSchedule({
                   role="img"
                   aria-label={t('paidOfTotalAria', { paid: paidCount, total: totalCount })}
                 >
-                  {activeLoan.installments.map((inst) => {
+                  {activeQardHasan.installments.map((inst) => {
                     const timing = describeDueTiming(inst, t);
                     const colorClass =
                       timing.tone === 'paid'
@@ -507,7 +507,7 @@ export function RepaymentSchedule({
         )}
       </div>
 
-      {activeLoan && !hideFooterLink && onNavigate && (
+      {activeQardHasan && !hideFooterLink && onNavigate && (
         <div className="pt-1 flex items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800">
           <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <HandCoins className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />

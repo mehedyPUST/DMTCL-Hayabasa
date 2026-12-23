@@ -5,7 +5,7 @@ export type OutstandingSheetFilter =
   | 'all'
   | 'has_due'
   | 'overdue'
-  | 'active_loan'
+  | 'active_qard_hasan'
   | 'has_p2p'
   | 'cleared';
 
@@ -14,7 +14,7 @@ export type OutstandingSheetSortKey =
   | 'memberName'
   | 'savingsTotalDue'
   | 'kistiTotalDue'
-  | 'activeLoanBalance'
+  | 'activeQardHasanBalance'
   | 'totalOutstanding'
   | 'openP2pAssigned'
   | 'inFlightP2pSubmitted'
@@ -42,9 +42,9 @@ export interface OutstandingSheetRow {
   kistiTotalDue: number;
   overdueKistiCount: number;
   dueInstallmentsCount: number;
-  hasActiveLoan: boolean;
-  activeLoanApplicationId: string;
-  activeLoanBalance: number;
+  hasActiveQardHasan: boolean;
+  activeQardHasanApplicationId: string;
+  activeQardHasanBalance: number;
   totalOutstanding: number;
   openP2pAssigned: number;
   inFlightP2pSubmitted: number;
@@ -57,11 +57,11 @@ export interface OutstandingSheetTotals {
   memberCount: number;
   withDueCount: number;
   overdueCount: number;
-  activeLoanCount: number;
+  activeQardHasanCount: number;
   clearedCount: number;
   savingsTotalDue: number;
   kistiTotalDue: number;
-  activeLoanBalance: number;
+  activeQardHasanBalance: number;
   totalOutstanding: number;
   openP2pAssigned: number;
   inFlightP2pSubmitted: number;
@@ -120,15 +120,15 @@ export function buildOutstandingSheetRows(
 ): OutstandingSheetRow[] {
   return duesList.map((m) => {
     const memberCode = (m.memberCode || '').trim();
-    const savingsTotalDue = round2(Math.max(0, m.totalContributionDueBeforeP2p || 0));
+    const savingsTotalDue = round2(Math.max(0, m.totalSavingDueBeforeP2p || 0));
     const savingsCurrentMonthDue = round2(
-      Math.max(0, m.currentMonthContributionRemainingDue || 0)
+      Math.max(0, m.currentMonthSavingRemainingDue || 0)
     );
     const savingsArrearsDue = round2(Math.max(0, savingsTotalDue - savingsCurrentMonthDue));
     const kistiTotalDue = round2(Math.max(0, m.totalKistiDueBeforeP2p || 0));
     const dueInstallments = m.dueInstallments || [];
     const overdueKistiCount = dueInstallments.filter((d) => d.isOverdue).length;
-    const activeLoanBalance = round2(Math.max(0, m.activeLoanTotalRemainingBalance || 0));
+    const activeQardHasanBalance = round2(Math.max(0, m.activeQardHasanTotalRemainingBalance || 0));
     const totalOutstanding = round2(
       Math.max(0, m.totalDueBeforeP2p ?? savingsTotalDue + kistiTotalDue)
     );
@@ -144,13 +144,13 @@ export function buildOutstandingSheetRows(
       savingsCurrentMonthDue,
       savingsArrearsDue,
       savingsTotalDue,
-      unpaidSavingsMonthsCount: (m.unpaidContributionMonths || []).length,
+      unpaidSavingsMonthsCount: (m.unpaidSavingMonths || []).length,
       kistiTotalDue,
       overdueKistiCount,
       dueInstallmentsCount: dueInstallments.length,
-      hasActiveLoan: Boolean(m.hasActiveLoan),
-      activeLoanApplicationId: m.activeLoanApplicationId || '',
-      activeLoanBalance,
+      hasActiveQardHasan: Boolean(m.hasActiveQardHasan),
+      activeQardHasanApplicationId: m.activeQardHasanApplicationId || '',
+      activeQardHasanBalance,
       totalOutstanding,
       openP2pAssigned,
       inFlightP2pSubmitted,
@@ -187,7 +187,7 @@ export function filterAndSortOutstandingRows(
       const hit =
         row.memberName.toLowerCase().includes(q) ||
         row.memberCode.toLowerCase().includes(q) ||
-        row.activeLoanApplicationId.toLowerCase().includes(q);
+        row.activeQardHasanApplicationId.toLowerCase().includes(q);
       if (!hit) return false;
     }
 
@@ -196,8 +196,8 @@ export function filterAndSortOutstandingRows(
         return row.totalOutstanding > 0 || row.netRemainingPayable > 0;
       case 'overdue':
         return row.status === 'overdue';
-      case 'active_loan':
-        return row.hasActiveLoan;
+      case 'active_qard_hasan':
+        return row.hasActiveQardHasan;
       case 'has_p2p':
         return row.openP2pAssigned > 0 || row.inFlightP2pSubmitted > 0;
       case 'cleared':
@@ -225,8 +225,8 @@ export function filterAndSortOutstandingRows(
       case 'kistiTotalDue':
         cmp = a.kistiTotalDue - b.kistiTotalDue;
         break;
-      case 'activeLoanBalance':
-        cmp = a.activeLoanBalance - b.activeLoanBalance;
+      case 'activeQardHasanBalance':
+        cmp = a.activeQardHasanBalance - b.activeQardHasanBalance;
         break;
       case 'totalOutstanding':
         cmp = a.totalOutstanding - b.totalOutstanding;
@@ -255,11 +255,11 @@ export function computeOutstandingSheetTotals(
 ): OutstandingSheetTotals {
   let withDueCount = 0;
   let overdueCount = 0;
-  let activeLoanCount = 0;
+  let activeQardHasanCount = 0;
   let clearedCount = 0;
   let savingsTotalDue = 0;
   let kistiTotalDue = 0;
-  let activeLoanBalance = 0;
+  let activeQardHasanBalance = 0;
   let totalOutstanding = 0;
   let openP2pAssigned = 0;
   let inFlightP2pSubmitted = 0;
@@ -268,12 +268,12 @@ export function computeOutstandingSheetTotals(
   for (const row of rows) {
     if (row.totalOutstanding > 0 || row.netRemainingPayable > 0) withDueCount += 1;
     if (row.status === 'overdue') overdueCount += 1;
-    if (row.hasActiveLoan) activeLoanCount += 1;
+    if (row.hasActiveQardHasan) activeQardHasanCount += 1;
     if (row.status === 'cleared') clearedCount += 1;
 
     savingsTotalDue = round2(savingsTotalDue + row.savingsTotalDue);
     kistiTotalDue = round2(kistiTotalDue + row.kistiTotalDue);
-    activeLoanBalance = round2(activeLoanBalance + row.activeLoanBalance);
+    activeQardHasanBalance = round2(activeQardHasanBalance + row.activeQardHasanBalance);
     totalOutstanding = round2(totalOutstanding + row.totalOutstanding);
     openP2pAssigned = round2(openP2pAssigned + row.openP2pAssigned);
     inFlightP2pSubmitted = round2(inFlightP2pSubmitted + row.inFlightP2pSubmitted);
@@ -284,11 +284,11 @@ export function computeOutstandingSheetTotals(
     memberCount: rows.length,
     withDueCount,
     overdueCount,
-    activeLoanCount,
+    activeQardHasanCount,
     clearedCount,
     savingsTotalDue,
     kistiTotalDue,
-    activeLoanBalance,
+    activeQardHasanBalance,
     totalOutstanding,
     openP2pAssigned,
     inFlightP2pSubmitted,
@@ -303,8 +303,8 @@ export interface OutstandingSheetExportLabels {
   savingsDue: string;
   unpaidMonths: string;
   kistiDue: string;
-  loanId: string;
-  loanBalance: string;
+  qardHasanId: string;
+  qardHasanBalance: string;
   totalOutstanding: string;
   p2pAssigned: string;
   inFlightSent: string;
@@ -326,8 +326,8 @@ export function buildOutstandingSheetMatrix(
     labels.savingsDue,
     labels.unpaidMonths,
     labels.kistiDue,
-    labels.loanId,
-    labels.loanBalance,
+    labels.qardHasanId,
+    labels.qardHasanBalance,
     labels.totalOutstanding,
     labels.p2pAssigned,
     labels.inFlightSent,
@@ -342,8 +342,8 @@ export function buildOutstandingSheetMatrix(
     String(round2(row.savingsTotalDue)),
     String(row.unpaidSavingsMonthsCount),
     String(round2(row.kistiTotalDue)),
-    sanitizeCsvFormula(row.activeLoanApplicationId),
-    String(round2(row.activeLoanBalance)),
+    sanitizeCsvFormula(row.activeQardHasanApplicationId),
+    String(round2(row.activeQardHasanBalance)),
     String(round2(row.totalOutstanding)),
     String(round2(row.openP2pAssigned)),
     String(round2(row.inFlightP2pSubmitted)),
@@ -359,7 +359,7 @@ export function buildOutstandingSheetMatrix(
     '',
     String(round2(totals.kistiTotalDue)),
     '',
-    String(round2(totals.activeLoanBalance)),
+    String(round2(totals.activeQardHasanBalance)),
     String(round2(totals.totalOutstanding)),
     String(round2(totals.openP2pAssigned)),
     String(round2(totals.inFlightP2pSubmitted)),

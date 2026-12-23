@@ -8,9 +8,9 @@ import {
   buildMemberSummaries,
   buildMonthlySheetData,
   computeRequiredApprovals,
-  evaluateLoanEligibility,
+  evaluateQardHasanEligibility,
   extractGoogleSpreadsheetId,
-  hydrateLoanForViewer,
+  hydrateQardHasanForViewer,
   hydrateProfileChangeRequestsForViewer,
   validateAndNormalizeNominees,
 } from '../src/server/cooperativeService.ts';
@@ -127,7 +127,7 @@ import {
   setClientSessionToken,
   syncClientSessionTokenFromStorage,
 } from '../src/utils/api.ts';
-import type { LoanRequest, PublicUser } from '../src/types/cooperative.ts';
+import type { QardHasanRequest, PublicUser } from '../src/types/cooperative.ts';
 
 function makeBaseState(): DatabaseState {
   const nowYear = new Date().getUTCFullYear();
@@ -178,8 +178,8 @@ function makeBaseState(): DatabaseState {
       id: 'default-config',
       fundName: 'Amanah',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 75000,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 75000,
       maxInstallmentMonths: 12,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -188,7 +188,7 @@ function makeBaseState(): DatabaseState {
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'Amina Rahman',
     },
-    contributions: [
+    savings: [
       {
         id: 'c-1',
         userId: 'u-1',
@@ -220,7 +220,7 @@ function makeBaseState(): DatabaseState {
         entryHash: 'hash-c2',
       },
     ],
-    loans: [],
+    qardHasans: [],
     halalProjects: [
       {
         id: 'proj-1',
@@ -252,14 +252,14 @@ function makeBaseState(): DatabaseState {
                 userId: 'u-1',
                 memberName: 'Amina Rahman',
                 memberCode: 'AC-001',
-                contributionWeightPct: 66.67,
+                savingWeightPct: 66.67,
                 payoutAmount: 2000,
               },
               {
                 userId: 'u-2',
                 memberName: 'Bilal Hasan',
                 memberCode: 'AC-002',
-                contributionWeightPct: 33.33,
+                savingWeightPct: 33.33,
                 payoutAmount: 1000,
               },
             ],
@@ -286,9 +286,9 @@ describe('AES-256-GCM cryptography & SHA-256 integrity', () => {
   });
 
   it('produces deterministic SHA-256 hashes for identical structures', () => {
-    const h1 = computeSha256Hash({ id: 'loan-1', amount: 15000 });
-    const h2 = computeSha256Hash({ id: 'loan-1', amount: 15000 });
-    const h3 = computeSha256Hash({ id: 'loan-1', amount: 15001 });
+    const h1 = computeSha256Hash({ id: 'qard-hasan-1', amount: 15000 });
+    const h2 = computeSha256Hash({ id: 'qard-hasan-1', amount: 15000 });
+    const h3 = computeSha256Hash({ id: 'qard-hasan-1', amount: 15001 });
     expect(h1).toHaveLength(64);
     expect(h1).toBe(h2);
     expect(h1).not.toBe(h3);
@@ -322,8 +322,8 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
 
   it('computes Central Fund Balance and Personal Profit Distribution accurately', () => {
     const state = makeBaseState();
-    const loan: LoanRequest = {
-      id: 'loan-1',
+    const qardHasan: QardHasanRequest = {
+      id: 'qard-hasan-1',
       borrowerId: 'u-2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -338,7 +338,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
         provider: 'bKash',
       }),
       status: 'active',
-      eligibilitySnapshot: evaluateLoanEligibility(state, 'u-2'),
+      eligibilitySnapshot: evaluateQardHasanEligibility(state, 'u-2'),
       votes: [],
       requiredApprovals: 2,
       totalEligibleVoters: 3,
@@ -352,7 +352,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
       requestedAt: '2026-01-20T00:00:00.000Z',
       entryHash: 'hash-l1',
     };
-    state.loans.push(loan);
+    state.qardHasans.push(qardHasan);
 
     const viewerBilal: PublicUser = {
       id: 'u-2',
@@ -372,8 +372,8 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
 
   it('anonymizes other voters while keeping self ballot identifiable', () => {
     const state = makeBaseState();
-    const loan: LoanRequest = {
-      id: 'loan-anon',
+    const qardHasan: QardHasanRequest = {
+      id: 'qard-hasan-anon',
       borrowerId: 'u-3',
       borrowerName: 'Fatima Zahra',
       borrowerCode: 'AC-003',
@@ -388,7 +388,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
         provider: 'Nagad',
       }),
       status: 'pending_vote',
-      eligibilitySnapshot: evaluateLoanEligibility(state, 'u-3'),
+      eligibilitySnapshot: evaluateQardHasanEligibility(state, 'u-3'),
       votes: [
         {
           voterId: 'u-1',
@@ -445,13 +445,13 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     };
 
     // Unrevealed ongoing vote: Admin gets full adminVoteLedger + tallies
-    const hydratedAdmin = hydrateLoanForViewer(loan, viewerAdmin);
+    const hydratedAdmin = hydrateQardHasanForViewer(qardHasan, viewerAdmin);
     expect(hydratedAdmin.adminVoteLedger).toHaveLength(2);
     expect(hydratedAdmin.approveCount).toBe(2);
     expect(hydratedAdmin.totalVotesCast).toBe(2);
 
     // Unrevealed ongoing vote: Regular member only sees own ballot + totalVotesCast, NOT live tallies or others' votes
-    const hydratedMember = hydrateLoanForViewer(loan, viewerBilal);
+    const hydratedMember = hydrateQardHasanForViewer(qardHasan, viewerBilal);
     expect(hydratedMember.adminVoteLedger).toBeUndefined();
     expect(hydratedMember.approveCount).toBeUndefined();
     expect(hydratedMember.rejectCount).toBeUndefined();
@@ -460,15 +460,15 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     expect(hydratedMember.votes[0].isSelf).toBe(true);
     expect(hydratedMember.votes[0].voterId).toBe('u-2');
 
-    const hydratedNonVoter = hydrateLoanForViewer(loan, viewerFatima);
+    const hydratedNonVoter = hydrateQardHasanForViewer(qardHasan, viewerFatima);
     expect(hydratedNonVoter.votes).toHaveLength(0);
     expect(hydratedNonVoter.approveCount).toBeUndefined();
   });
 
   it('excludes un-disbursed loans from fund balance and excludes Admin from contribution/loan rules', () => {
     const state = makeBaseState();
-    state.loans.push({
-      id: 'loan-pending-disb',
+    state.qardHasans.push({
+      id: 'qard-hasan-pending-disb',
       borrowerId: 'u-2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -483,7 +483,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
         provider: 'bKash',
       }),
       status: 'approved_pending_disbursement',
-      eligibilitySnapshot: evaluateLoanEligibility(state, 'u-2'),
+      eligibilitySnapshot: evaluateQardHasanEligibility(state, 'u-2'),
       votes: [],
       requiredApprovals: 2,
       totalEligibleVoters: 2,
@@ -508,11 +508,11 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     expect(overview.treasury.centralBalance).toBe(15000);
     expect(overview.treasury.currentBalance).toBe(15000);
     // Admin u-1 is excluded from contributingMembersCount (only u-2 and u-3 contribute)
-    expect(overview.treasury.contributingMembersCount).toBe(2);
+    expect(overview.treasury.savingMembersCount).toBe(2);
     expect(overview.treasury.thisMonthClearanceTotalMembers).toBe(2);
-    expect(overview.treasury.thisMonthContributionTarget).toBe(10000);
+    expect(overview.treasury.thisMonthSavingTarget).toBe(10000);
     // Admin is ineligible to borrow Qard Hasan
-    const adminElig = evaluateLoanEligibility(state, 'u-1');
+    const adminElig = evaluateQardHasanEligibility(state, 'u-1');
     expect(adminElig.eligible).toBe(false);
   });
 
@@ -520,8 +520,8 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
     const state = makeBaseState();
     const currentYear = new Date().getUTCFullYear();
     for (let i = 1; i <= 4; i++) {
-      state.loans.push({
-        id: `loan-repaid-${i}`,
+      state.qardHasans.push({
+        id: `qard-hasan-repaid-${i}`,
         borrowerId: 'u-2',
         borrowerName: 'Bilal Hasan',
         borrowerCode: 'AC-002',
@@ -537,7 +537,7 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
         }),
         status: 'repaid',
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           beforeMaturityDate: true,
           eligible: true,
@@ -563,9 +563,9 @@ describe('Cooperative accounting, 2/3 quorum & vote anonymization', () => {
         entryHash: `hash-repaid-${i}`,
       });
     }
-    const elig = evaluateLoanEligibility(state, 'u-2', new Date(`${currentYear}-06-15T00:00:00.000Z`));
+    const elig = evaluateQardHasanEligibility(state, 'u-2', new Date(`${currentYear}-06-15T00:00:00.000Z`));
     expect(elig.eligible).toBe(true);
-    expect(elig.noActiveLoan).toBe(true);
+    expect(elig.noActiveQardHasan).toBe(true);
     expect(elig.noOverdueInstallments).toBe(true);
   });
 });
@@ -574,8 +574,8 @@ describe('Overdue detection scheduler & loan eligibility blocking', () => {
   it('marks past-due scheduled installments overdue once and blocks new loans', () => {
     const state = makeBaseState();
     const pastDate = '2025-01-10';
-    state.loans.push({
-      id: 'loan-past',
+    state.qardHasans.push({
+      id: 'qard-hasan-past',
       borrowerId: 'u-3',
       borrowerName: 'Fatima Zahra',
       borrowerCode: 'AC-003',
@@ -590,7 +590,7 @@ describe('Overdue detection scheduler & loan eligibility blocking', () => {
         provider: 'DBBL',
       }),
       status: 'active',
-      eligibilitySnapshot: evaluateLoanEligibility(state, 'u-3'),
+      eligibilitySnapshot: evaluateQardHasanEligibility(state, 'u-3'),
       votes: [],
       requiredApprovals: 2,
       totalEligibleVoters: 3,
@@ -607,7 +607,7 @@ describe('Overdue detection scheduler & loan eligibility blocking', () => {
     const firstRun = applyOverdueChecksToState(state, new Date('2026-05-01T12:00:00.000Z'));
     expect(firstRun.changed).toBe(true);
     expect(firstRun.newlyOverdue).toHaveLength(1);
-    expect(state.loans[0].installments[0].status).toBe('overdue');
+    expect(state.qardHasans[0].installments[0].status).toBe('overdue');
     expect(state.emailNotifications).toHaveLength(1);
 
     // Second pass should not duplicate notifications
@@ -615,7 +615,7 @@ describe('Overdue detection scheduler & loan eligibility blocking', () => {
     expect(secondRun.changed).toBe(false);
     expect(state.emailNotifications).toHaveLength(1);
 
-    const elig = evaluateLoanEligibility(state, 'u-3');
+    const elig = evaluateQardHasanEligibility(state, 'u-3');
     expect(elig.noOverdueInstallments).toBe(false);
     expect(elig.overdueCount).toBe(1);
     expect(elig.eligible).toBe(false);
@@ -654,7 +654,7 @@ describe('System Audit Logs immutability & hash chaining', () => {
       resourceId: 'default-config',
       summary: 'Amina Rahman updated cooperative policy',
       payload: {
-        changes: { maxLoanAmount: { from: 50000, to: 60000 } },
+        changes: { maxQardHasanAmount: { from: 50000, to: 60000 } },
       },
     });
 
@@ -693,8 +693,8 @@ describe('Member public profile builder', () => {
       photoUrl: '',
     });
 
-    state.loans.push({
-      id: 'loan-profile-1',
+    state.qardHasans.push({
+      id: 'qard-hasan-profile-1',
       borrowerId: 'u-2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -709,7 +709,7 @@ describe('Member public profile builder', () => {
         provider: 'bKash',
       }),
       status: 'active',
-      eligibilitySnapshot: evaluateLoanEligibility(state, 'u-2'),
+      eligibilitySnapshot: evaluateQardHasanEligibility(state, 'u-2'),
       votes: [],
       requiredApprovals: 2,
       totalEligibleVoters: 3,
@@ -747,10 +747,10 @@ describe('Member public profile builder', () => {
     expect(serialized).not.toContain('BK5678');
 
     // Fund summary assertions
-    expect(profile?.fundSummary.totalContributed).toBe(5000);
+    expect(profile?.fundSummary.totalSaved).toBe(5000);
     expect(profile?.fundSummary.totalProfitDistributed).toBe(1000);
-    expect(profile?.fundSummary.activeLoanBalance).toBe(4000);
-    expect(profile?.fundSummary.recentContributions).toHaveLength(1);
+    expect(profile?.fundSummary.activeQardHasanBalance).toBe(4000);
+    expect(profile?.fundSummary.recentSavings).toHaveLength(1);
 
     // Pending account is hidden from regular members
     expect(buildMemberPublicProfile(state, 'u-pending', viewerFatima)).toBeNull();
@@ -897,7 +897,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(buildImageKitTargetFolder('/coop-docs', 'member-signed-agreement')).toBe(
       '/coop-docs/kyc'
     );
-    expect(buildImageKitTargetFolder('/coop-docs', 'contribution-receipt')).toBe(
+    expect(buildImageKitTargetFolder('/coop-docs', 'saving-receipt')).toBe(
       '/coop-docs/receipts'
     );
 
@@ -993,15 +993,15 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     const decodedPng = validateAndDecodeUpload({
       rawData: `data:image/png;base64,${pngBytes.toString('base64')}`,
       rawName: 'DSC_8812.png',
-      category: 'contribution-receipt',
+      category: 'saving-receipt',
       subject: 'AC-002-2026-11',
     });
     expect(decodedPng.isPdf).toBe(false);
     expect(decodedPng.mimeType).toBe('image/png');
     expect(decodedPng.ext).toBe('png');
-    expect(decodedPng.category).toBe('contribution-receipt');
+    expect(decodedPng.category).toBe('saving-receipt');
     expect(decodedPng.filename).toMatch(
-      /^contribution-receipt-ac-002-2026-11-\d{4}-\d{2}-\d{2}-[a-f0-9]+\.png$/
+      /^saving-receipt-ac-002-2026-11-\d{4}-\d{2}-\d{2}-[a-f0-9]+\.png$/
     );
 
     const spoofedPdf = Buffer.from('NOT_A_REAL_PDF_FILE', 'utf8').toString('base64');
@@ -1021,7 +1021,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     const summary = buildMonthlyFundSummaryData(state, monthKey);
     expect(summary.monthKey).toBe(monthKey);
     expect(summary.amanahHeight).toBe(15000);
-    expect(summary.monthContributionsCollected).toBe(15000);
+    expect(summary.monthSavingsCollected).toBe(15000);
     expect(summary.clearedMembersCount).toBe(1); // u-2 cleared; u-1 is admin-only and u-3 has not paid
 
     const { buffer, filename } = generateMonthlyFundSummaryPdfBuffer(state, monthKey);
@@ -1094,7 +1094,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
     expect(BANK_PROVIDERS).toContain('BRAC Bank');
 
     const state = makeBaseState();
-    const elig = evaluateLoanEligibility(state, state.users[1].id);
+    const elig = evaluateQardHasanEligibility(state, state.users[1].id);
     expect(elig.eligible).toBe(true);
     expect(elig.reasons.length).toBeGreaterThan(0);
   });
@@ -1281,7 +1281,7 @@ describe('FAQ Sorting', () => {
     const items = [
       {
         id: 'faq-c',
-        category: 'loans' as const,
+        category: 'qardHasans' as const,
         articleRef: 'Article 09',
         question: 'Loan terms?',
         answer: 'Zero percent Qard Hasan.',
@@ -1978,7 +1978,7 @@ describe('Monthly Sheet Report builder', () => {
     const targetMonth = `${nowYear}-02`;
 
     // Add February approved contribution for Bilal (u-2); Fatima (u-3) remains due
-    state.contributions.push({
+    state.savings.push({
       id: 'c-feb-2',
       userId: 'u-2',
       memberName: 'Bilal Hasan',
@@ -1995,8 +1995,8 @@ describe('Monthly Sheet Report builder', () => {
     });
 
     // Active loan for Bilal disbursed in January, installment 1 paid in February
-    state.loans.push({
-      id: 'loan-sheet-1',
+    state.qardHasans.push({
+      id: 'qard-hasan-sheet-1',
       borrowerId: 'u-2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -2011,7 +2011,7 @@ describe('Monthly Sheet Report builder', () => {
         provider: 'bKash',
       }),
       status: 'active',
-      eligibilitySnapshot: evaluateLoanEligibility(state, 'u-2'),
+      eligibilitySnapshot: evaluateQardHasanEligibility(state, 'u-2'),
       votes: [],
       requiredApprovals: 2,
       totalEligibleVoters: 2,
@@ -2059,14 +2059,14 @@ describe('Monthly Sheet Report builder', () => {
 
     // Previous month (Jan): contributions = 10000 (u-1) + 5000 (u-2) = 15000; Qard Hasan = 6000; Due = 6000
     expect(sheet.previousMonthSummary).toEqual({
-      contributionAmount: 15000,
+      savingAmount: 15000,
       qardHasanAmount: 6000,
       dueHasanaAmount: 6000,
     });
 
     // This month only (Feb): contribution = 5000; new loan = 0; net due change = -2000; repaid = 2000
     expect(sheet.thisMonthOnly).toEqual({
-      contributionAmount: 5000,
+      savingAmount: 5000,
       qardHasanAmount: 0,
       dueHasanaAmount: -2000,
     });
@@ -2074,7 +2074,7 @@ describe('Monthly Sheet Report builder', () => {
 
     // This month cumulative summary: 20000 contrib, 6000 loan, 4000 remaining due
     expect(sheet.thisMonthSummary).toEqual({
-      contributionAmount: 20000,
+      savingAmount: 20000,
       qardHasanAmount: 6000,
       dueHasanaAmount: 4000,
     });
@@ -2091,25 +2091,25 @@ describe('Monthly Sheet Report builder', () => {
     expect(sheet.rows[0]).toMatchObject({
       serialNo: 1,
       memberCode: 'AC-002',
-      contributionStatus: 'paid',
-      contributionAmount: 5000,
+      savingStatus: 'paid',
+      savingAmount: 5000,
       hasQardHasan: true,
       qardHasanAmount: 6000,
       dueHasanaAmount: 4000,
       previousSummary: {
-        contributionAmount: 5000,
+        savingAmount: 5000,
         qardHasanAmount: 6000,
         dueHasanaAmount: 6000,
       },
       thisMonth: {
-        contributionAmount: 5000,
+        savingAmount: 5000,
         qardHasanAmount: 0,
         repaidAmount: 2000,
         dueChangeAmount: -2000,
         dueHasanaAmount: -2000,
       },
       thisMonthSummary: {
-        contributionAmount: 10000,
+        savingAmount: 10000,
         qardHasanAmount: 6000,
         dueHasanaAmount: 4000,
       },
@@ -2117,25 +2117,25 @@ describe('Monthly Sheet Report builder', () => {
     expect(sheet.rows[1]).toMatchObject({
       serialNo: 2,
       memberCode: 'AC-003',
-      contributionStatus: 'due',
-      contributionAmount: 0,
+      savingStatus: 'due',
+      savingAmount: 0,
       hasQardHasan: false,
       qardHasanAmount: 0,
       dueHasanaAmount: 0,
       previousSummary: {
-        contributionAmount: 0,
+        savingAmount: 0,
         qardHasanAmount: 0,
         dueHasanaAmount: 0,
       },
       thisMonth: {
-        contributionAmount: 0,
+        savingAmount: 0,
         qardHasanAmount: 0,
         repaidAmount: 0,
         dueChangeAmount: 0,
         dueHasanaAmount: 0,
       },
       thisMonthSummary: {
-        contributionAmount: 0,
+        savingAmount: 0,
         qardHasanAmount: 0,
         dueHasanaAmount: 0,
       },
@@ -2207,7 +2207,7 @@ describe('Client session token persistence & 401 guard', () => {
       // 4. Stray 401 on a data route does NOT wipe session if /api/auth/me confirms valid session
       globalThis.fetch = (async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url === '/api/contributions') {
+        if (url === '/api/savings') {
           return new Response(JSON.stringify({ error: 'Temporary 401' }), {
             status: 401,
             headers: { 'Content-Type': 'application/json' },
@@ -2222,7 +2222,7 @@ describe('Client session token persistence & 401 guard', () => {
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       }) as typeof fetch;
 
-      await expect(api.getContributions()).rejects.toThrow('Temporary 401');
+      await expect(api.getSavings()).rejects.toThrow('Temporary 401');
       expect(getClientSessionToken()).toBe('live-session-jwt');
       expect(dispatchedEvents).toEqual([]);
 
@@ -2234,7 +2234,7 @@ describe('Client session token persistence & 401 guard', () => {
         });
       }) as typeof fetch;
 
-      await expect(api.getContributions()).rejects.toThrow('Session expired');
+      await expect(api.getSavings()).rejects.toThrow('Session expired');
       expect(getClientSessionToken()).toBeNull();
       expect(dispatchedEvents).toEqual(['amanah:unauthorized']);
     } finally {

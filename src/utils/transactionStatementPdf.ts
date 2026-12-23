@@ -2,9 +2,9 @@ import { jsPDF } from 'jspdf';
 import type { AppLocale } from '../i18n/config.ts';
 import { getMessagesForLocale, translateStatusLabel } from '../i18n/messages.ts';
 import type {
-  Contribution,
+  Saving,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../types/cooperative.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
@@ -13,8 +13,8 @@ import { formatBillingMonth, formatDateTime, formatShortDate, round2 } from './f
 export interface PdfStatementInput {
   user: PublicUser;
   config: FundConfig | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   scope: 'mine' | 'all';
   locale?: AppLocale;
 }
@@ -47,25 +47,25 @@ function printBanglaStatementViaIframe({
   fundName,
   currency,
   scope,
-  scopedContribs,
-  scopedLoans,
-  approvedContribTotal,
-  pendingContribTotal,
-  totalLoanPrincipal,
-  totalLoanRepaid,
-  activeLoanBalance,
+  scopedSavings,
+  scopedQardHasans,
+  approvedSavingTotal,
+  pendingSavingTotal,
+  totalQardHasanPrincipal,
+  totalQardHasanRepaid,
+  activeQardHasanBalance,
 }: {
   user: PublicUser;
   fundName: string;
   currency: FundConfig['currency'];
   scope: 'mine' | 'all';
-  scopedContribs: Contribution[];
-  scopedLoans: LoanRequest[];
-  approvedContribTotal: number;
-  pendingContribTotal: number;
-  totalLoanPrincipal: number;
-  totalLoanRepaid: number;
-  activeLoanBalance: number;
+  scopedSavings: Saving[];
+  scopedQardHasans: QardHasanRequest[];
+  approvedSavingTotal: number;
+  pendingSavingTotal: number;
+  totalQardHasanPrincipal: number;
+  totalQardHasanRepaid: number;
+  activeQardHasanBalance: number;
 }): void {
   const messages = getMessagesForLocale('bn');
   const pdf = messages.PDF;
@@ -75,17 +75,17 @@ function printBanglaStatementViaIframe({
     scope === 'mine' ? pdf.memberStatementTitle : pdf.coopStatementTitle;
   const generatedAt = formatDateTime(new Date().toISOString());
 
-  const repaymentRows = scopedLoans.flatMap((loan) =>
-    loan.installments.map((inst) => ({ loan, inst }))
+  const repaymentRows = scopedQardHasans.flatMap((qardHasan) =>
+    qardHasan.installments.map((inst) => ({ qardHasan, inst }))
   );
 
-  const loansSectionHtml =
-    scopedLoans.length === 0
-      ? `<p class="empty">${escapeHtml(pdf.noLoans)}</p>`
+  const qardHasansSectionHtml =
+    scopedQardHasans.length === 0
+      ? `<p class="empty">${escapeHtml(pdf.noQardHasans)}</p>`
       : `<table>
           <thead>
             <tr>
-              <th>${escapeHtml(pdf.colLoanId)}</th>
+              <th>${escapeHtml(pdf.colQardHasanId)}</th>
               <th>${escapeHtml(pdf.colRequested)}</th>
               <th>${escapeHtml(pdf.colStatus)}</th>
               <th>${escapeHtml(pdf.colPlan)}</th>
@@ -95,31 +95,31 @@ function printBanglaStatementViaIframe({
             </tr>
           </thead>
           <tbody>
-            ${scopedLoans
-              .map((loan) => {
-                const txSuffix = loan.disbursementSignature?.transactionNumber
-                  ? ` | Tx #: ${loan.disbursementSignature.transactionNumber}`
+            ${scopedQardHasans
+              .map((qardHasan) => {
+                const txSuffix = qardHasan.disbursementSignature?.transactionNumber
+                  ? ` | Tx #: ${qardHasan.disbursementSignature.transactionNumber}`
                   : '';
                 return `<tr>
-                  <td class="mono">${escapeHtml(loan.id)}</td>
-                  <td>${escapeHtml(formatShortDate(loan.requestedAt))}</td>
-                  <td>${escapeHtml(translateStatusLabel(loan.status, 'bn'))}</td>
-                  <td>${escapeHtml(`${loan.installmentMonths} ${common.monthsShort}`)}</td>
-                  <td class="num mono">${escapeHtml(pdfMoney(loan.amount, currency))}</td>
-                  <td class="num mono">${escapeHtml(pdfMoney(loan.totalRepaid, currency))}</td>
-                  <td class="num mono">${escapeHtml(pdfMoney(loan.remainingBalance, currency))}</td>
+                  <td class="mono">${escapeHtml(qardHasan.id)}</td>
+                  <td>${escapeHtml(formatShortDate(qardHasan.requestedAt))}</td>
+                  <td>${escapeHtml(translateStatusLabel(qardHasan.status, 'bn'))}</td>
+                  <td>${escapeHtml(`${qardHasan.installmentMonths} ${common.monthsShort}`)}</td>
+                  <td class="num mono">${escapeHtml(pdfMoney(qardHasan.amount, currency))}</td>
+                  <td class="num mono">${escapeHtml(pdfMoney(qardHasan.totalRepaid, currency))}</td>
+                  <td class="num mono">${escapeHtml(pdfMoney(qardHasan.remainingBalance, currency))}</td>
                 </tr>
                 <tr class="sub-row">
-                  <td colspan="7">${escapeHtml(`${pdf.purposePrefix}: ${loan.purpose}${txSuffix}`)}</td>
+                  <td colspan="7">${escapeHtml(`${pdf.purposePrefix}: ${qardHasan.purpose}${txSuffix}`)}</td>
                 </tr>`;
               })
               .join('')}
           </tbody>
         </table>`;
 
-  const contribsSectionHtml =
-    scopedContribs.length === 0
-      ? `<p class="empty">${escapeHtml(pdf.noContributions)}</p>`
+  const savingsSectionHtml =
+    scopedSavings.length === 0
+      ? `<p class="empty">${escapeHtml(pdf.noSavings)}</p>`
       : `<table>
           <thead>
             <tr>
@@ -132,7 +132,7 @@ function printBanglaStatementViaIframe({
             </tr>
           </thead>
           <tbody>
-            ${scopedContribs
+            ${scopedSavings
               .map(
                 (c) => `<tr>
                   <td>${escapeHtml(formatBillingMonth(c.billingMonth))}</td>
@@ -154,7 +154,7 @@ function printBanglaStatementViaIframe({
         <table>
           <thead>
             <tr>
-              <th>${escapeHtml(pdf.colLoanId)}</th>
+              <th>${escapeHtml(pdf.colQardHasanId)}</th>
               <th>${escapeHtml(pdf.colInstallment)}</th>
               <th>${escapeHtml(pdf.colDueDate)}</th>
               <th>${escapeHtml(pdf.colStatus)}</th>
@@ -165,9 +165,9 @@ function printBanglaStatementViaIframe({
           <tbody>
             ${repaymentRows
               .map(
-                ({ loan, inst }) => `<tr>
-                  <td class="mono">${escapeHtml(loan.id)}</td>
-                  <td>#${inst.installmentNumber} / ${loan.installmentMonths}</td>
+                ({ qardHasan, inst }) => `<tr>
+                  <td class="mono">${escapeHtml(qardHasan.id)}</td>
+                  <td>#${inst.installmentNumber} / ${qardHasan.installmentMonths}</td>
                   <td>${escapeHtml(formatShortDate(inst.dueDate))}</td>
                   <td>${escapeHtml(translateStatusLabel(inst.status, 'bn'))}</td>
                   <td class="mono">${escapeHtml(inst.decryptedReceipt?.referenceId || inst.maskedReference || '-')}</td>
@@ -293,30 +293,30 @@ function printBanglaStatementViaIframe({
   </div>
   <div class="summary">
     <div>
-      <div class="card-label">${escapeHtml(pdf.approvedContributions)}</div>
-      <div class="card-value mono">${escapeHtml(pdfMoney(approvedContribTotal, currency))}</div>
-      <div class="card-sub">${escapeHtml(fillTemplate(pdf.verifiedCount, { count: scopedContribs.filter((c) => c.status === 'approved').length }))}</div>
+      <div class="card-label">${escapeHtml(pdf.approvedSavings)}</div>
+      <div class="card-value mono">${escapeHtml(pdfMoney(approvedSavingTotal, currency))}</div>
+      <div class="card-sub">${escapeHtml(fillTemplate(pdf.verifiedCount, { count: scopedSavings.filter((c) => c.status === 'approved').length }))}</div>
     </div>
     <div>
-      <div class="card-label">${escapeHtml(pdf.pendingContributions)}</div>
-      <div class="card-value mono">${escapeHtml(pdfMoney(pendingContribTotal, currency))}</div>
-      <div class="card-sub">${escapeHtml(fillTemplate(pdf.awaitingCheckCount, { count: scopedContribs.filter((c) => c.status === 'pending').length }))}</div>
+      <div class="card-label">${escapeHtml(pdf.pendingSavings)}</div>
+      <div class="card-value mono">${escapeHtml(pdfMoney(pendingSavingTotal, currency))}</div>
+      <div class="card-sub">${escapeHtml(fillTemplate(pdf.awaitingCheckCount, { count: scopedSavings.filter((c) => c.status === 'pending').length }))}</div>
     </div>
     <div>
-      <div class="card-label">${escapeHtml(pdf.totalLoanPrincipal)}</div>
-      <div class="card-value mono">${escapeHtml(pdfMoney(totalLoanPrincipal, currency))}</div>
-      <div class="card-sub">${escapeHtml(fillTemplate(pdf.totalRequestsCount, { count: scopedLoans.length }))}</div>
+      <div class="card-label">${escapeHtml(pdf.totalQardHasanPrincipal)}</div>
+      <div class="card-value mono">${escapeHtml(pdfMoney(totalQardHasanPrincipal, currency))}</div>
+      <div class="card-sub">${escapeHtml(fillTemplate(pdf.totalRequestsCount, { count: scopedQardHasans.length }))}</div>
     </div>
     <div>
       <div class="card-label">${escapeHtml(pdf.activeBalanceDue)}</div>
-      <div class="card-value mono">${escapeHtml(pdfMoney(activeLoanBalance, currency))}</div>
-      <div class="card-sub">${escapeHtml(fillTemplate(pdf.repaidPrefix, { amount: pdfMoney(totalLoanRepaid, currency) }))}</div>
+      <div class="card-value mono">${escapeHtml(pdfMoney(activeQardHasanBalance, currency))}</div>
+      <div class="card-sub">${escapeHtml(fillTemplate(pdf.repaidPrefix, { amount: pdfMoney(totalQardHasanRepaid, currency) }))}</div>
     </div>
   </div>
-  <h2>${escapeHtml(fillTemplate(pdf.section1Title, { count: scopedLoans.length }))}</h2>
-  ${loansSectionHtml}
-  <h2>${escapeHtml(fillTemplate(pdf.section2Title, { count: scopedContribs.length }))}</h2>
-  ${contribsSectionHtml}
+  <h2>${escapeHtml(fillTemplate(pdf.section1Title, { count: scopedQardHasans.length }))}</h2>
+  ${qardHasansSectionHtml}
+  <h2>${escapeHtml(fillTemplate(pdf.section2Title, { count: scopedSavings.length }))}</h2>
+  ${savingsSectionHtml}
   ${repaymentsSectionHtml}
   <div class="footer">
     <span>${escapeHtml(fillTemplate(pdf.footerLeft, { fundName }))}</span>
@@ -369,48 +369,48 @@ function printBanglaStatementViaIframe({
   }
 }
 
-export function downloadContributionAndLoanPdfStatement({
+export function downloadSavingAndQardHasanPdfStatement({
   user,
   config,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   scope,
   locale = 'bn',
 }: PdfStatementInput): void {
   const currency: FundConfig['currency'] = config?.currency || 'BDT';
   const fundName = config?.fundName || 'Jiran';
 
-  const scopedContribs = (
-    scope === 'mine' ? contributions.filter((c) => c.userId === user.id) : contributions
+  const scopedSavings = (
+    scope === 'mine' ? savings.filter((c) => c.userId === user.id) : savings
   )
     .slice()
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 
-  const scopedLoans = (
-    scope === 'mine' ? loans.filter((l) => l.borrowerId === user.id) : loans
+  const scopedQardHasans = (
+    scope === 'mine' ? qardHasans.filter((l) => l.borrowerId === user.id) : qardHasans
   )
     .slice()
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
 
-  const approvedContribTotal = round2(
-    scopedContribs
+  const approvedSavingTotal = round2(
+    scopedSavings
       .filter((c) => c.status === 'approved')
       .reduce((sum, c) => sum + c.amount, 0)
   );
-  const pendingContribTotal = round2(
-    scopedContribs
+  const pendingSavingTotal = round2(
+    scopedSavings
       .filter((c) => c.status === 'pending')
       .reduce((sum, c) => sum + c.amount, 0)
   );
 
-  const totalLoanPrincipal = round2(
-    scopedLoans
+  const totalQardHasanPrincipal = round2(
+    scopedQardHasans
       .filter((l) => l.status === 'active' || l.status === 'repaid')
       .reduce((sum, l) => sum + l.amount, 0)
   );
-  const totalLoanRepaid = round2(scopedLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
-  const activeLoanBalance = round2(
-    scopedLoans
+  const totalQardHasanRepaid = round2(scopedQardHasans.reduce((sum, l) => sum + l.totalRepaid, 0));
+  const activeQardHasanBalance = round2(
+    scopedQardHasans
       .filter((l) => l.status === 'active')
       .reduce((sum, l) => sum + l.remainingBalance, 0)
   );
@@ -421,13 +421,13 @@ export function downloadContributionAndLoanPdfStatement({
       fundName,
       currency,
       scope,
-      scopedContribs,
-      scopedLoans,
-      approvedContribTotal,
-      pendingContribTotal,
-      totalLoanPrincipal,
-      totalLoanRepaid,
-      activeLoanBalance,
+      scopedSavings,
+      scopedQardHasans,
+      approvedSavingTotal,
+      pendingSavingTotal,
+      totalQardHasanPrincipal,
+      totalQardHasanRepaid,
+      activeQardHasanBalance,
     });
     return;
   }
@@ -505,29 +505,29 @@ export function downloadContributionAndLoanPdfStatement({
   const colW = contentWidth / 4;
   const summaryCards = [
     {
-      label: pdf.approvedContributions,
-      value: pdfMoney(approvedContribTotal, currency),
+      label: pdf.approvedSavings,
+      value: pdfMoney(approvedSavingTotal, currency),
       sub: fillTemplate(pdf.verifiedCount, {
-        count: scopedContribs.filter((c) => c.status === 'approved').length,
+        count: scopedSavings.filter((c) => c.status === 'approved').length,
       }),
     },
     {
-      label: pdf.pendingContributions,
-      value: pdfMoney(pendingContribTotal, currency),
+      label: pdf.pendingSavings,
+      value: pdfMoney(pendingSavingTotal, currency),
       sub: fillTemplate(pdf.awaitingCheckCount, {
-        count: scopedContribs.filter((c) => c.status === 'pending').length,
+        count: scopedSavings.filter((c) => c.status === 'pending').length,
       }),
     },
     {
-      label: pdf.totalLoanPrincipal,
-      value: pdfMoney(totalLoanPrincipal, currency),
-      sub: fillTemplate(pdf.totalRequestsCount, { count: scopedLoans.length }),
+      label: pdf.totalQardHasanPrincipal,
+      value: pdfMoney(totalQardHasanPrincipal, currency),
+      sub: fillTemplate(pdf.totalRequestsCount, { count: scopedQardHasans.length }),
     },
     {
       label: pdf.activeBalanceDue,
-      value: pdfMoney(activeLoanBalance, currency),
+      value: pdfMoney(activeQardHasanBalance, currency),
       sub: fillTemplate(pdf.repaidPrefix, {
-        amount: pdfMoney(totalLoanRepaid, currency),
+        amount: pdfMoney(totalQardHasanRepaid, currency),
       }),
     },
   ];
@@ -557,14 +557,14 @@ export function downloadContributionAndLoanPdfStatement({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
-  doc.text(fillTemplate(pdf.section1Title, { count: scopedLoans.length }), margin, y);
+  doc.text(fillTemplate(pdf.section1Title, { count: scopedQardHasans.length }), margin, y);
   y += 12;
 
-  if (scopedLoans.length === 0) {
+  if (scopedQardHasans.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(100, 116, 139);
-    doc.text(pdf.noLoans, margin, y + 6);
+    doc.text(pdf.noQardHasans, margin, y + 6);
     y += 24;
   } else {
     // Table Header
@@ -573,7 +573,7 @@ export function downloadContributionAndLoanPdfStatement({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(51, 65, 85);
-    doc.text(pdf.colLoanId, margin + 6, y + 13);
+    doc.text(pdf.colQardHasanId, margin + 6, y + 13);
     doc.text(pdf.colRequested, margin + 88, y + 13);
     doc.text(pdf.colStatus, margin + 158, y + 13);
     doc.text(pdf.colPlan, margin + 258, y + 13);
@@ -582,20 +582,20 @@ export function downloadContributionAndLoanPdfStatement({
     doc.text(pdf.colBalance, pageWidth - margin - 6, y + 13, { align: 'right' });
     y += 22;
 
-    scopedLoans.forEach((loan) => {
+    scopedQardHasans.forEach((qardHasan) => {
       ensureSpace(34);
       doc.setFont('courier', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(15, 23, 42);
-      doc.text(loan.id, margin + 6, y + 11);
+      doc.text(qardHasan.id, margin + 6, y + 11);
 
       doc.setFont('helvetica', 'normal');
-      doc.text(formatShortDate(loan.requestedAt), margin + 88, y + 11);
-      doc.text(translateStatusLabel(loan.status, 'en'), margin + 158, y + 11);
-      doc.text(`${loan.installmentMonths} ${common.monthsShort}`, margin + 258, y + 11);
-      doc.text(pdfMoney(loan.amount, currency), margin + 356, y + 11, { align: 'right' });
-      doc.text(pdfMoney(loan.totalRepaid, currency), margin + 432, y + 11, { align: 'right' });
-      doc.text(pdfMoney(loan.remainingBalance, currency), pageWidth - margin - 6, y + 11, {
+      doc.text(formatShortDate(qardHasan.requestedAt), margin + 88, y + 11);
+      doc.text(translateStatusLabel(qardHasan.status, 'en'), margin + 158, y + 11);
+      doc.text(`${qardHasan.installmentMonths} ${common.monthsShort}`, margin + 258, y + 11);
+      doc.text(pdfMoney(qardHasan.amount, currency), margin + 356, y + 11, { align: 'right' });
+      doc.text(pdfMoney(qardHasan.totalRepaid, currency), margin + 432, y + 11, { align: 'right' });
+      doc.text(pdfMoney(qardHasan.remainingBalance, currency), pageWidth - margin - 6, y + 11, {
         align: 'right',
       });
 
@@ -603,11 +603,11 @@ export function downloadContributionAndLoanPdfStatement({
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
-      const txSuffix = loan.disbursementSignature?.transactionNumber
-        ? ` | Tx #: ${loan.disbursementSignature.transactionNumber}`
+      const txSuffix = qardHasan.disbursementSignature?.transactionNumber
+        ? ` | Tx #: ${qardHasan.disbursementSignature.transactionNumber}`
         : '';
       const purposeLine = doc.splitTextToSize(
-        `${pdf.purposePrefix}: ${loan.purpose}${txSuffix}`,
+        `${pdf.purposePrefix}: ${qardHasan.purpose}${txSuffix}`,
         contentWidth - 16
       );
       doc.text(purposeLine[0] || '', margin + 6, y + 6);
@@ -623,14 +623,14 @@ export function downloadContributionAndLoanPdfStatement({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(15, 23, 42);
-  doc.text(fillTemplate(pdf.section2Title, { count: scopedContribs.length }), margin, y);
+  doc.text(fillTemplate(pdf.section2Title, { count: scopedSavings.length }), margin, y);
   y += 12;
 
-  if (scopedContribs.length === 0) {
+  if (scopedSavings.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(100, 116, 139);
-    doc.text(pdf.noContributions, margin, y + 6);
+    doc.text(pdf.noSavings, margin, y + 6);
     y += 24;
   } else {
     doc.setFillColor(241, 245, 249);
@@ -646,7 +646,7 @@ export function downloadContributionAndLoanPdfStatement({
     doc.text(pdf.colAmount, pageWidth - margin - 6, y + 13, { align: 'right' });
     y += 22;
 
-    scopedContribs.forEach((c) => {
+    scopedSavings.forEach((c) => {
       ensureSpace(22);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
@@ -669,8 +669,8 @@ export function downloadContributionAndLoanPdfStatement({
   }
 
   // Section 3: Active Loan Installment Repayments (if any)
-  const repaymentRows = scopedLoans.flatMap((loan) =>
-    loan.installments.map((inst) => ({ loan, inst }))
+  const repaymentRows = scopedQardHasans.flatMap((qardHasan) =>
+    qardHasan.installments.map((inst) => ({ qardHasan, inst }))
   );
   if (repaymentRows.length > 0) {
     ensureSpace(64);
@@ -685,7 +685,7 @@ export function downloadContributionAndLoanPdfStatement({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(51, 65, 85);
-    doc.text(pdf.colLoanId, margin + 6, y + 13);
+    doc.text(pdf.colQardHasanId, margin + 6, y + 13);
     doc.text(pdf.colInstallment, margin + 100, y + 13);
     doc.text(pdf.colDueDate, margin + 178, y + 13);
     doc.text(pdf.colStatus, margin + 266, y + 13);
@@ -693,15 +693,15 @@ export function downloadContributionAndLoanPdfStatement({
     doc.text(pdf.colAmount, pageWidth - margin - 6, y + 13, { align: 'right' });
     y += 22;
 
-    repaymentRows.forEach(({ loan, inst }) => {
+    repaymentRows.forEach(({ qardHasan, inst }) => {
       ensureSpace(22);
       doc.setFont('courier', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(15, 23, 42);
-      doc.text(loan.id, margin + 6, y + 11);
+      doc.text(qardHasan.id, margin + 6, y + 11);
 
       doc.setFont('helvetica', 'normal');
-      doc.text(`#${inst.installmentNumber} / ${loan.installmentMonths}`, margin + 100, y + 11);
+      doc.text(`#${inst.installmentNumber} / ${qardHasan.installmentMonths}`, margin + 100, y + 11);
       doc.text(formatShortDate(inst.dueDate), margin + 178, y + 11);
       doc.text(translateStatusLabel(inst.status, 'en'), margin + 266, y + 11);
       doc.setFont('courier', 'normal');

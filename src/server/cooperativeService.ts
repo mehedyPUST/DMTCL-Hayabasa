@@ -9,8 +9,8 @@ import {
   type CommitteeMemberSeat,
   type CommitteesOverviewPayload,
   type CommitteeTerm,
-  type Contribution,
-  type ContributionSensitiveDetails,
+  type Saving,
+  type SavingSensitiveDetails,
   type DashboardOverview,
   DecisionPoll,
   EligibilityCheck,
@@ -19,8 +19,8 @@ import {
   type FcmPushPlatform,
   HalalProject,
   LeaderboardEntry,
-  LoanRequest,
-  LoanSensitiveDetails,
+  QardHasanRequest,
+  QardHasanSensitiveDetails,
   MemberActivationAdminView,
   MemberPublicProfile,
   type MemberPushNotificationStatus,
@@ -63,7 +63,7 @@ import {
   resolveEffectiveActiveSessionRole,
   userHasRole,
 } from '../utils/roles.ts';
-import { resolveMonthlyContributionTarget, shiftYearMonth } from '../utils/contributionSchedule.ts';
+import { resolveMonthlySavingTarget, shiftYearMonth } from '../utils/contributionSchedule.ts';
 import {
   getDhakaCurrentYearMonth,
   getDhakaTodayYmd,
@@ -73,17 +73,17 @@ import {
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import {
   computeEffectiveMemberStartMonth,
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 import { canUserViewMeeting } from '../utils/meetings.ts';
 import { countPendingP2pInstallmentAcks } from '../utils/p2pAckItems.ts';
 import { getStorageEngine, type StoredUser, type DatabaseState } from './database.ts';
 import {
-  buildSignedLoanApplicationJson,
-  canUserViewLoanDossier,
+  buildSignedQardHasanApplicationJson,
+  canUserViewQardHasanDossier,
   computeSeparatedFundPools,
   evaluateMonthlyCollectionPriorityPlan,
   getActiveCommitteeTerm,
@@ -92,7 +92,7 @@ import {
   isShuraRoundFinalApproved,
   redactShuraDeclineSummary,
   sanitizeShuraReviewsForViewer,
-  sanitizeSignedLoanDocumentForViewer,
+  sanitizeSignedQardHasanDocumentForViewer,
 } from './loanWorkflowService.ts';
 
 export function queueEmailNotification(
@@ -129,13 +129,13 @@ const ADMIN_OUTBOX_BROADCAST_TYPES = new Set<NotificationType>([
   'meeting_scheduled',
   'cooperative_notice',
   'decision_vote_requested',
-  'loan_vote_requested',
-  'monthly_contribution_reminder',
+  'qard_hasan_vote_requested',
+  'monthly_saving_reminder',
   'profit_distribution_notice',
   'signup_pending_admin',
   'profile_update_requested',
-  'contribution_placed_manager',
-  'loan_repayment_notice',
+  'saving_placed_manager',
+  'qard_hasan_repayment_notice',
 ]);
 
 export function filterNotificationsForViewer(
@@ -224,34 +224,34 @@ export function appendAuditLog(
 export function applyOverdueChecksToState(
   state: DatabaseState,
   referenceDate = new Date()
-): { changed: boolean; newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> } {
+): { changed: boolean; newlyOverdue: Array<{ qardHasanId: string; borrowerId: string; installmentNumber: number }> } {
   const todayYmd = getDhakaTodayYmd(referenceDate);
   let changed = false;
-  const newlyOverdue: Array<{ loanId: string; borrowerId: string; installmentNumber: number }> = [];
+  const newlyOverdue: Array<{ qardHasanId: string; borrowerId: string; installmentNumber: number }> = [];
 
-  for (const loan of state.loans) {
-    if (loan.status !== 'active') continue;
-    for (const inst of loan.installments) {
+  for (const qardHasan of state.qardHasans) {
+    if (qardHasan.status !== 'active') continue;
+    for (const inst of qardHasan.installments) {
       if (inst.status === 'scheduled' && inst.dueDate < todayYmd) {
         inst.status = 'overdue';
         changed = true;
         if (!inst.overdueNotifiedAt) {
           inst.overdueNotifiedAt = referenceDate.toISOString();
           newlyOverdue.push({
-            loanId: loan.id,
-            borrowerId: loan.borrowerId,
+            qardHasanId: qardHasan.id,
+            borrowerId: qardHasan.borrowerId,
             installmentNumber: inst.installmentNumber,
           });
-          const borrower = state.users.find((u) => u.id === loan.borrowerId);
+          const borrower = state.users.find((u) => u.id === qardHasan.borrowerId);
           if (borrower) {
             queueEmailNotification(state, {
-              type: 'loan_repayment_notice',
+              type: 'qard_hasan_repayment_notice',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Overdue Installment Reminder: ${loan.applicationId || loan.id} Installment #${inst.installmentNumber}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment #${inst.installmentNumber} (${inst.amount} ${state.fundConfig.currency}) for Qard Hasan loan ${loan.applicationId || loan.id} passed its due date (${inst.dueDate}). Please submit your Bank/MFS repayment reference in the Qard Hasan tab.`,
-              relatedId: `${loan.id}#${inst.installmentNumber}`,
+              subject: `Overdue Installment Reminder: ${qardHasan.applicationId || qardHasan.id} Installment #${inst.installmentNumber}`,
+              body: `Assalamu Alaikum ${borrower.name}, installment #${inst.installmentNumber} (${inst.amount} ${state.fundConfig.currency}) for Qard Hasan loan ${qardHasan.applicationId || qardHasan.id} passed its due date (${inst.dueDate}). Please submit your Bank/MFS repayment reference in the Qard Hasan tab.`,
+              relatedId: `${qardHasan.id}#${inst.installmentNumber}`,
             });
           }
         }
@@ -262,7 +262,7 @@ export function applyOverdueChecksToState(
   return { changed, newlyOverdue };
 }
 
-export function evaluateLoanEligibility(
+export function evaluateQardHasanEligibility(
   state: DatabaseState,
   userId: string,
   referenceDate = new Date(),
@@ -273,7 +273,7 @@ export function evaluateLoanEligibility(
 
   if (isAdminOnlyUser(targetUser) || activeSessionRole === 'admin') {
     return {
-      noActiveLoan: true,
+      noActiveQardHasan: true,
       noOverdueInstallments: true,
       overdueCount: 0,
       beforeMaturityDate: true,
@@ -286,8 +286,8 @@ export function evaluateLoanEligibility(
     };
   }
 
-  const allUserLoans = state.loans.filter((l) => l.borrowerId === userId);
-  const activeOrPendingLoan = allUserLoans.find((l) =>
+  const allUserQardHasans = state.qardHasans.filter((l) => l.borrowerId === userId);
+  const activeOrPendingQardHasan = allUserQardHasans.find((l) =>
     [
       'pending_manager_review',
       'pending_shura_review',
@@ -298,10 +298,10 @@ export function evaluateLoanEligibility(
       'active',
     ].includes(l.status)
   );
-  const returnedLoan = allUserLoans.find((l) => l.status === 'shura_declined');
-  const noActiveLoan = !activeOrPendingLoan;
+  const returnedQardHasan = allUserQardHasans.find((l) => l.status === 'shura_declined');
+  const noActiveQardHasan = !activeOrPendingQardHasan;
 
-  const overdueCount = allUserLoans.reduce(
+  const overdueCount = allUserQardHasans.reduce(
     (sum, l) =>
       sum +
       l.installments.filter(
@@ -316,24 +316,24 @@ export function evaluateLoanEligibility(
   const beforeMaturityDate = now <= maturity;
 
   const memberTotalSavings = round2(
-    state.contributions
+    state.savings
       .filter(
         (c) =>
           c.userId === userId &&
           c.status === 'approved' &&
-          isContributionOnOrAfterProjectStart(c, projectStartDate)
+          isSavingOnOrAfterProjectStart(c, projectStartDate)
       )
       .reduce((sum, c) => sum + c.amount, 0)
   );
 
   const savingsCapPct =
-    typeof state.fundConfig.loanSavingsCapPct === 'number' && state.fundConfig.loanSavingsCapPct > 0
-      ? state.fundConfig.loanSavingsCapPct
+    typeof state.fundConfig.qardHasanSavingsCapPct === 'number' && state.fundConfig.qardHasanSavingsCapPct > 0
+      ? state.fundConfig.qardHasanSavingsCapPct
       : 75;
-  const configuredMax = state.fundConfig.maxLoanAmount > 0 ? state.fundConfig.maxLoanAmount : 50000;
+  const configuredMax = state.fundConfig.maxQardHasanAmount > 0 ? state.fundConfig.maxQardHasanAmount : 50000;
   const hardCap = Math.min(configuredMax, 50000);
   const savingsBasedCap = Math.floor((memberTotalSavings * savingsCapPct) / 100);
-  const effectiveMaxLoanAmount = Math.max(0, Math.min(hardCap, savingsBasedCap));
+  const effectiveMaxQardHasanAmount = Math.max(0, Math.min(hardCap, savingsBasedCap));
 
   const { year: dhakaYear, month: dhakaMonth } = getDhakaCurrentYearMonth(now);
   const monthsRemainingUntilMaturity =
@@ -350,9 +350,9 @@ export function evaluateLoanEligibility(
 
   const blockingReasons: string[] = [];
   const passingReasons: string[] = [];
-  if (!noActiveLoan && activeOrPendingLoan) {
+  if (!noActiveQardHasan && activeOrPendingQardHasan) {
     blockingReasons.push(
-      `Existing loan (${activeOrPendingLoan.applicationId || activeOrPendingLoan.id}) is currently "${activeOrPendingLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`
+      `Existing loan (${activeOrPendingQardHasan.applicationId || activeOrPendingQardHasan.id}) is currently "${activeOrPendingQardHasan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`
     );
   } else {
     passingReasons.push('No active or pending Qard Hasan loan.');
@@ -374,33 +374,33 @@ export function evaluateLoanEligibility(
     passingReasons.push(`Qard Hasan lending window active until ${state.fundConfig.maturityDate}.`);
   }
 
-  if (effectiveMaxLoanAmount < 100) {
+  if (effectiveMaxQardHasanAmount < 100) {
     blockingReasons.push(
-      `Approved savings (${memberTotalSavings}) yields ${savingsCapPct}% limit (${effectiveMaxLoanAmount}) below the minimum 100 loan threshold.`
+      `Approved savings (${memberTotalSavings}) yields ${savingsCapPct}% limit (${effectiveMaxQardHasanAmount}) below the minimum 100 loan threshold.`
     );
   } else {
     passingReasons.push(
-      `Borrowing limit: up to ${effectiveMaxLoanAmount} (${savingsCapPct}% of own savings or ${hardCap.toLocaleString('en-US')} cap, whichever is lower).`
+      `Borrowing limit: up to ${effectiveMaxQardHasanAmount} (${savingsCapPct}% of own savings or ${hardCap.toLocaleString('en-US')} cap, whichever is lower).`
     );
   }
 
   const reasons = [...blockingReasons, ...passingReasons];
-  const savingsCapOk = effectiveMaxLoanAmount >= 100;
+  const savingsCapOk = effectiveMaxQardHasanAmount >= 100;
 
   return {
-    noActiveLoan,
+    noActiveQardHasan,
     noOverdueInstallments,
     overdueCount,
-    activeLoanId: activeOrPendingLoan?.id,
-    activeApplicationId: activeOrPendingLoan?.applicationId || activeOrPendingLoan?.id,
-    returnedLoanId: returnedLoan?.id,
-    returnedApplicationId: returnedLoan?.applicationId || returnedLoan?.id,
+    activeQardHasanId: activeOrPendingQardHasan?.id,
+    activeApplicationId: activeOrPendingQardHasan?.applicationId || activeOrPendingQardHasan?.id,
+    returnedQardHasanId: returnedQardHasan?.id,
+    returnedApplicationId: returnedQardHasan?.applicationId || returnedQardHasan?.id,
     beforeMaturityDate,
     memberTotalSavings,
-    effectiveMaxLoanAmount,
+    effectiveMaxQardHasanAmount,
     effectiveMaxInstallmentMonths,
     eligible:
-      noActiveLoan &&
+      noActiveQardHasan &&
       noOverdueInstallments &&
       beforeMaturityDate &&
       savingsCapOk,
@@ -468,67 +468,67 @@ export function buildDashboardOverview(
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const projectStartYm = projectStartDate.slice(0, 7);
 
-  const approvedContributions = state.contributions.filter(
-    (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const approvedSavings = state.savings.filter(
+    (c) => c.status === 'approved' && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const pendingContributions = state.contributions.filter(
-    (c) => c.status === 'pending' && isContributionOnOrAfterProjectStart(c, projectStartDate)
-  );
-
-  const totalContributionsPool = round2(
-    approvedContributions.reduce((sum, c) => sum + c.amount, 0)
-  );
-  const pendingContributionsAmount = round2(
-    pendingContributions.reduce((sum, c) => sum + c.amount, 0)
+  const pendingSavings = state.savings.filter(
+    (c) => c.status === 'pending' && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
 
-  const projectLoans = state.loans.filter((l) =>
-    isLoanOnOrAfterProjectStart(l, projectStartDate)
+  const totalSavingsPool = round2(
+    approvedSavings.reduce((sum, c) => sum + c.amount, 0)
+  );
+  const pendingSavingsAmount = round2(
+    pendingSavings.reduce((sum, c) => sum + c.amount, 0)
+  );
+
+  const projectQardHasans = state.qardHasans.filter((l) =>
+    isQardHasanOnOrAfterProjectStart(l, projectStartDate)
   );
 
   // Only confirmed / disbursed loans ('active' or 'repaid') deduct from central fund balance
-  const disbursedLoans = projectLoans.filter((l) => l.status === 'active' || l.status === 'repaid');
-  const approvedLoansDeducted = round2(disbursedLoans.reduce((sum, l) => sum + l.amount, 0));
-  const totalLoansDisbursed = approvedLoansDeducted;
-  const totalRepaid = round2(disbursedLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
-  const activeLoansList = projectLoans.filter((l) => l.status === 'active');
-  const activeLoansOutstanding = round2(
-    activeLoansList.reduce((sum, l) => sum + l.remainingBalance, 0)
+  const disbursedQardHasans = projectQardHasans.filter((l) => l.status === 'active' || l.status === 'repaid');
+  const approvedQardHasansDeducted = round2(disbursedQardHasans.reduce((sum, l) => sum + l.amount, 0));
+  const totalQardHasansDisbursed = approvedQardHasansDeducted;
+  const totalRepaid = round2(disbursedQardHasans.reduce((sum, l) => sum + l.totalRepaid, 0));
+  const activeQardHasansList = projectQardHasans.filter((l) => l.status === 'active');
+  const activeQardHasansOutstanding = round2(
+    activeQardHasansList.reduce((sum, l) => sum + l.remainingBalance, 0)
   );
 
   // Central balance: + Approved Contributions - Disbursed Loans + Verified Loan Repayments
   // Exclude confirmed P2P pre-funded amounts on not-yet-disbursed loans, since those approved
   // P2P inflows already bypassed central custody while being counted in totalContributionsPool / repayments.
   const preFundedNotDisbursedP2p = round2(
-    projectLoans
+    projectQardHasans
       .filter((l) => l.status !== 'active' && l.status !== 'repaid')
       .reduce((sum, l) => sum + (l.p2pFundedAmount || 0), 0)
   );
   const centralBalance = round2(
-    totalContributionsPool - approvedLoansDeducted + totalRepaid - preFundedNotDisbursedP2p
+    totalSavingsPool - approvedQardHasansDeducted + totalRepaid - preFundedNotDisbursedP2p
   );
   const availableLiquidity = round2(Math.max(0, centralBalance));
-  const amanahHeight = totalContributionsPool;
-  const qardHasanTotalCurrent = activeLoansOutstanding;
+  const amanahHeight = totalSavingsPool;
+  const qardHasanTotalCurrent = activeQardHasansOutstanding;
 
-  const pendingLoansReviewCount = projectLoans.filter(
+  const pendingQardHasansReviewCount = projectQardHasans.filter(
     (l) => l.status === 'pending_manager_review'
   ).length;
-  const pendingShuraReviewCount = projectLoans.filter(
+  const pendingShuraReviewCount = projectQardHasans.filter(
     (l) => l.status === 'pending_shura_review'
   ).length;
-  const pendingVotesCount = projectLoans.filter((l) => l.status === 'pending_vote').length;
-  const pendingDisbursementsCount = projectLoans.filter(
+  const pendingVotesCount = projectQardHasans.filter((l) => l.status === 'pending_vote').length;
+  const pendingDisbursementsCount = projectQardHasans.filter(
     (l) => l.status === 'approved_pending_disbursement' || l.status === 'pending_accounts_decision'
   ).length;
-  const deferredLoansCount = projectLoans.filter(
+  const deferredQardHasansCount = projectQardHasans.filter(
     (l) => l.status === 'deferred_next_month'
   ).length;
-  const pendingRepaymentsCount = projectLoans.reduce(
+  const pendingRepaymentsCount = projectQardHasans.reduce(
     (sum, l) => sum + l.installments.filter((i) => i.status === 'pending_verification').length,
     0
   );
-  const overdueInstallmentsCount = projectLoans.reduce(
+  const overdueInstallmentsCount = projectQardHasans.reduce(
     (sum, l) =>
       sum + (l.status === 'active' ? l.installments.filter((i) => i.status === 'overdue').length : 0),
     0
@@ -553,31 +553,31 @@ export function buildDashboardOverview(
     monthKey: currentMonthKey,
   } = getDhakaCurrentYearMonth(now);
   const isProjectMonthActive = currentMonthKey >= projectStartYm;
-  const monthlyTarget = resolveMonthlyContributionTarget(
+  const monthlyTarget = resolveMonthlySavingTarget(
     state.fundConfig,
     currentMonthKey,
     referenceDate
   );
 
   // Contributing members exclude Admin-only accounts (dual-role admins with member remain contributing)
-  const contributingActiveMembers = state.users.filter(
+  const savingActiveMembers = state.users.filter(
     (u) => u.status === 'active' && !isAdminOnlyUser(u)
   );
 
-  const thisMonthMemberClearance: MonthClearanceEntry[] = contributingActiveMembers.map((m) => {
-    const memberMonthContribs = state.contributions.filter(
+  const thisMonthMemberClearance: MonthClearanceEntry[] = savingActiveMembers.map((m) => {
+    const memberMonthSavings = state.savings.filter(
       (c) =>
         c.userId === m.id &&
         c.billingMonth === currentMonthKey &&
-        isContributionOnOrAfterProjectStart(c, projectStartDate)
+        isSavingOnOrAfterProjectStart(c, projectStartDate)
     );
     const approvedAmt = round2(
-      memberMonthContribs
+      memberMonthSavings
         .filter((c) => c.status === 'approved')
         .reduce((s, c) => s + c.amount, 0)
     );
     const pendingAmt = round2(
-      memberMonthContribs
+      memberMonthSavings
         .filter((c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack')
         .reduce((s, c) => s + c.amount, 0)
     );
@@ -589,26 +589,26 @@ export function buildDashboardOverview(
       memberCode: m.memberCode,
       role: m.role,
       cleared,
-      contributedAmount: approvedAmt,
+      savedAmount: approvedAmt,
       targetAmount: targetForMonth,
       status: cleared ? 'cleared' : pendingAmt > 0 ? 'pending' : 'due',
     };
   });
 
-  const thisMonthClearanceTotalMembers = contributingActiveMembers.length;
+  const thisMonthClearanceTotalMembers = savingActiveMembers.length;
   const thisMonthClearanceClearedMembers = thisMonthMemberClearance.filter((e) => e.cleared).length;
-  const thisMonthContributionTarget = isProjectMonthActive
+  const thisMonthSavingTarget = isProjectMonthActive
     ? round2(thisMonthClearanceTotalMembers * monthlyTarget)
     : 0;
-  const thisMonthContributionCollected = round2(
-    approvedContributions
+  const thisMonthSavingCollected = round2(
+    approvedSavings
       .filter((c) => c.billingMonth === currentMonthKey)
       .reduce((s, c) => s + c.amount, 0)
   );
 
   let cumulativeExpectedTarget = 0;
   let cumulativeUnpaidDue = 0;
-  contributingActiveMembers.forEach((m) => {
+  savingActiveMembers.forEach((m) => {
     const effectiveStartYm = computeEffectiveMemberStartMonth(
       m.joinedAt,
       projectStartYm,
@@ -620,11 +620,11 @@ export function buildDashboardOverview(
         : [];
     months.forEach((ym) => {
       const ymTarget = round2(
-        resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+        resolveMonthlySavingTarget(state.fundConfig, ym, referenceDate)
       );
       cumulativeExpectedTarget = round2(cumulativeExpectedTarget + ymTarget);
       const ymPaid = round2(
-        approvedContributions
+        approvedSavings
           .filter((c) => c.userId === m.id && c.billingMonth === ym)
           .reduce((s, c) => s + c.amount, 0)
       );
@@ -634,16 +634,16 @@ export function buildDashboardOverview(
     });
   });
 
-  const thisMonthDueTarget = round2(Math.max(thisMonthContributionTarget, cumulativeExpectedTarget));
+  const thisMonthDueTarget = round2(Math.max(thisMonthSavingTarget, cumulativeExpectedTarget));
   const thisMonthDueRemaining = round2(cumulativeUnpaidDue);
 
   let thisMonthHasanInstallmentNeed = 0;
   let thisMonthHasanInstallmentCollected = 0;
-  state.loans
+  state.qardHasans
     .filter(
       (l) =>
         (l.status === 'active' || l.status === 'repaid') &&
-        isLoanOnOrAfterProjectStart(l, projectStartDate)
+        isQardHasanOnOrAfterProjectStart(l, projectStartDate)
     )
     .forEach((l) => {
       l.installments.forEach((inst) => {
@@ -715,7 +715,7 @@ export function buildDashboardOverview(
   thisMonthHasanInstallmentNeed = round2(thisMonthHasanInstallmentNeed);
   thisMonthHasanInstallmentCollected = round2(thisMonthHasanInstallmentCollected);
 
-  const activeBorrowers: ActiveBorrowerSummary[] = activeLoansList.map((l) => {
+  const activeBorrowers: ActiveBorrowerSummary[] = activeQardHasansList.map((l) => {
     const upcomingInsts = l.installments
       .filter(
         (inst) =>
@@ -727,7 +727,7 @@ export function buildDashboardOverview(
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     const missedInstallmentsCount = l.installments.filter((i) => i.status === 'overdue').length;
     return {
-      loanId: l.id,
+      qardHasanId: l.id,
       borrowerId: l.borrowerId,
       borrowerName: l.borrowerName,
       borrowerCode: l.borrowerCode,
@@ -739,34 +739,34 @@ export function buildDashboardOverview(
     };
   });
 
-  const personalContribs = state.contributions.filter(
-    (c) => c.userId === currentUser.id && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const personalSavings = state.savings.filter(
+    (c) => c.userId === currentUser.id && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const personalApproved = personalContribs.filter((c) => c.status === 'approved');
-  const personalPending = personalContribs.filter(
+  const personalApproved = personalSavings.filter((c) => c.status === 'approved');
+  const personalPending = personalSavings.filter(
     (c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack'
   );
 
-  const sortedPersonalContribs = [...personalContribs].sort((a, b) =>
+  const sortedPersonalSavings = [...personalSavings].sort((a, b) =>
     b.submittedAt.localeCompare(a.submittedAt)
   );
   const sortedPersonalApproved = [...personalApproved].sort((a, b) =>
     b.submittedAt.localeCompare(a.submittedAt)
   );
-  const latestContrib = sortedPersonalApproved[0] || sortedPersonalContribs[0] || null;
-  const lastContribution = latestContrib
+  const latestSaving = sortedPersonalApproved[0] || sortedPersonalSavings[0] || null;
+  const lastSaving = latestSaving
     ? {
-        id: latestContrib.id,
-        billingMonth: latestContrib.billingMonth,
-        amount: latestContrib.amount,
-        submittedAt: latestContrib.submittedAt,
-        status: latestContrib.status,
+        id: latestSaving.id,
+        billingMonth: latestSaving.billingMonth,
+        amount: latestSaving.amount,
+        submittedAt: latestSaving.submittedAt,
+        status: latestSaving.status,
       }
     : null;
 
   const currentMonthTarget = isProjectMonthActive ? round2(monthlyTarget) : 0;
   const currentMonthSubmittedTotal = round2(
-    personalContribs
+    personalSavings
       .filter(
         (c) =>
           c.billingMonth === currentMonthKey &&
@@ -782,8 +782,8 @@ export function buildDashboardOverview(
     currentMonthSubmittedTotal >= currentMonthTarget;
   const configuredMonthlyDueDay = state.fundConfig.monthlyDueDay ?? 10;
 
-  let dueContributionMonths = 0;
-  let dueContributionAmount = 0;
+  let dueSavingMonths = 0;
+  let dueSavingAmount = 0;
   let earliestUnpaidSubmittedMonth: string | null = null;
   if (!isAdminOnlyUser(currentUser)) {
     const effectiveStartYm = computeEffectiveMemberStartMonth(
@@ -797,7 +797,7 @@ export function buildDashboardOverview(
         : [];
     for (const ym of months) {
       const monthTarget = round2(
-        resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+        resolveMonthlySavingTarget(state.fundConfig, ym, referenceDate)
       );
       const paidForMonth = round2(
         personalApproved
@@ -805,12 +805,12 @@ export function buildDashboardOverview(
           .reduce((s, c) => s + c.amount, 0)
       );
       if (paidForMonth < monthTarget) {
-        dueContributionMonths += 1;
-        dueContributionAmount = round2(dueContributionAmount + round2(monthTarget - paidForMonth));
+        dueSavingMonths += 1;
+        dueSavingAmount = round2(dueSavingAmount + round2(monthTarget - paidForMonth));
       }
       if (!earliestUnpaidSubmittedMonth && monthTarget > 0) {
         const submittedForMonth = round2(
-          personalContribs
+          personalSavings
             .filter(
               (c) =>
                 c.billingMonth === ym &&
@@ -829,36 +829,36 @@ export function buildDashboardOverview(
 
   // Each billing month's last payment date is the dueDay of THAT same month
   // (e.g. Nov -> Nov 10, Dec -> Dec 10). Never map Nov's due date to Dec 10.
-  let nextContributionDeadline: string;
+  let nextSavingDeadline: string;
   if (earliestUnpaidSubmittedMonth) {
     const [uy, um] = earliestUnpaidSubmittedMonth.split('-').map(Number);
-    nextContributionDeadline = getMonthDueDate(uy, um - 1, configuredMonthlyDueDay);
+    nextSavingDeadline = getMonthDueDate(uy, um - 1, configuredMonthlyDueDay);
   } else if (!isProjectMonthActive && /^\d{4}-\d{2}$/.test(projectStartYm)) {
     const [py, pm] = projectStartYm.split('-').map(Number);
-    nextContributionDeadline = getMonthDueDate(py, pm - 1, configuredMonthlyDueDay);
+    nextSavingDeadline = getMonthDueDate(py, pm - 1, configuredMonthlyDueDay);
   } else {
-    nextContributionDeadline = hasCurrentMonthApprovedOrPending
+    nextSavingDeadline = hasCurrentMonthApprovedOrPending
       ? getMonthDueDate(dhakaYear, dhakaMonth, configuredMonthlyDueDay)
       : getMonthDueDate(dhakaYear, dhakaMonth - 1, configuredMonthlyDueDay);
   }
 
-  const personalLoans = projectLoans.filter((l) => l.borrowerId === currentUser.id);
-  const personalActiveLoans = personalLoans.filter((l) => l.status === 'active');
-  const activeLoanBalance = round2(
-    personalActiveLoans.reduce((sum, l) => sum + l.remainingBalance, 0)
+  const personalQardHasans = projectQardHasans.filter((l) => l.borrowerId === currentUser.id);
+  const personalActiveQardHasans = personalQardHasans.filter((l) => l.status === 'active');
+  const activeQardHasanBalance = round2(
+    personalActiveQardHasans.reduce((sum, l) => sum + l.remainingBalance, 0)
   );
-  const activeLoanMainAmount = round2(
-    personalActiveLoans.reduce((sum, l) => sum + l.amount, 0)
+  const activeQardHasanMainAmount = round2(
+    personalActiveQardHasans.reduce((sum, l) => sum + l.amount, 0)
   );
-  const activeLoanDueAmount = activeLoanBalance;
-  const totalRepaidPersonal = round2(personalLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
+  const activeQardHasanDueAmount = activeQardHasanBalance;
+  const totalRepaidPersonal = round2(personalQardHasans.reduce((sum, l) => sum + l.totalRepaid, 0));
 
-  const allPersonalPaidInsts = personalLoans
+  const allPersonalPaidInsts = personalQardHasans
     .flatMap((l) =>
       l.installments
         .filter((inst) => inst.status === 'paid' && inst.paidAt)
         .map((inst) => ({
-          loanId: l.id,
+          qardHasanId: l.id,
           applicationId: l.applicationId || l.id,
           installmentNumber: inst.installmentNumber,
           amount: inst.paidAmount,
@@ -868,7 +868,7 @@ export function buildDashboardOverview(
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt));
   const lastHasanInstallment = allPersonalPaidInsts[0] || null;
 
-  const overduePersonalInsts = personalActiveLoans.flatMap((l) =>
+  const overduePersonalInsts = personalActiveQardHasans.flatMap((l) =>
     l.installments.filter((i) => i.status === 'overdue')
   );
   const missedInstallmentsCount = overduePersonalInsts.length;
@@ -876,7 +876,7 @@ export function buildDashboardOverview(
     overduePersonalInsts.reduce((s, i) => s + Math.max(0, round2((i.amount || 0) - (i.paidAmount || 0))), 0)
   );
 
-  const nextLoanInsts = personalActiveLoans
+  const nextQardHasanInsts = personalActiveQardHasans
     .flatMap((l) =>
       l.installments.filter(
         (i) =>
@@ -887,13 +887,13 @@ export function buildDashboardOverview(
       )
     )
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const nextLoanDeadline = nextLoanInsts[0]?.dueDate || null;
+  const nextQardHasanDeadline = nextQardHasanInsts[0]?.dueDate || null;
   const nextOverallDeadline =
-    nextLoanDeadline && nextLoanDeadline < nextContributionDeadline
-      ? nextLoanDeadline
-      : nextContributionDeadline;
+    nextQardHasanDeadline && nextQardHasanDeadline < nextSavingDeadline
+      ? nextQardHasanDeadline
+      : nextSavingDeadline;
 
-  const personalTotalContributed = round2(personalApproved.reduce((s, c) => s + c.amount, 0));
+  const personalTotalSaved = round2(personalApproved.reduce((s, c) => s + c.amount, 0));
   const totalProfitDistributed =
     Math.round(
       state.halalProjects.reduce(
@@ -922,16 +922,16 @@ export function buildDashboardOverview(
   const monthMap = new Map<string, MonthlyCashflowPoint>();
   const ensureMonth = (m: string) => {
     if (!monthMap.has(m)) {
-      monthMap.set(m, { month: m, contributions: 0, disbursed: 0, repaid: 0 });
+      monthMap.set(m, { month: m, savings: 0, disbursed: 0, repaid: 0 });
     }
     return monthMap.get(m)!;
   };
 
-  approvedContributions.forEach((c) => {
+  approvedSavings.forEach((c) => {
     const pt = ensureMonth(c.billingMonth);
-    pt.contributions = round2(pt.contributions + c.amount);
+    pt.savings = round2(pt.savings + c.amount);
   });
-  disbursedLoans.forEach((l) => {
+  disbursedQardHasans.forEach((l) => {
     const disbYm = getDhakaYearMonthFromIso(l.disbursedAt || l.approvedAt || l.requestedAt);
     if (disbYm) {
       const pt = ensureMonth(disbYm);
@@ -1003,10 +1003,10 @@ export function buildDashboardOverview(
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
   };
 
-  const leaderboard: LeaderboardEntry[] = contributingActiveMembers
+  const leaderboard: LeaderboardEntry[] = savingActiveMembers
     .map((member) => {
-      const memberApproved = approvedContributions.filter((c) => c.userId === member.id);
-      const totalContributed = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
+      const memberApproved = approvedSavings.filter((c) => c.userId === member.id);
+      const totalSaved = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
       const approvedByMonth = new Map<string, number>();
       for (const c of memberApproved) {
         approvedByMonth.set(
@@ -1018,7 +1018,7 @@ export function buildDashboardOverview(
         Array.from(approvedByMonth.entries())
           .filter(([ym, amt]) => {
             const target = round2(
-              resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+              resolveMonthlySavingTarget(state.fundConfig, ym, referenceDate)
             );
             return target <= 0 ? amt > 0 : amt >= target;
           })
@@ -1062,8 +1062,8 @@ export function buildDashboardOverview(
         memberName: member.name,
         memberCode: member.memberCode,
         photoUrl: member.photoUrl,
-        totalContributed,
-        approvedContributionsCount: memberApproved.length,
+        totalSaved,
+        approvedSavingsCount: memberApproved.length,
         approvedMonthsCount,
         currentStreakMonths: streak,
         consistencyScore,
@@ -1072,8 +1072,8 @@ export function buildDashboardOverview(
       };
     })
     .sort((a, b) => {
-      if (b.totalContributed !== a.totalContributed) {
-        return b.totalContributed - a.totalContributed;
+      if (b.totalSaved !== a.totalSaved) {
+        return b.totalSaved - a.totalSaved;
       }
       if (b.currentStreakMonths !== a.currentStreakMonths) {
         return b.currentStreakMonths - a.currentStreakMonths;
@@ -1100,7 +1100,7 @@ export function buildDashboardOverview(
   );
   const committeeAccess = getEffectiveMemberCommitteeAccess(state, currentUser);
   const pendingMyShuraSignatureCount = committeeAccess.isShuraMember
-    ? projectLoans.filter((l) => {
+    ? projectQardHasans.filter((l) => {
         if (l.status !== 'pending_shura_review' || l.borrowerId === currentUser.id) return false;
         const activeRound = l.shuraReviewRound || 1;
         return !(l.shuraReviews || []).some(
@@ -1111,7 +1111,7 @@ export function buildDashboardOverview(
       }).length
     : 0;
   const pendingAccountsDisbursementCount = committeeAccess.isAccountsMember
-    ? projectLoans.filter(
+    ? projectQardHasans.filter(
         (l) =>
           (l.status === 'approved_pending_disbursement' ||
             l.status === 'pending_accounts_decision') &&
@@ -1119,17 +1119,17 @@ export function buildDashboardOverview(
       ).length
     : 0;
 
-  const pendingP2pContribAckCount = state.contributions.filter(
+  const pendingP2pSavingAckCount = state.savings.filter(
     (c) =>
       c.status === 'awaiting_recipient_ack' &&
       c.p2pRecipientUserId === currentUser.id &&
-      isContributionOnOrAfterProjectStart(c, projectStartDate)
+      isSavingOnOrAfterProjectStart(c, projectStartDate)
   ).length;
   const pendingP2pInstAckCount = countPendingP2pInstallmentAcks(
-    projectLoans,
+    projectQardHasans,
     currentUser.id
   );
-  const pendingP2pAckCount = pendingP2pContribAckCount + pendingP2pInstAckCount;
+  const pendingP2pAckCount = pendingP2pSavingAckCount + pendingP2pInstAckCount;
 
   const fundSources = computeSeparatedFundPools(state, projectStartDate);
   const monthlyLiquidityPlan = evaluateMonthlyCollectionPriorityPlan(state, now);
@@ -1137,34 +1137,34 @@ export function buildDashboardOverview(
   return {
     config: {
       ...state.fundConfig,
-      monthlyContributionAmount: monthlyTarget,
+      monthlySavingAmount: monthlyTarget,
     },
     phase,
     daysUntilMaturity,
     treasury: {
-      totalContributionsPool,
-      approvedContributionsCount: approvedContributions.length,
+      totalSavingsPool,
+      approvedSavingsCount: approvedSavings.length,
       amanahHeight,
       currentBalance: centralBalance,
       qardHasanTotalCurrent,
-      totalLoansDisbursed,
-      approvedLoansDeducted,
+      totalQardHasansDisbursed,
+      approvedQardHasansDeducted,
       totalRepaid,
-      activeLoansOutstanding,
+      activeQardHasansOutstanding,
       centralBalance,
       availableLiquidity,
-      pendingContributionsAmount,
-      pendingContributionsCount: pendingContributions.length,
-      pendingLoansReviewCount,
+      pendingSavingsAmount,
+      pendingSavingsCount: pendingSavings.length,
+      pendingQardHasansReviewCount,
       pendingShuraReviewCount,
       pendingVotesCount,
       pendingDisbursementsCount,
-      deferredLoansCount,
+      deferredQardHasansCount,
       pendingRepaymentsCount,
       overdueInstallmentsCount,
       totalProfitDistributedPool,
       activeMembersCount: state.users.filter((u) => u.status === 'active').length,
-      contributingMembersCount: contributingActiveMembers.length,
+      savingMembersCount: savingActiveMembers.length,
       pendingMembersCount,
       pendingProfileRequestsCount,
       openDecisionPollsCount,
@@ -1172,8 +1172,8 @@ export function buildDashboardOverview(
       unreadNotificationsCount,
       emailQueueAttentionCount,
       thisMonthKey: currentMonthKey,
-      thisMonthContributionTarget,
-      thisMonthContributionCollected,
+      thisMonthSavingTarget,
+      thisMonthSavingCollected,
       thisMonthDueTarget,
       thisMonthDueRemaining,
       thisMonthHasanInstallmentNeed,
@@ -1186,25 +1186,25 @@ export function buildDashboardOverview(
       monthlyLiquidityPlan,
     },
     personal: {
-      totalContributed: personalTotalContributed,
-      approvedContributionsCount: personalApproved.length,
-      pendingContributionsCount: personalPending.length,
+      totalSaved: personalTotalSaved,
+      approvedSavingsCount: personalApproved.length,
+      pendingSavingsCount: personalPending.length,
       pendingP2pAckCount,
-      lastContribution,
-      nextContributionDeadline,
-      dueContributionMonths,
-      dueContributionAmount,
-      activeLoanBalance,
-      activeLoanMainAmount,
-      activeLoanDueAmount,
+      lastSaving,
+      nextSavingDeadline,
+      dueSavingMonths,
+      dueSavingAmount,
+      activeQardHasanBalance,
+      activeQardHasanMainAmount,
+      activeQardHasanDueAmount,
       totalRepaidPersonal,
       lastHasanInstallment,
       missedInstallmentsCount,
       missedInstallmentsAmount,
-      nextLoanDeadline,
+      nextQardHasanDeadline,
       nextOverallDeadline,
       totalProfitDistributed,
-      eligibility: evaluateLoanEligibility(state, currentUser.id, now, currentUser.role),
+      eligibility: evaluateQardHasanEligibility(state, currentUser.id, now, currentUser.role),
       isShuraMember: committeeAccess.isShuraMember,
       isAccountsMember: committeeAccess.isAccountsMember,
       hasSeatedAccountsCommittee: committeeAccess.accountsMembers.length > 0,
@@ -1228,59 +1228,59 @@ export function buildDashboardOverview(
   };
 }
 
-export function hydrateContributionForViewer(
-  contribution: Contribution,
+export function hydrateSavingForViewer(
+  saving: Saving,
   viewer: PublicUser,
   state?: DatabaseState
-): Contribution {
+): Saving {
   const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const isP2pRecipient =
-    contribution.settlementChannel === 'p2p' && contribution.p2pRecipientUserId === viewer.id;
+    saving.settlementChannel === 'p2p' && saving.p2pRecipientUserId === viewer.id;
   const isCentralBankHolder =
     (Boolean(access?.isSmsReceiver) || Boolean(access?.isBankHolderMember)) &&
-    contribution.settlementChannel !== 'p2p';
+    saving.settlementChannel !== 'p2p';
   const canDecrypt =
     viewer.role === 'admin' ||
     Boolean(access?.isAccountsMember) ||
     isCentralBankHolder ||
     isP2pRecipient ||
-    viewer.id === contribution.userId;
+    viewer.id === saving.userId;
 
   if (!canDecrypt) {
-    return { ...contribution, decryptedDetails: undefined };
+    return { ...saving, decryptedDetails: undefined };
   }
   try {
-    const decryptedDetails = decryptSensitiveObject<ContributionSensitiveDetails>(
-      contribution.encryptedDetails
+    const decryptedDetails = decryptSensitiveObject<SavingSensitiveDetails>(
+      saving.encryptedDetails
     );
-    return { ...contribution, decryptedDetails };
+    return { ...saving, decryptedDetails };
   } catch {
-    return contribution;
+    return saving;
   }
 }
 
-export function hydrateLoanForViewer(
-  loan: LoanRequest,
+export function hydrateQardHasanForViewer(
+  qardHasan: QardHasanRequest,
   viewer: PublicUser,
   state?: DatabaseState
-): LoanRequest {
+): QardHasanRequest {
   const access = state ? getEffectiveMemberCommitteeAccess(state, viewer) : null;
   const canDecryptSensitive = state
-    ? canUserViewLoanDossier(state, viewer, loan)
-    : viewer.role === 'admin' || viewer.id === loan.borrowerId;
+    ? canUserViewQardHasanDossier(state, viewer, qardHasan)
+    : viewer.role === 'admin' || viewer.id === qardHasan.borrowerId;
 
-  let decryptedSensitiveNotes: LoanSensitiveDetails | undefined;
+  let decryptedSensitiveNotes: QardHasanSensitiveDetails | undefined;
   if (canDecryptSensitive) {
     try {
-      decryptedSensitiveNotes = decryptSensitiveObject<LoanSensitiveDetails>(
-        loan.encryptedSensitiveNotes
+      decryptedSensitiveNotes = decryptSensitiveObject<QardHasanSensitiveDetails>(
+        qardHasan.encryptedSensitiveNotes
       );
     } catch {
       decryptedSensitiveNotes = undefined;
     }
   }
 
-  const hydratedInstallments = (loan.installments || []).map((inst) => {
+  const hydratedInstallments = (qardHasan.installments || []).map((inst) => {
     const isInstP2pRecipient =
       (inst.settlementChannel === 'p2p' && inst.p2pRecipientUserId === viewer.id) ||
       (Array.isArray(inst.partialSubmissions) &&
@@ -1341,17 +1341,17 @@ export function hydrateLoanForViewer(
     }
   });
 
-  const safeVotes = loan.votes || [];
+  const safeVotes = qardHasan.votes || [];
   const isAdmin = viewer.role === 'admin';
   const approveCountRaw = safeVotes.filter((v) => v.decision === 'approve').length;
   const rejectCountRaw = safeVotes.filter((v) => v.decision === 'reject').length;
   // Historical/pre-existing decided loans without voteResultRevealed explicitly false are considered revealed
   const isRevealed =
-    Boolean(loan.voteResultRevealed) ||
-    (loan.voteResultRevealed !== false &&
-      loan.status !== 'pending_vote' &&
-      loan.status !== 'pending_manager_review' &&
-      loan.status !== 'pending_shura_review');
+    Boolean(qardHasan.voteResultRevealed) ||
+    (qardHasan.voteResultRevealed !== false &&
+      qardHasan.status !== 'pending_vote' &&
+      qardHasan.status !== 'pending_manager_review' &&
+      qardHasan.status !== 'pending_shura_review');
 
   // Before reveal: everyone sees only the number of ballots cast — not the tally.
   // After reveal (or admin audit): show approve/reject counts.
@@ -1372,20 +1372,20 @@ export function hydrateLoanForViewer(
     : [];
 
   const rawSignedApplicationJson = canDecryptSensitive
-    ? loan.signedApplicationJson ||
+    ? qardHasan.signedApplicationJson ||
       (state
-        ? buildSignedLoanApplicationJson({
+        ? buildSignedQardHasanApplicationJson({
             state,
-            loan,
+            qardHasan,
             sensitiveNotes: decryptedSensitiveNotes,
           })
         : undefined)
     : undefined;
 
-  const activeShuraRound = loan.shuraReviewRound || 1;
-  const rawShuraReviews = Array.isArray(loan.shuraReviews) ? loan.shuraReviews : [];
-  const rawShuraHistory = Array.isArray(loan.shuraReviewHistory) ? loan.shuraReviewHistory : [];
-  const shuraFinalApproved = isShuraRoundFinalApproved(loan);
+  const activeShuraRound = qardHasan.shuraReviewRound || 1;
+  const rawShuraReviews = Array.isArray(qardHasan.shuraReviews) ? qardHasan.shuraReviews : [];
+  const rawShuraHistory = Array.isArray(qardHasan.shuraReviewHistory) ? qardHasan.shuraReviewHistory : [];
+  const shuraFinalApproved = isShuraRoundFinalApproved(qardHasan);
   const shuraVotesCount = rawShuraReviews.filter(
     (r) => (r.round || 1) === activeShuraRound
   ).length;
@@ -1405,28 +1405,28 @@ export function hydrateLoanForViewer(
     viewerId: viewer.id,
     revealApprovedIdentities: false,
   });
-  const sanitizedShuraDeclineSummary = redactShuraDeclineSummary(loan.shuraDeclineSummary);
+  const sanitizedShuraDeclineSummary = redactShuraDeclineSummary(qardHasan.shuraDeclineSummary);
   const signedApplicationJson = rawSignedApplicationJson
-    ? sanitizeSignedLoanDocumentForViewer(rawSignedApplicationJson, loan, viewer.id)
+    ? sanitizeSignedQardHasanDocumentForViewer(rawSignedApplicationJson, qardHasan, viewer.id)
     : undefined;
 
   return {
-    ...loan,
+    ...qardHasan,
     shuraVotesCount,
     hasCurrentUserShuraReviewed,
-    shuraAssignedMembers: shuraFinalApproved ? loan.shuraAssignedMembers : undefined,
+    shuraAssignedMembers: shuraFinalApproved ? qardHasan.shuraAssignedMembers : undefined,
     shuraReviews: sanitizedShuraReviews,
     shuraReviewHistory: sanitizedShuraHistory,
     shuraDeclineSummary: sanitizedShuraDeclineSummary,
     // Non-admins: only their own ballot (no peer identities). Admins get an audit ledger separately.
     votes: isAdmin ? [] : selfVotesOnly,
     voteResultRevealed: isRevealed,
-    totalVotesCast: loan.votes.length,
+    totalVotesCast: qardHasan.votes.length,
     approveCount: showTally ? approveCountRaw : undefined,
     rejectCount: showTally ? rejectCountRaw : undefined,
     // Admin-only full ledger for compliance audits — never sent to Shura or members.
     adminVoteLedger: isAdmin
-      ? loan.votes.map((v) => ({
+      ? qardHasan.votes.map((v) => ({
           ...v,
           isSelf: v.voterId === viewer.id,
         }))
@@ -1662,22 +1662,22 @@ export function buildMemberSummaries(
       }, new Map<string, FcmDeviceTokenRecord[]>())
     : null;
   return state.users.map((u) => {
-    const approvedContribs = state.contributions.filter(
+    const approvedSavings = state.savings.filter(
       (c) =>
         c.userId === u.id &&
         c.status === 'approved' &&
-        isContributionOnOrAfterProjectStart(c, projectStartDate)
+        isSavingOnOrAfterProjectStart(c, projectStartDate)
     );
-    const totalContributed = round2(approvedContribs.reduce((s, c) => s + c.amount, 0));
-    const userLoans = state.loans.filter(
-      (l) => l.borrowerId === u.id && isLoanOnOrAfterProjectStart(l, projectStartDate)
+    const totalSaved = round2(approvedSavings.reduce((s, c) => s + c.amount, 0));
+    const userQardHasans = state.qardHasans.filter(
+      (l) => l.borrowerId === u.id && isQardHasanOnOrAfterProjectStart(l, projectStartDate)
     );
-    const activeLoanBalance = round2(
-      userLoans
+    const activeQardHasanBalance = round2(
+      userQardHasans
         .filter((l) => l.status === 'active')
         .reduce((s, l) => s + l.remainingBalance, 0)
     );
-    const hasActiveLoan = userLoans.some((l) =>
+    const hasActiveQardHasan = userQardHasans.some((l) =>
       [
         'pending_manager_review',
         'pending_shura_review',
@@ -1754,10 +1754,10 @@ export function buildMemberSummaries(
       registrationDetails,
       activationCredentials,
       pushNotifications,
-      totalContributed,
-      approvedContributionsCount: approvedContribs.length,
-      activeLoanBalance,
-      hasActiveLoan,
+      totalSaved,
+      approvedSavingsCount: approvedSavings.length,
+      activeQardHasanBalance,
+      hasActiveQardHasan,
     };
   });
 }
@@ -1784,18 +1784,18 @@ export function buildMemberPublicProfile(
     }
   }
 
-  const allApprovedContribs = state.contributions.filter(
-    (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const allApprovedSavings = state.savings.filter(
+    (c) => c.status === 'approved' && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const totalPool = round2(allApprovedContribs.reduce((sum, c) => sum + c.amount, 0));
+  const totalPool = round2(allApprovedSavings.reduce((sum, c) => sum + c.amount, 0));
 
-  const memberContribs = state.contributions.filter(
-    (c) => c.userId === target.id && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const memberSavings = state.savings.filter(
+    (c) => c.userId === target.id && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const memberApproved = memberContribs.filter((c) => c.status === 'approved');
-  const memberPending = memberContribs.filter((c) => c.status === 'pending');
+  const memberApproved = memberSavings.filter((c) => c.status === 'approved');
+  const memberPending = memberSavings.filter((c) => c.status === 'pending');
 
-  const totalContributed = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
+  const totalSaved = round2(memberApproved.reduce((sum, c) => sum + c.amount, 0));
   const memberApprovedByMonth = new Map<string, number>();
   for (const c of memberApproved) {
     memberApprovedByMonth.set(
@@ -1807,7 +1807,7 @@ export function buildMemberPublicProfile(
     Array.from(memberApprovedByMonth.entries())
       .filter(([ym, amt]) => {
         const ymTarget = round2(
-          resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+          resolveMonthlySavingTarget(state.fundConfig, ym, referenceDate)
         );
         return ymTarget <= 0 ? amt > 0 : amt >= ymTarget;
       })
@@ -1858,7 +1858,7 @@ export function buildMemberPublicProfile(
   const consistencyScore = Math.min(100, Math.round((approvedMonthsCount / denominator) * 100));
 
   const fundSharePct =
-    totalPool > 0 ? Math.round((totalContributed / totalPool) * 10000) / 100 : 0;
+    totalPool > 0 ? Math.round((totalSaved / totalPool) * 10000) / 100 : 0;
 
   const totalProfitDistributed =
     Math.round(
@@ -1879,19 +1879,19 @@ export function buildMemberPublicProfile(
       ) * 100
     ) / 100;
 
-  const memberLoans = state.loans.filter(
-    (l) => l.borrowerId === target.id && isLoanOnOrAfterProjectStart(l, projectStartDate)
+  const memberQardHasans = state.qardHasans.filter(
+    (l) => l.borrowerId === target.id && isQardHasanOnOrAfterProjectStart(l, projectStartDate)
   );
-  const takenLoans = memberLoans.filter((l) => l.status === 'active' || l.status === 'repaid');
-  const activeLoanBalance = round2(
-    memberLoans
+  const takenQardHasans = memberQardHasans.filter((l) => l.status === 'active' || l.status === 'repaid');
+  const activeQardHasanBalance = round2(
+    memberQardHasans
       .filter((l) => l.status === 'active')
       .reduce((sum, l) => sum + l.remainingBalance, 0)
   );
-  const totalRepaid = round2(takenLoans.reduce((sum, l) => sum + l.totalRepaid, 0));
-  const loansRepaidCount = memberLoans.filter((l) => l.status === 'repaid').length;
+  const totalRepaid = round2(takenQardHasans.reduce((sum, l) => sum + l.totalRepaid, 0));
+  const qardHasansRepaidCount = memberQardHasans.filter((l) => l.status === 'repaid').length;
 
-  const recentContributions = [...memberApproved]
+  const recentSavings = [...memberApproved]
     .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth) || b.submittedAt.localeCompare(a.submittedAt))
     .slice(0, 12)
     .map((c) => ({
@@ -1923,21 +1923,21 @@ export function buildMemberPublicProfile(
     },
     fundSummary: {
       currency: state.fundConfig.currency,
-      monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig, currentMonthKey, now),
-      totalContributed,
-      approvedContributionsCount: memberApproved.length,
-      pendingContributionsCount: memberPending.length,
+      monthlyTarget: resolveMonthlySavingTarget(state.fundConfig, currentMonthKey, now),
+      totalSaved,
+      approvedSavingsCount: memberApproved.length,
+      pendingSavingsCount: memberPending.length,
       approvedMonthsCount,
       currentStreakMonths: streak,
       consistencyScore,
       currentMonthPaid,
       fundSharePct,
       totalProfitDistributed,
-      activeLoanBalance,
+      activeQardHasanBalance,
       totalRepaid,
-      totalLoansTakenCount: takenLoans.length,
-      loansRepaidCount,
-      recentContributions,
+      totalQardHasansTakenCount: takenQardHasans.length,
+      qardHasansRepaidCount,
+      recentSavings,
     },
   };
 }
@@ -1974,19 +1974,19 @@ export function buildGoogleSheetsBlueprint(
 ): SheetTabBlueprint[] {
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const balanceSheet = buildMonthlySheetData(state, targetMonth);
-  const approvedContribs = state.contributions.filter(
-    (c) => c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const approvedSavings = state.savings.filter(
+    (c) => c.status === 'approved' && isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const totalContrib = round2(approvedContribs.reduce((s, c) => s + c.amount, 0));
+  const totalSaving = round2(approvedSavings.reduce((s, c) => s + c.amount, 0));
   // Only disbursed loans ('active' or 'repaid') deduct from central treasury balance
-  const approvedLoans = state.loans.filter(
+  const approvedQardHasans = state.qardHasans.filter(
     (l) =>
-      isLoanOnOrAfterProjectStart(l, projectStartDate) &&
+      isQardHasanOnOrAfterProjectStart(l, projectStartDate) &&
       (l.status === 'active' || l.status === 'repaid')
   );
-  const totalLoansDeducted = round2(approvedLoans.reduce((s, l) => s + l.amount, 0));
-  const totalRepaid = round2(approvedLoans.reduce((s, l) => s + l.totalRepaid, 0));
-  const centralBalance = round2(totalContrib - totalLoansDeducted + totalRepaid);
+  const totalQardHasansDeducted = round2(approvedQardHasans.reduce((s, l) => s + l.amount, 0));
+  const totalRepaid = round2(approvedQardHasans.reduce((s, l) => s + l.totalRepaid, 0));
+  const centralBalance = round2(totalSaving - totalQardHasansDeducted + totalRepaid);
 
   const balanceSheetRows: (string | number)[][] = [
     [
@@ -2010,29 +2010,29 @@ export function buildGoogleSheetsBlueprint(
       r.name,
       r.memberCode,
       r.mobile,
-      r.previousSummary.contributionAmount,
+      r.previousSummary.savingAmount,
       r.previousSummary.qardHasanAmount,
       r.previousSummary.dueHasanaAmount,
-      r.thisMonth.contributionAmount,
+      r.thisMonth.savingAmount,
       r.thisMonth.qardHasanAmount,
       r.thisMonth.repaidAmount,
-      r.thisMonthSummary.contributionAmount,
+      r.thisMonthSummary.savingAmount,
       r.thisMonthSummary.qardHasanAmount,
       r.thisMonthSummary.dueHasanaAmount,
-      r.contributionStatus.toUpperCase(),
+      r.savingStatus.toUpperCase(),
     ]),
     [
       'TOTAL',
       `${balanceSheet.rows.length} Active Members`,
       balanceSheet.month,
       balanceSheet.currency,
-      balanceSheet.previousMonthSummary.contributionAmount,
+      balanceSheet.previousMonthSummary.savingAmount,
       balanceSheet.previousMonthSummary.qardHasanAmount,
       balanceSheet.previousMonthSummary.dueHasanaAmount,
-      balanceSheet.thisMonthOnly.contributionAmount,
+      balanceSheet.thisMonthOnly.savingAmount,
       balanceSheet.thisMonthOnly.qardHasanAmount,
       balanceSheet.thisMonthRepaidAmount,
-      balanceSheet.thisMonthSummary.contributionAmount,
+      balanceSheet.thisMonthSummary.savingAmount,
       balanceSheet.thisMonthSummary.qardHasanAmount,
       balanceSheet.thisMonthSummary.dueHasanaAmount,
       'BALANCED',
@@ -2046,8 +2046,8 @@ export function buildGoogleSheetsBlueprint(
     ['Project Start Date', projectStartDate, 'Anchor date from which all calculations begin'],
     ['Balance Sheet Period', balanceSheet.month, 'Active monthly sheet period synced'],
     ['Maturity Date', state.fundConfig.maturityDate, 'Pre-specified Halal investment transition date'],
-    ['Approved Contributions (+)', totalContrib, `${approvedContribs.length} approved deposits`],
-    ['Approved Loans Deducted (-)', totalLoansDeducted, `${approvedLoans.length} approved/active/repaid loans`],
+    ['Approved Contributions (+)', totalSaving, `${approvedSavings.length} approved deposits`],
+    ['Approved Loans Deducted (-)', totalQardHasansDeducted, `${approvedQardHasans.length} approved/active/repaid loans`],
     ['Verified Repayments (+)', totalRepaid, 'Installments returned to fund'],
     ['Central Fund Balance (=)', centralBalance, 'Live available cooperative treasury'],
     ['Active Members', state.users.filter((u) => u.status === 'active').length, 'Eligible voters'],
@@ -2072,13 +2072,13 @@ export function buildGoogleSheetsBlueprint(
       m.email,
       normalizeUserRoles(m.role, m.roles).join(' + '),
       m.status,
-      m.totalContributed,
-      m.activeLoanBalance,
+      m.totalSaved,
+      m.activeQardHasanBalance,
       m.joinedAt,
     ]),
   ];
 
-  const contribRows: (string | number)[][] = [
+  const savingRows: (string | number)[][] = [
     [
       'Contribution ID',
       'Member Code',
@@ -2092,8 +2092,8 @@ export function buildGoogleSheetsBlueprint(
       'Submitted At',
       'Reviewed By',
     ],
-    ...state.contributions
-      .filter((c) => isContributionOnOrAfterProjectStart(c, projectStartDate))
+    ...state.savings
+      .filter((c) => isSavingOnOrAfterProjectStart(c, projectStartDate))
       .map((c) => [
         c.id,
         c.memberCode,
@@ -2109,8 +2109,8 @@ export function buildGoogleSheetsBlueprint(
       ]),
   ];
 
-  const scopedLoans = state.loans.filter((l) => isLoanOnOrAfterProjectStart(l, projectStartDate));
-  const loanRows: (string | number)[][] = [
+  const scopedQardHasans = state.qardHasans.filter((l) => isQardHasanOnOrAfterProjectStart(l, projectStartDate));
+  const qardHasanRows: (string | number)[][] = [
     [
       'Loan ID',
       'Borrower Code',
@@ -2125,7 +2125,7 @@ export function buildGoogleSheetsBlueprint(
       'Status',
       'Requested At',
     ],
-    ...scopedLoans.map((l) => [
+    ...scopedQardHasans.map((l) => [
       l.id,
       l.borrowerCode,
       l.borrowerName,
@@ -2153,7 +2153,7 @@ export function buildGoogleSheetsBlueprint(
       'Provider',
       'Paid At',
     ],
-    ...scopedLoans.flatMap((l) =>
+    ...scopedQardHasans.flatMap((l) =>
       l.installments.map((inst) => [
         l.id,
         l.borrowerName,
@@ -2212,8 +2212,8 @@ export function buildGoogleSheetsBlueprint(
     { sheetName: 'Balance_Sheet', rows: balanceSheetRows },
     { sheetName: 'Fund_Summary', rows: summaryRows },
     { sheetName: 'Members', rows: memberRows },
-    { sheetName: 'Contributions', rows: contribRows },
-    { sheetName: 'Loans', rows: loanRows },
+    { sheetName: 'Savings', rows: savingRows },
+    { sheetName: 'QardHasans', rows: qardHasanRows },
     { sheetName: 'Installments', rows: installmentRows },
     { sheetName: 'Investment_Placements', rows: placementRows },
     { sheetName: 'Email_Notifications', rows: notificationRows },
@@ -2491,38 +2491,38 @@ export function buildMonthlySheetData(
   const nextMonth = shiftYm(month, 1);
 
   const monthlyTarget = round2(
-    resolveMonthlyContributionTarget(state.fundConfig, month, referenceDate)
+    resolveMonthlySavingTarget(state.fundConfig, month, referenceDate)
   );
-  const scopedContributions = state.contributions.filter((c) =>
-    isContributionOnOrAfterProjectStart(c, projectStartDate)
+  const scopedSavings = state.savings.filter((c) =>
+    isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const approvedContribs = scopedContributions.filter((c) => c.status === 'approved');
-  const pendingContribs = scopedContributions.filter((c) => c.status === 'pending');
+  const approvedSavings = scopedSavings.filter((c) => c.status === 'approved');
+  const pendingSavings = scopedSavings.filter((c) => c.status === 'pending');
 
-  const scopedLoans = state.loans.filter((l) =>
-    isLoanOnOrAfterProjectStart(l, projectStartDate)
+  const scopedQardHasans = state.qardHasans.filter((l) =>
+    isQardHasanOnOrAfterProjectStart(l, projectStartDate)
   );
-  const disbursedLoans = scopedLoans.filter(
+  const disbursedQardHasans = scopedQardHasans.filter(
     (l) => l.status === 'active' || l.status === 'repaid'
   );
 
-  const getLoanMonth = (loan: LoanRequest): string =>
-    getDhakaYearMonthFromIso(loan.disbursedAt || loan.approvedAt || loan.requestedAt || '');
+  const getQardHasanMonth = (qardHasan: QardHasanRequest): string =>
+    getDhakaYearMonthFromIso(qardHasan.disbursedAt || qardHasan.approvedAt || qardHasan.requestedAt || '');
 
   const getInstallmentPaidMonth = (
-    inst: NonNullable<LoanRequest['installments']>[number],
-    loan: LoanRequest
+    inst: NonNullable<QardHasanRequest['installments']>[number],
+    qardHasan: QardHasanRequest
   ): string =>
-    getDhakaYearMonthFromIso(inst.paidAt || inst.submittedAt || loan.completedAt || getLoanMonth(loan) || '');
+    getDhakaYearMonthFromIso(inst.paidAt || inst.submittedAt || qardHasan.completedAt || getQardHasanMonth(qardHasan) || '');
 
   const getInstallmentPaidInRange = (
-    inst: NonNullable<LoanRequest['installments']>[number],
-    loan: LoanRequest,
+    inst: NonNullable<QardHasanRequest['installments']>[number],
+    qardHasan: QardHasanRequest,
     targetMonth: string,
     inclusive: boolean
   ): number => {
     const matches = (ym: string) => (!ym ? true : inclusive ? ym <= targetMonth : ym < targetMonth);
-    const fallbackPaidMonth = getInstallmentPaidMonth(inst, loan);
+    const fallbackPaidMonth = getInstallmentPaidMonth(inst, qardHasan);
     const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
     const totalPaid = round2(
       inst.status === 'paid' ? inst.paidAmount || inst.amount || 0 : inst.paidAmount || 0
@@ -2551,18 +2551,18 @@ export function buildMonthlySheetData(
     return matches(fallbackPaidMonth) ? totalPaid : 0;
   };
 
-  const getPaidBeforeMonth = (loan: LoanRequest, targetMonth: string): number => {
+  const getPaidBeforeMonth = (qardHasan: QardHasanRequest, targetMonth: string): number => {
     let repaid = 0;
-    for (const inst of loan.installments || []) {
-      repaid = round2(repaid + getInstallmentPaidInRange(inst, loan, targetMonth, false));
+    for (const inst of qardHasan.installments || []) {
+      repaid = round2(repaid + getInstallmentPaidInRange(inst, qardHasan, targetMonth, false));
     }
     return round2(repaid);
   };
 
-  const getPaidThroughMonth = (loan: LoanRequest, targetMonth: string): number => {
+  const getPaidThroughMonth = (qardHasan: QardHasanRequest, targetMonth: string): number => {
     let repaid = 0;
-    for (const inst of loan.installments || []) {
-      repaid = round2(repaid + getInstallmentPaidInRange(inst, loan, targetMonth, true));
+    for (const inst of qardHasan.installments || []) {
+      repaid = round2(repaid + getInstallmentPaidInRange(inst, qardHasan, targetMonth, true));
     }
     return round2(repaid);
   };
@@ -2575,13 +2575,13 @@ export function buildMonthlySheetData(
     month,
     nextMonth,
   ]);
-  for (const c of scopedContributions) {
+  for (const c of scopedSavings) {
     if (/^\d{4}-\d{2}$/.test(c.billingMonth)) {
       monthSet.add(c.billingMonth);
     }
   }
-  for (const l of disbursedLoans) {
-    const lm = getLoanMonth(l);
+  for (const l of disbursedQardHasans) {
+    const lm = getQardHasanMonth(l);
     if (/^\d{4}-\d{2}$/.test(lm) && lm >= projectStartYm) {
       monthSet.add(lm);
     }
@@ -2619,23 +2619,23 @@ export function buildMonthlySheetData(
     }
     const mobile = reg?.mobile || member.phoneMasked || '—';
 
-    const memberApprovedContribs = approvedContribs.filter((c) => c.userId === member.id);
+    const memberApprovedSavings = approvedSavings.filter((c) => c.userId === member.id);
     const prevApprovedAmt = round2(
-      memberApprovedContribs
+      memberApprovedSavings
         .filter((c) => c.billingMonth < month)
         .reduce((sum, c) => sum + c.amount, 0)
     );
 
-    const memberMonthContribs = scopedContributions.filter(
+    const memberMonthSavings = scopedSavings.filter(
       (c) => c.userId === member.id && c.billingMonth === month
     );
     const approvedAmt = round2(
-      memberMonthContribs
+      memberMonthSavings
         .filter((c) => c.status === 'approved')
         .reduce((sum, c) => sum + c.amount, 0)
     );
     const pendingAmt = round2(
-      memberMonthContribs
+      memberMonthSavings
         .filter((c) => c.status === 'pending' || c.status === 'awaiting_recipient_ack')
         .reduce((sum, c) => sum + c.amount, 0)
     );
@@ -2647,47 +2647,47 @@ export function buildMonthlySheetData(
     const effectiveMonthTarget =
       month < projectStartYm || month < effectiveStartYm ? 0 : monthlyTarget;
 
-    let contributionStatus: MonthlySheetMemberRow['contributionStatus'] = 'due';
+    let savingStatus: MonthlySheetMemberRow['savingStatus'] = 'due';
     if (month < projectStartYm || month < effectiveStartYm) {
-      contributionStatus = 'paid';
+      savingStatus = 'paid';
     } else if (approvedAmt >= effectiveMonthTarget) {
-      contributionStatus = 'paid';
+      savingStatus = 'paid';
     } else if (approvedAmt > 0) {
-      contributionStatus = 'partial';
+      savingStatus = 'partial';
     } else if (pendingAmt > 0) {
-      contributionStatus = 'pending';
+      savingStatus = 'pending';
     }
 
-    let overallContributionDueMonths = 0;
-    let overallContributionDueAmount = 0;
+    let overallSavingDueMonths = 0;
+    let overallSavingDueAmount = 0;
     if (effectiveStartYm <= month) {
       const billingMonths = listBillingMonthsBetween(effectiveStartYm, month);
       for (const ym of billingMonths) {
         const ymTarget = round2(
-          resolveMonthlyContributionTarget(state.fundConfig, ym, referenceDate)
+          resolveMonthlySavingTarget(state.fundConfig, ym, referenceDate)
         );
         const ymPaid = round2(
-          memberApprovedContribs
+          memberApprovedSavings
             .filter((c) => c.billingMonth === ym)
             .reduce((sum, c) => sum + c.amount, 0)
         );
         if (ymPaid < ymTarget) {
-          overallContributionDueMonths += 1;
-          overallContributionDueAmount = round2(
-            overallContributionDueAmount + round2(ymTarget - ymPaid)
+          overallSavingDueMonths += 1;
+          overallSavingDueAmount = round2(
+            overallSavingDueAmount + round2(ymTarget - ymPaid)
           );
         }
       }
     }
 
     // Loans for this member disbursed on or before `month`
-    const memberLoansUpToMonth = disbursedLoans.filter((l) => {
+    const memberQardHasansUpToMonth = disbursedQardHasans.filter((l) => {
       if (l.borrowerId !== member.id) return false;
-      const lm = getLoanMonth(l);
+      const lm = getQardHasanMonth(l);
       return lm ? lm <= month : true;
     });
 
-    const relevantLoansForMonth: LoanRequest[] = [];
+    const relevantQardHasansForMonth: QardHasanRequest[] = [];
     let prevQardHasan = 0;
     let prevDueHasana = 0;
     let thisMonthQardHasan = 0;
@@ -2700,44 +2700,44 @@ export function buildMonthlySheetData(
     let thisMonthInstPending = false;
     let overallQardDueMonths = 0;
 
-    for (const loan of memberLoansUpToMonth) {
-      const lm = getLoanMonth(loan);
-      const isPriorLoan = !lm || lm < month;
-      const paidBefore = isPriorLoan ? getPaidBeforeMonth(loan, month) : 0;
-      const paidThrough = getPaidThroughMonth(loan, month);
+    for (const qardHasan of memberQardHasansUpToMonth) {
+      const lm = getQardHasanMonth(qardHasan);
+      const isPriorQardHasan = !lm || lm < month;
+      const paidBefore = isPriorQardHasan ? getPaidBeforeMonth(qardHasan, month) : 0;
+      const paidThrough = getPaidThroughMonth(qardHasan, month);
 
-      const openingRemaining = isPriorLoan ? Math.max(0, round2(loan.amount - paidBefore)) : 0;
-      const closingRemaining = Math.max(0, round2(loan.amount - paidThrough));
+      const openingRemaining = isPriorQardHasan ? Math.max(0, round2(qardHasan.amount - paidBefore)) : 0;
+      const closingRemaining = Math.max(0, round2(qardHasan.amount - paidThrough));
 
-      if (isPriorLoan) {
-        prevQardHasan = round2(prevQardHasan + loan.amount);
+      if (isPriorQardHasan) {
+        prevQardHasan = round2(prevQardHasan + qardHasan.amount);
         prevDueHasana = round2(prevDueHasana + openingRemaining);
         thisMonthRepaid = round2(
           thisMonthRepaid + Math.max(0, round2(openingRemaining - closingRemaining))
         );
       } else {
-        thisMonthQardHasan = round2(thisMonthQardHasan + loan.amount);
+        thisMonthQardHasan = round2(thisMonthQardHasan + qardHasan.amount);
         thisMonthRepaid = round2(
-          thisMonthRepaid + Math.max(0, round2(loan.amount - closingRemaining))
+          thisMonthRepaid + Math.max(0, round2(qardHasan.amount - closingRemaining))
         );
       }
 
       if (closingRemaining > 0) {
         totalDueAsOfMonth = round2(totalDueAsOfMonth + closingRemaining);
-        relevantLoansForMonth.push(loan);
+        relevantQardHasansForMonth.push(qardHasan);
       } else {
-        const completedMonth = getDhakaYearMonthFromIso(loan.completedAt || '');
+        const completedMonth = getDhakaYearMonthFromIso(qardHasan.completedAt || '');
         if (completedMonth === month) {
-          relevantLoansForMonth.push(loan);
+          relevantQardHasansForMonth.push(qardHasan);
         }
       }
 
-      for (const inst of loan.installments || []) {
+      for (const inst of qardHasan.installments || []) {
         const dueYm = (inst.dueDate || '').slice(0, 7);
-        const paidMonth = getInstallmentPaidMonth(inst, loan);
+        const paidMonth = getInstallmentPaidMonth(inst, qardHasan);
         const isPaidByMonth = inst.status === 'paid' && (!paidMonth || paidMonth <= month);
         const partialPaid = !isPaidByMonth
-          ? getInstallmentPaidInRange(inst, loan, month, true)
+          ? getInstallmentPaidInRange(inst, qardHasan, month, true)
           : 0;
         const remainingForInst = isPaidByMonth
           ? 0
@@ -2763,15 +2763,15 @@ export function buildMonthlySheetData(
       }
     }
 
-    const activeLoanForMonth = relevantLoansForMonth[0];
-    const hasQardHasan = relevantLoansForMonth.length > 0;
+    const activeQardHasanForMonth = relevantQardHasansForMonth[0];
+    const hasQardHasan = relevantQardHasansForMonth.length > 0;
     const qardHasanAmount = round2(
-      relevantLoansForMonth.reduce((sum, l) => sum + l.amount, 0)
+      relevantQardHasansForMonth.reduce((sum, l) => sum + l.amount, 0)
     );
 
-    const prevContribRounded = round2(prevApprovedAmt);
-    const thisContribRounded = round2(approvedAmt);
-    const closingContribRounded = round2(prevContribRounded + thisContribRounded);
+    const prevSavingRounded = round2(prevApprovedAmt);
+    const thisSavingRounded = round2(approvedAmt);
+    const closingSavingRounded = round2(prevSavingRounded + thisSavingRounded);
 
     const prevQardRounded = round2(prevQardHasan);
     const thisQardRounded = round2(thisMonthQardHasan);
@@ -2811,7 +2811,7 @@ export function buildMonthlySheetData(
       finalInstDue = 0;
     }
 
-    const netAmanahBalance = round2(closingContribRounded - closingDueRounded);
+    const netAmanahBalance = round2(closingSavingRounded - closingDueRounded);
 
     return {
       serialNo: index + 1,
@@ -2822,14 +2822,14 @@ export function buildMonthlySheetData(
       role: member.role,
       mobile,
       email: member.email,
-      contributionStatus,
-      contributionAmount: thisContribRounded,
-      contributionPendingAmount: round2(pendingAmt),
-      contributionTarget: effectiveMonthTarget,
+      savingStatus,
+      savingAmount: thisSavingRounded,
+      savingPendingAmount: round2(pendingAmt),
+      savingTarget: effectiveMonthTarget,
       hasQardHasan,
       qardHasanAmount,
-      activeLoanId: activeLoanForMonth?.id,
-      activeApplicationId: activeLoanForMonth?.applicationId || activeLoanForMonth?.id,
+      activeQardHasanId: activeQardHasanForMonth?.id,
+      activeApplicationId: activeQardHasanForMonth?.applicationId || activeQardHasanForMonth?.id,
       dueHasanaAmount: closingDueRounded,
       installmentDueThisMonth: round2(installmentDueThisMonth),
       thisMonthInstallmentStatus,
@@ -2837,23 +2837,23 @@ export function buildMonthlySheetData(
       thisMonthInstallmentPaid: finalInstPaid,
       thisMonthInstallmentDue: finalInstDue,
       overallQardDueMonths,
-      overallContributionDueMonths,
-      overallContributionDueAmount: round2(overallContributionDueAmount),
+      overallSavingDueMonths,
+      overallSavingDueAmount: round2(overallSavingDueAmount),
       netAmanahBalance,
       previousSummary: {
-        contributionAmount: prevContribRounded,
+        savingAmount: prevSavingRounded,
         qardHasanAmount: prevQardRounded,
         dueHasanaAmount: prevDueRounded,
       },
       thisMonth: {
-        contributionAmount: thisContribRounded,
+        savingAmount: thisSavingRounded,
         qardHasanAmount: thisQardRounded,
         dueHasanaAmount: dueChangeRounded,
         repaidAmount: repaidRounded,
         dueChangeAmount: dueChangeRounded,
       },
       thisMonthSummary: {
-        contributionAmount: closingContribRounded,
+        savingAmount: closingSavingRounded,
         qardHasanAmount: closingQardRounded,
         dueHasanaAmount: closingDueRounded,
       },
@@ -2861,14 +2861,14 @@ export function buildMonthlySheetData(
   });
 
   // Previous month cumulative summary (strictly < month)
-  const prevContributionAmount = round2(
-    approvedContribs
+  const prevSavingAmount = round2(
+    approvedSavings
       .filter((c) => c.billingMonth < month)
       .reduce((sum, c) => sum + c.amount, 0)
   );
 
-  const thisMonthContributionAmount = round2(
-    approvedContribs
+  const thisMonthSavingAmount = round2(
+    approvedSavings
       .filter((c) => c.billingMonth === month)
       .reduce((sum, c) => sum + c.amount, 0)
   );
@@ -2879,49 +2879,49 @@ export function buildMonthlySheetData(
   let endOfMonthDueHasanaAmount = 0;
   let totalRepaidInMonth = 0;
 
-  for (const loan of disbursedLoans) {
-    const lm = getLoanMonth(loan);
-    const isPriorLoan = !lm || lm < month;
-    const isThisMonthLoan = lm === month;
+  for (const qardHasan of disbursedQardHasans) {
+    const lm = getQardHasanMonth(qardHasan);
+    const isPriorQardHasan = !lm || lm < month;
+    const isThisMonthQardHasan = lm === month;
 
-    if (isPriorLoan) {
-      prevQardHasanAmount = round2(prevQardHasanAmount + loan.amount);
-    } else if (isThisMonthLoan) {
-      thisMonthQardHasanAmount = round2(thisMonthQardHasanAmount + loan.amount);
+    if (isPriorQardHasan) {
+      prevQardHasanAmount = round2(prevQardHasanAmount + qardHasan.amount);
+    } else if (isThisMonthQardHasan) {
+      thisMonthQardHasanAmount = round2(thisMonthQardHasanAmount + qardHasan.amount);
     }
 
-    if (isPriorLoan) {
-      const paidBeforeMonth = getPaidBeforeMonth(loan, month);
-      const openingRemaining = Math.max(0, round2(loan.amount - paidBeforeMonth));
+    if (isPriorQardHasan) {
+      const paidBeforeMonth = getPaidBeforeMonth(qardHasan, month);
+      const openingRemaining = Math.max(0, round2(qardHasan.amount - paidBeforeMonth));
       prevDueHasanaAmount = round2(prevDueHasanaAmount + openingRemaining);
 
-      const paidThrough = getPaidThroughMonth(loan, month);
-      const closingRemaining = Math.max(0, round2(loan.amount - paidThrough));
+      const paidThrough = getPaidThroughMonth(qardHasan, month);
+      const closingRemaining = Math.max(0, round2(qardHasan.amount - paidThrough));
       endOfMonthDueHasanaAmount = round2(endOfMonthDueHasanaAmount + closingRemaining);
       totalRepaidInMonth = round2(
         totalRepaidInMonth + Math.max(0, round2(openingRemaining - closingRemaining))
       );
-    } else if (isThisMonthLoan) {
-      const paidThrough = getPaidThroughMonth(loan, month);
-      const closingRemaining = Math.max(0, round2(loan.amount - paidThrough));
+    } else if (isThisMonthQardHasan) {
+      const paidThrough = getPaidThroughMonth(qardHasan, month);
+      const closingRemaining = Math.max(0, round2(qardHasan.amount - paidThrough));
       endOfMonthDueHasanaAmount = round2(endOfMonthDueHasanaAmount + closingRemaining);
       totalRepaidInMonth = round2(
-        totalRepaidInMonth + Math.max(0, round2(loan.amount - closingRemaining))
+        totalRepaidInMonth + Math.max(0, round2(qardHasan.amount - closingRemaining))
       );
     }
   }
 
   // All-time fund totals from project start date matching DashboardOverview
-  const fundHeight = round2(approvedContribs.reduce((sum, c) => sum + c.amount, 0));
-  const totalQardHasan = round2(disbursedLoans.reduce((sum, l) => sum + l.amount, 0));
+  const fundHeight = round2(approvedSavings.reduce((sum, c) => sum + c.amount, 0));
+  const totalQardHasan = round2(disbursedQardHasans.reduce((sum, l) => sum + l.amount, 0));
   const totalDueHasana = round2(
-    scopedLoans
+    scopedQardHasans
       .filter((l) => l.status === 'active')
       .reduce((sum, l) => sum + l.remainingBalance, 0)
   );
 
   // Include pending contributions in nothing misleading — keep all figures strictly verified
-  void pendingContribs;
+  void pendingSavings;
 
   return {
     month,
@@ -2931,18 +2931,18 @@ export function buildMonthlySheetData(
     monthlyTarget: month < projectStartYm ? 0 : monthlyTarget,
     availableMonths,
     previousMonthSummary: {
-      contributionAmount: round2(prevContributionAmount),
+      savingAmount: round2(prevSavingAmount),
       qardHasanAmount: round2(prevQardHasanAmount),
       dueHasanaAmount: round2(prevDueHasanaAmount),
     },
     thisMonthOnly: {
-      contributionAmount: round2(thisMonthContributionAmount),
+      savingAmount: round2(thisMonthSavingAmount),
       qardHasanAmount: round2(thisMonthQardHasanAmount),
       dueHasanaAmount: round2(endOfMonthDueHasanaAmount - prevDueHasanaAmount),
     },
     thisMonthRepaidAmount: round2(totalRepaidInMonth),
     thisMonthSummary: {
-      contributionAmount: round2(prevContributionAmount + thisMonthContributionAmount),
+      savingAmount: round2(prevSavingAmount + thisMonthSavingAmount),
       qardHasanAmount: round2(prevQardHasanAmount + thisMonthQardHasanAmount),
       dueHasanaAmount: round2(endOfMonthDueHasanaAmount),
     },

@@ -7,22 +7,22 @@ import {
   broadcastRealtimeEvent,
   buildApplicantSignatureRecord,
   buildDashboardOverview,
-  buildSignedLoanApplicationJson,
-  canUserViewLoanDossier,
+  buildSignedQardHasanApplicationJson,
+  canUserViewQardHasanDossier,
   computeInstallmentDueDate,
-  computeLoanPriorityScore,
+  computeQardHasanPriorityScore,
   computeRequiredApprovals,
   computeSeparatedFundPools,
   computeSha256Hash,
-  computeTargetLoanP2pFundingSummary,
+  computeTargetQardHasanP2pFundingSummary,
   countShuraApprovalsInRound,
   decryptSensitiveObject,
   dispatchTransactionEmails,
   encryptSensitiveObject,
-  evaluateLoanEligibility,
+  evaluateQardHasanEligibility,
   evaluateMonthlyCollectionPriorityPlan,
   extractApplicantProfileForDossier,
-  generateUniqueLoanApplicationId,
+  generateUniqueQardHasanApplicationId,
   getDhakaCurrentYearMonth,
   getDhakaTodayYmd,
   getEffectiveMemberCommitteeAccess,
@@ -33,12 +33,12 @@ import {
   hasAccountsCommitteeAccess,
   hasCentralDepositVerifierAccess,
   hasShuraCommitteeAccess,
-  hydrateLoanForViewer,
+  hydrateQardHasanForViewer,
   isSafeUploadedUrl,
   loadAndSyncOverdueState,
   loadDatabaseState,
   maskReference,
-  nextLoanId,
+  nextQardHasanId,
   normalizeFundingBreakdown,
   normalizeUrgencyLevel,
   queueEmailNotification,
@@ -47,7 +47,7 @@ import {
   resolveCentralDepositReviewers,
   resolveProjectStartDate,
   round2,
-  sanitizeSignedLoanDocumentForViewer,
+  sanitizeSignedQardHasanDocumentForViewer,
   shiftYearMonth,
   updateDatabaseState,
   userHasRole,
@@ -60,9 +60,9 @@ import {
   type FundSourceKey,
   type InstallmentItem,
   type InstallmentSubmissionEntry,
-  type LoanRequest,
-  type LoanUrgencyLevel,
-  type LoanVote,
+  type QardHasanRequest,
+  type QardHasanUrgencyLevel,
+  type QardHasanVote,
   type P2pPaymentAssignment,
   type Response,
   type SecretAuthMethod,
@@ -72,15 +72,15 @@ import {
   type TransactionEmailSummaryInput,
 } from './shared.ts';
 
-export function registerLoanRoutes(apiRouter: Router): void {
+export function registerQardHasanRoutes(apiRouter: Router): void {
 // ---------------------------------------------------------------------------
 // 4. Qard Hasan Loans, Eligibility, Member Voting, Disbursement & Repayments
 // ---------------------------------------------------------------------------
 
-apiRouter.get('/loans/eligibility', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.get('/qard-hasan/eligibility', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadAndSyncOverdueState();
-    const eligibility = evaluateLoanEligibility(
+    const eligibility = evaluateQardHasanEligibility(
       state,
       req.authUser!.id,
       new Date(),
@@ -93,7 +93,7 @@ apiRouter.get('/loans/eligibility', requireAuth, async (req: AuthenticatedReques
   }
 });
 
-apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.get('/qard-hasan', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadAndSyncOverdueState();
     const viewer = req.authUser!;
@@ -103,8 +103,8 @@ apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
       !access.isAccountsMember &&
       !access.isShuraMember &&
       (access.isBankHolderMember || access.isSmsReceiver);
-    const loans = state.loans.map((l) => {
-      const hydrated = hydrateLoanForViewer(l, viewer, state);
+    const qardHasans = state.qardHasans.map((l) => {
+      const hydrated = hydrateQardHasanForViewer(l, viewer, state);
       if (!isBankHolderOnly) return hydrated;
       return {
         ...hydrated,
@@ -122,7 +122,7 @@ apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
               decryptedReceipt: undefined,
               encryptedReceipt: undefined,
               p2pAssignmentId: undefined,
-              p2pTargetLoanId: undefined,
+              p2pTargetQardHasanId: undefined,
               p2pRecipientUserId: undefined,
               p2pRecipientName: undefined,
               p2pRecipientCode: undefined,
@@ -133,14 +133,14 @@ apiRouter.get('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
         }),
       };
     });
-    res.json({ loans });
+    res.json({ qardHasans });
   } catch (err) {
     console.error('List loans error:', err);
     res.status(500).json({ error: 'Failed to load loan requests.' });
   }
 });
 
-apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const viewer = req.authUser!;
     if (viewer.role === 'admin') {
@@ -212,7 +212,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       ...(bankAccountName ? { bankAccountName } : {}),
     });
 
-    let createdLoan: LoanRequest | null = null;
+    let createdQardHasan: QardHasanRequest | null = null;
     let shuraReviewEmails: TransactionEmailSummaryInput[] = [];
     let authFailure: { status: number; code: string; message: string } | null = null;
     let currency: FundConfig['currency'] = 'BDT';
@@ -233,23 +233,23 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         return draft;
       }
 
-      const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
+      const eligibility = evaluateQardHasanEligibility(draft, viewer.id, new Date(), viewer.role);
       if (!eligibility.eligible) {
-        const err = new Error('LOAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
+        const err = new Error('QARD_HASAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
         err.eligibility = eligibility;
         throw err;
       }
 
       const savingsCapPct =
-        typeof draft.fundConfig.loanSavingsCapPct === 'number' &&
-        draft.fundConfig.loanSavingsCapPct > 0
-          ? draft.fundConfig.loanSavingsCapPct
+        typeof draft.fundConfig.qardHasanSavingsCapPct === 'number' &&
+        draft.fundConfig.qardHasanSavingsCapPct > 0
+          ? draft.fundConfig.qardHasanSavingsCapPct
           : 75;
-      const hardCap = Math.min(draft.fundConfig.maxLoanAmount || 50000, 50000);
-      const effectiveMaxLoan = eligibility.effectiveMaxLoanAmount ?? hardCap;
-      if (amount > hardCap || amount > effectiveMaxLoan) {
+      const hardCap = Math.min(draft.fundConfig.maxQardHasanAmount || 50000, 50000);
+      const effectiveMaxQardHasan = eligibility.effectiveMaxQardHasanAmount ?? hardCap;
+      if (amount > hardCap || amount > effectiveMaxQardHasan) {
         throw new Error(
-          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxLoan}:${savingsCapPct}:${hardCap}`
+          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxQardHasan}:${savingsCapPct}:${hardCap}`
         );
       }
 
@@ -262,8 +262,8 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const overview = buildDashboardOverview(draft, viewer);
       const { activeVoters, requiredApprovals } = computeRequiredApprovals(draft);
       const nowDate = new Date();
-      const id = nextLoanId(draft.loans, getDhakaCurrentYearMonth(nowDate).year);
-      const applicationId = generateUniqueLoanApplicationId(draft.loans, nowDate, {
+      const id = nextQardHasanId(draft.qardHasans, getDhakaCurrentYearMonth(nowDate).year);
+      const applicationId = generateUniqueQardHasanApplicationId(draft.qardHasans, nowDate, {
         memberCode: dbUser.memberCode || viewer.memberCode,
         projectStartDate: resolveProjectStartDate(draft.fundConfig),
       });
@@ -291,7 +291,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const applicantSignature = buildApplicantSignatureRecord({
         user: dbUser,
         applicationId,
-        loanId: id,
+        qardHasanId: id,
         amount,
         installmentMonths,
         authMethod: authCheck.method,
@@ -303,9 +303,9 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
       const shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
 
-      const priorityScore = computeLoanPriorityScore(urgencyLevel, requestedAt);
+      const priorityScore = computeQardHasanPriorityScore(urgencyLevel, requestedAt);
 
-      const draftLoan: LoanRequest = {
+      const draftQardHasan: QardHasanRequest = {
         id,
         applicationId,
         borrowerId: viewer.id,
@@ -345,9 +345,9 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         }),
       };
 
-      draftLoan.signedApplicationJson = buildSignedLoanApplicationJson({
+      draftQardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
         state: draft,
-        loan: draftLoan,
+        qardHasan: draftQardHasan,
         sensitiveNotes: {
           emergencyContext: emergencyContext || purpose,
           disbursementAccount,
@@ -357,8 +357,8 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         nowIso: requestedAt,
       });
 
-      createdLoan = draftLoan;
-      draft.loans.unshift(createdLoan);
+      createdQardHasan = draftQardHasan;
+      draft.qardHasans.unshift(createdQardHasan);
 
       // Route to all active Shura Committee members' dashboards, push notifications & emails
       const seenShuraIds = new Set<string>();
@@ -379,7 +379,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
-          type: 'loan_shura_review_requested',
+          type: 'qard_hasan_shura_review_requested',
           recipientEmail: shuraUser.email,
           recipientName: shuraUser.name,
           recipientUserId: shuraUser.id,
@@ -413,12 +413,12 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_REQUEST_CREATED',
-        resourceType: 'loan',
+        action: 'QARD_HASAN_REQUEST_CREATED',
+        resourceType: 'qardHasan',
         resourceId: id,
         summary: `${viewer.name} submitted signed Qard Hasan application ${applicationId} (${amount} ${currency}, ${installmentMonths} months) via ${authCheck.method.toUpperCase()} — routed to Shura Committee (${shuraRecipients.length}/5 seats)`,
         payload: {
-          loanId: id,
+          qardHasanId: id,
           applicationId,
           amount,
           installmentMonths,
@@ -436,12 +436,12 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
       return;
     }
 
-    if (!createdLoan) {
+    if (!createdQardHasan) {
       res.status(500).json({ error: 'Failed to record loan application.' });
       return;
     }
 
-    const finalCreatedLoan = createdLoan as LoanRequest;
+    const finalCreatedQardHasan = createdQardHasan as QardHasanRequest;
     {
       const borrower = latestState.users.find((u) => u.id === viewer.id);
       if (shuraReviewEmails.length > 0) {
@@ -456,43 +456,43 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
             currency: latestState.fundConfig.currency,
             eventTitle: 'Qard Hasan Application Signed & Submitted',
             transactionType: 'Qard Hasan Loan Request',
-            referenceId: finalCreatedLoan.applicationId || finalCreatedLoan.id,
-            amount: finalCreatedLoan.amount,
+            referenceId: finalCreatedQardHasan.applicationId || finalCreatedQardHasan.id,
+            amount: finalCreatedQardHasan.amount,
             statusLabel: 'Pending Shura Committee Review (0/5 Signatures)',
-            summaryText: `Your Qard Hasan request (${finalCreatedLoan.applicationId}) for ${finalCreatedLoan.installmentMonths} monthly installments of ${finalCreatedLoan.monthlyInstallment} ${currency} has been digitally signed and sent to all Shura Committee members.`,
+            summaryText: `Your Qard Hasan request (${finalCreatedQardHasan.applicationId}) for ${finalCreatedQardHasan.installmentMonths} monthly installments of ${finalCreatedQardHasan.monthlyInstallment} ${currency} has been digitally signed and sent to all Shura Committee members.`,
             details: [
-              { label: 'Application ID', value: finalCreatedLoan.applicationId || finalCreatedLoan.id },
-              { label: 'Installments', value: `${finalCreatedLoan.installmentMonths} months` },
+              { label: 'Application ID', value: finalCreatedQardHasan.applicationId || finalCreatedQardHasan.id },
+              { label: 'Installments', value: `${finalCreatedQardHasan.installmentMonths} months` },
               { label: 'Payout Channel', value: `${channel.toUpperCase()} · ${provider}` },
             ],
-            timestampIso: finalCreatedLoan.requestedAt,
+            timestampIso: finalCreatedQardHasan.requestedAt,
           },
         ]);
       }
     }
 
-    broadcastRealtimeEvent('loan:created', {
-      loanId: finalCreatedLoan.id,
-      applicationId: finalCreatedLoan.applicationId,
+    broadcastRealtimeEvent('qardHasan:created', {
+      qardHasanId: finalCreatedQardHasan.id,
+      applicationId: finalCreatedQardHasan.applicationId,
       borrowerId: viewer.id,
       borrowerName: viewer.name,
       borrowerCode: viewer.memberCode,
       amount,
       currency,
-      status: finalCreatedLoan.status,
+      status: finalCreatedQardHasan.status,
       purpose,
     });
     broadcastRealtimeEvent('notification:created', {
-      type: 'loan_shura_review_requested',
-      loanId: finalCreatedLoan.id,
+      type: 'qard_hasan_shura_review_requested',
+      qardHasanId: finalCreatedQardHasan.id,
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_REQUEST_CREATED',
-      resourceType: 'loan',
-      resourceId: finalCreatedLoan.id,
+      action: 'QARD_HASAN_REQUEST_CREATED',
+      resourceType: 'qardHasan',
+      resourceId: finalCreatedQardHasan.id,
     });
 
-    res.status(201).json({ loan: hydrateLoanForViewer(finalCreatedLoan, viewer, latestState) });
+    res.status(201).json({ qardHasan: hydrateQardHasanForViewer(finalCreatedQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === 'UNVERIFIED_MEMBER') {
@@ -501,9 +501,9 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
         });
         return;
       }
-      if (err.message === 'LOAN_INELIGIBLE') {
+      if (err.message === 'QARD_HASAN_INELIGIBLE') {
         const eligibility = (
-          err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }
+          err as Error & { eligibility?: ReturnType<typeof evaluateQardHasanEligibility> }
         ).eligibility;
         res.status(400).json({
           error:
@@ -536,7 +536,7 @@ apiRouter.post('/loans', requireAuth, async (req: AuthenticatedRequest, res) => 
 });
 
 /** Shura Committee review (5-of-5 signatures advance to Accounts Committee; any decline returns to applicant with mandatory reason). */
-apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/shura-review', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
@@ -556,12 +556,12 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
       return;
     }
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
     let reachedAllSignatures = false;
 
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) return draft;
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) return draft;
 
       if (viewer.role === 'admin') {
         throw new Error('ADMIN_CANNOT_SHURA_SIGN');
@@ -570,20 +570,20 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
       if (!access.isShuraMember) {
         throw new Error('NOT_SHURA_MEMBER');
       }
-      if (loan.borrowerId === viewer.id) {
+      if (qardHasan.borrowerId === viewer.id) {
         throw new Error('CANNOT_SELF_REVIEW');
       }
-      if (loan.status !== 'pending_shura_review') {
+      if (qardHasan.status !== 'pending_shura_review') {
         throw new Error('NOT_PENDING_SHURA_REVIEW');
       }
 
-      const round = loan.shuraReviewRound || 1;
-      loan.shuraReviews = Array.isArray(loan.shuraReviews) ? loan.shuraReviews : [];
-      loan.shuraReviewHistory = Array.isArray(loan.shuraReviewHistory)
-        ? loan.shuraReviewHistory
+      const round = qardHasan.shuraReviewRound || 1;
+      qardHasan.shuraReviews = Array.isArray(qardHasan.shuraReviews) ? qardHasan.shuraReviews : [];
+      qardHasan.shuraReviewHistory = Array.isArray(qardHasan.shuraReviewHistory)
+        ? qardHasan.shuraReviewHistory
         : [];
 
-      const alreadyReviewedInRound = loan.shuraReviews.some(
+      const alreadyReviewedInRound = qardHasan.shuraReviews.some(
         (r) => r.memberId === viewer.id && r.round === round
       );
       if (alreadyReviewedInRound) {
@@ -603,8 +603,8 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
         round,
         signatureHash: computeSha256Hash({
           kind: 'shura_review',
-          loanId: loan.id,
-          applicationId: loan.applicationId || loan.id,
+          qardHasanId: qardHasan.id,
+          applicationId: qardHasan.applicationId || qardHasan.id,
           round,
           memberId: viewer.id,
           decision,
@@ -613,16 +613,16 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
         }),
       };
 
-      loan.shuraReviews.push(entry);
-      loan.shuraReviewHistory.push(entry);
+      qardHasan.shuraReviews.push(entry);
+      qardHasan.shuraReviewHistory.push(entry);
 
-      const borrower = draft.users.find((u) => u.id === loan.borrowerId);
-      const appId = loan.applicationId || loan.id;
+      const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
+      const appId = qardHasan.applicationId || qardHasan.id;
       const currency = draft.fundConfig.currency;
 
       if (decision === 'decline') {
-        loan.status = 'shura_declined';
-        loan.shuraDeclineSummary = {
+        qardHasan.status = 'shura_declined';
+        qardHasan.shuraDeclineSummary = {
           declinedById: viewer.id,
           declinedByName: viewer.name,
           declinedByCode: viewer.memberCode,
@@ -630,32 +630,32 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
           declinedAt: reviewedAt,
           round,
         };
-        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
           state: draft,
-          loan,
+          qardHasan,
           nowIso: reviewedAt,
         });
 
         if (borrower) {
           queueEmailNotification(draft, {
-            type: 'loan_shura_declined',
+            type: 'qard_hasan_shura_declined',
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
             subject: `Shura Committee Declined Application (${appId})`,
             body: `Assalamu Alaikum ${borrower.name}, your Qard Hasan application (${appId}) was declined by the Shura Committee with reason: "${reason}". It has NOT been forwarded to the Accounts Committee. From your Qard Hasan dashboard you may either Acknowledge & Dismiss it, or Appeal / Resend it for reconsideration.`,
-            relatedId: loan.id,
+            relatedId: qardHasan.id,
           });
         }
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'LOAN_SHURA_DECLINED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `A Shura Committee member declined Qard Hasan application ${appId} (Round ${round}) and returned it to ${loan.borrowerName}: "${reason}"`,
+          action: 'QARD_HASAN_SHURA_DECLINED',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `A Shura Committee member declined Qard Hasan application ${appId} (Round ${round}) and returned it to ${qardHasan.borrowerName}: "${reason}"`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             applicationId: appId,
             round,
             reason,
@@ -664,10 +664,10 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
       } else {
         const requiredSignatures = Math.max(
           SHURA_REQUIRED_SIGNATURES,
-          loan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
+          qardHasan.shuraRequiredSignatures || SHURA_REQUIRED_SIGNATURES
         );
-        loan.shuraRequiredSignatures = requiredSignatures;
-        const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+        qardHasan.shuraRequiredSignatures = requiredSignatures;
+        const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
 
         if (
           access.shuraMembers.length >= SHURA_REQUIRED_SIGNATURES &&
@@ -679,36 +679,36 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
           // Push notification BEFORE forwarding to Accounts Committee
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_shura_all_signed',
+              type: 'qard_hasan_shura_all_signed',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `All ${approveCount} Shura Signatures Verified (${appId})`,
               body: `Assalamu Alaikum ${borrower.name}, all ${approveCount} Shura Committee members have signed your Qard Hasan application (${appId}). Preparing transfer to the Accounts Committee.`,
-              relatedId: loan.id,
+              relatedId: qardHasan.id,
             });
           }
 
-          loan.status = 'approved_pending_disbursement';
-          loan.approvedAt = reviewedAt;
-          loan.shuraCompletedAt = reviewedAt;
-          loan.shuraDeclineSummary = undefined;
-          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          qardHasan.status = 'approved_pending_disbursement';
+          qardHasan.approvedAt = reviewedAt;
+          qardHasan.shuraCompletedAt = reviewedAt;
+          qardHasan.shuraDeclineSummary = undefined;
+          qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
             state: draft,
-            loan,
+            qardHasan,
             nowIso: reviewedAt,
           });
 
           // Push notification AFTER forwarding to Accounts Committee
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_accounts_handover',
+              type: 'qard_hasan_accounts_handover',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Forwarded to Accounts Committee (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, your signed Qard Hasan application (${appId}) for ${loan.amount} ${currency} has now been forwarded to the Accounts Committee for Bank/MFS disbursement.`,
-              relatedId: loan.id,
+              body: `Assalamu Alaikum ${borrower.name}, your signed Qard Hasan application (${appId}) for ${qardHasan.amount} ${currency} has now been forwarded to the Accounts Committee for Bank/MFS disbursement.`,
+              relatedId: qardHasan.id,
             });
           }
 
@@ -725,24 +725,24 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
 
           fallbackDisbursers.forEach((accUser) => {
             queueEmailNotification(draft, {
-              type: 'loan_accounts_handover',
+              type: 'qard_hasan_accounts_handover',
               recipientEmail: accUser.email,
               recipientName: accUser.name,
               recipientUserId: accUser.id,
-              subject: `Accounts Disbursement Required: ${loan.borrowerName} (${appId})`,
-              body: `All ${approveCount} Shura Committee members signed ${loan.borrowerName}'s Qard Hasan application (${appId}) for ${loan.amount} ${currency}. Please disburse via Bank or MFS in Qard Hasan → Accounts Committee Disbursement.`,
-              relatedId: loan.id,
+              subject: `Accounts Disbursement Required: ${qardHasan.borrowerName} (${appId})`,
+              body: `All ${approveCount} Shura Committee members signed ${qardHasan.borrowerName}'s Qard Hasan application (${appId}) for ${qardHasan.amount} ${currency}. Please disburse via Bank or MFS in Qard Hasan → Accounts Committee Disbursement.`,
+              relatedId: qardHasan.id,
             });
           });
 
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'LOAN_SHURA_APPROVED_HANDOVER',
-            resourceType: 'loan',
-            resourceId: loan.id,
+            action: 'QARD_HASAN_SHURA_APPROVED_HANDOVER',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
             summary: `Shura member ${viewer.name} added signature #${approveCount}/${requiredSignatures} on ${appId} — forwarded to Accounts Committee`,
             payload: {
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               applicationId: appId,
               round,
               approveCount,
@@ -750,19 +750,19 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
             },
           });
         } else {
-          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
             state: draft,
-            loan,
+            qardHasan,
             nowIso: reviewedAt,
           });
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'LOAN_SHURA_SIGNED',
-            resourceType: 'loan',
-            resourceId: loan.id,
+            action: 'QARD_HASAN_SHURA_SIGNED',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
             summary: `A confidential Shura Committee signature was recorded on Qard Hasan application ${appId} (${approveCount}/${requiredSignatures})`,
             payload: {
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               applicationId: appId,
               round,
               approveCount,
@@ -772,19 +772,19 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
         }
       }
 
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
 
-    const finalLoan = updatedLoan as LoanRequest;
+    const finalQardHasan = updatedQardHasan as QardHasanRequest;
     if (decision === 'decline') {
-      const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
-      const appId = finalLoan.applicationId || finalLoan.id;
+      const borrower = latestState.users.find((u) => u.id === finalQardHasan.borrowerId);
+      const appId = finalQardHasan.applicationId || finalQardHasan.id;
       if (borrower?.email) {
         dispatchTransactionEmails([
           {
@@ -795,7 +795,7 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
             eventTitle: 'Qard Hasan Application Declined by Shura Committee',
             transactionType: 'Qard Hasan Shura Decision',
             referenceId: appId,
-            amount: finalLoan.amount,
+            amount: finalQardHasan.amount,
             statusLabel: 'Declined — Action Required',
             summaryText: `Your Qard Hasan application (${appId}) has been declined by the Shura Committee. Reviewer identity is strictly confidential. Reason: "${reason}". Open your Qard Hasan dashboard to either Acknowledge & Dismiss this application or Appeal / Resend it for reconsideration.`,
             details: [
@@ -804,43 +804,43 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
               { label: 'Reason', value: reason },
               { label: 'Next Options', value: 'Acknowledge & Dismiss, or Appeal / Resend for Reconsideration' },
             ],
-            timestampIso: finalLoan.shuraDeclineSummary?.declinedAt || new Date().toISOString(),
+            timestampIso: finalQardHasan.shuraDeclineSummary?.declinedAt || new Date().toISOString(),
           },
         ]);
       }
     }
-    broadcastRealtimeEvent('loan:reviewed', {
-      loanId: finalLoan.id,
-      applicationId: finalLoan.applicationId,
-      borrowerId: finalLoan.borrowerId,
+    broadcastRealtimeEvent('qardHasan:reviewed', {
+      qardHasanId: finalQardHasan.id,
+      applicationId: finalQardHasan.applicationId,
+      borrowerId: finalQardHasan.borrowerId,
       decision,
-      status: finalLoan.status,
+      status: finalQardHasan.status,
     });
     if (decision === 'decline') {
       broadcastRealtimeEvent('notification:created', {
-        type: 'loan_shura_declined',
-        recipientUserId: finalLoan.borrowerId,
-        loanId: finalLoan.id,
+        type: 'qard_hasan_shura_declined',
+        recipientUserId: finalQardHasan.borrowerId,
+        qardHasanId: finalQardHasan.id,
       });
     } else if (reachedAllSignatures) {
       broadcastRealtimeEvent('notification:created', {
-        type: 'loan_accounts_handover',
-        recipientUserId: finalLoan.borrowerId,
-        loanId: finalLoan.id,
+        type: 'qard_hasan_accounts_handover',
+        recipientUserId: finalQardHasan.borrowerId,
+        qardHasanId: finalQardHasan.id,
       });
     }
     broadcastRealtimeEvent('audit:updated', {
       action:
         decision === 'decline'
-          ? 'LOAN_SHURA_DECLINED'
+          ? 'QARD_HASAN_SHURA_DECLINED'
           : reachedAllSignatures
-            ? 'LOAN_SHURA_APPROVED_HANDOVER'
-            : 'LOAN_SHURA_SIGNED',
-      resourceType: 'loan',
-      resourceId: finalLoan.id,
+            ? 'QARD_HASAN_SHURA_APPROVED_HANDOVER'
+            : 'QARD_HASAN_SHURA_SIGNED',
+      resourceType: 'qardHasan',
+      resourceId: finalQardHasan.id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(finalQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === 'ADMIN_CANNOT_SHURA_SIGN' || err.message === 'NOT_SHURA_MEMBER') {
@@ -880,12 +880,12 @@ apiRouter.post('/loans/:id/shura-review', requireAuth, async (req: Authenticated
 });
 
 /** Shura Committee or Admin sets/updates Qard Hasan loan priority tier. */
-apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.patch('/qard-hasan/:id/priority', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
     const rawUrgency = String(req.body?.urgencyLevel || '').trim().toLowerCase();
-    const urgencyLevel: LoanUrgencyLevel | null =
+    const urgencyLevel: QardHasanUrgencyLevel | null =
       rawUrgency === 'emergency'
         ? 'emergency'
         : rawUrgency === 'high'
@@ -901,16 +901,16 @@ apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedReq
     }
     const note = String(req.body?.note || '').trim().slice(0, 300);
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) return draft;
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) return draft;
 
       const access = getEffectiveMemberCommitteeAccess(draft, viewer);
       if (viewer.role !== 'admin' && !access.isShuraMember) {
         throw new Error('NOT_SHURA_OR_ADMIN');
       }
-      if (loan.borrowerId === viewer.id) {
+      if (qardHasan.borrowerId === viewer.id) {
         throw new Error('CANNOT_SELF_PRIORITIZE');
       }
       if (
@@ -922,59 +922,59 @@ apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedReq
           'pending_accounts_decision',
           'approved_pending_disbursement',
           'deferred_next_month',
-        ].includes(loan.status)
+        ].includes(qardHasan.status)
       ) {
         throw new Error('CANNOT_UPDATE_PRIORITY_FOR_STATUS');
       }
 
       const nowIso = new Date().toISOString();
-      loan.urgencyLevel = urgencyLevel;
-      loan.priorityScore = computeLoanPriorityScore(urgencyLevel, loan.requestedAt);
-      loan.priorityUpdatedBy = viewer.name;
-      loan.priorityUpdatedAt = nowIso;
+      qardHasan.urgencyLevel = urgencyLevel;
+      qardHasan.priorityScore = computeQardHasanPriorityScore(urgencyLevel, qardHasan.requestedAt);
+      qardHasan.priorityUpdatedBy = viewer.name;
+      qardHasan.priorityUpdatedAt = nowIso;
       if (note) {
-        loan.priorityNote = note;
+        qardHasan.priorityNote = note;
       } else {
-        delete loan.priorityNote;
+        delete qardHasan.priorityNote;
       }
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_PRIORITY_UPDATED',
-        resourceType: 'loan',
-        resourceId: loan.id,
-        summary: `${viewer.name} set Qard Hasan priority for ${loan.applicationId || loan.id} to ${urgencyLevel.toUpperCase()}${note ? ` (${note})` : ''}`,
+        action: 'QARD_HASAN_PRIORITY_UPDATED',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
+        summary: `${viewer.name} set Qard Hasan priority for ${qardHasan.applicationId || qardHasan.id} to ${urgencyLevel.toUpperCase()}${note ? ` (${note})` : ''}`,
         payload: {
-          loanId: loan.id,
-          applicationId: loan.applicationId || loan.id,
+          qardHasanId: qardHasan.id,
+          applicationId: qardHasan.applicationId || qardHasan.id,
           urgencyLevel,
-          priorityScore: loan.priorityScore,
+          priorityScore: qardHasan.priorityScore,
           note: note || undefined,
         },
       });
 
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
 
-    const finalLoan = updatedLoan as LoanRequest;
-    broadcastRealtimeEvent('loan:reviewed', {
-      loanId: finalLoan.id,
-      status: finalLoan.status,
-      urgencyLevel: finalLoan.urgencyLevel,
+    const finalQardHasan = updatedQardHasan as QardHasanRequest;
+    broadcastRealtimeEvent('qardHasan:reviewed', {
+      qardHasanId: finalQardHasan.id,
+      status: finalQardHasan.status,
+      urgencyLevel: finalQardHasan.urgencyLevel,
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_PRIORITY_UPDATED',
-      resourceType: 'loan',
-      resourceId: finalLoan.id,
+      action: 'QARD_HASAN_PRIORITY_UPDATED',
+      resourceType: 'qardHasan',
+      resourceId: finalQardHasan.id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(finalQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
       if (err.message === 'NOT_SHURA_OR_ADMIN') {
@@ -1002,7 +1002,7 @@ apiRouter.patch('/loans/:id/priority', requireAuth, async (req: AuthenticatedReq
 });
 
 /** Applicant revises & re-submits a Shura-declined application with PIN/password verification. */
-apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/resubmit', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
@@ -1055,15 +1055,15 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       return;
     }
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
     let shuraResubmitEmails: TransactionEmailSummaryInput[] = [];
     let authFailure: { status: number; code: string; message: string } | null = null;
 
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) throw new Error('LOAN_NOT_FOUND');
-      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
-      if (loan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) throw new Error('QARD_HASAN_NOT_FOUND');
+      if (qardHasan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      if (qardHasan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
 
       const dbUser = draft.users.find((u) => u.id === viewer.id);
       if (!dbUser || dbUser.status !== 'active') throw new Error('UNVERIFIED_MEMBER');
@@ -1078,22 +1078,22 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         return draft;
       }
 
-      const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
+      const eligibility = evaluateQardHasanEligibility(draft, viewer.id, new Date(), viewer.role);
       if (!eligibility.eligible) {
-        const err = new Error('LOAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
+        const err = new Error('QARD_HASAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
         err.eligibility = eligibility;
         throw err;
       }
       const savingsCapPct =
-        typeof draft.fundConfig.loanSavingsCapPct === 'number' &&
-        draft.fundConfig.loanSavingsCapPct > 0
-          ? draft.fundConfig.loanSavingsCapPct
+        typeof draft.fundConfig.qardHasanSavingsCapPct === 'number' &&
+        draft.fundConfig.qardHasanSavingsCapPct > 0
+          ? draft.fundConfig.qardHasanSavingsCapPct
           : 75;
-      const hardCap = Math.min(draft.fundConfig.maxLoanAmount || 50000, 50000);
-      const effectiveMaxLoan = eligibility.effectiveMaxLoanAmount ?? hardCap;
-      if (amount > hardCap || amount > effectiveMaxLoan) {
+      const hardCap = Math.min(draft.fundConfig.maxQardHasanAmount || 50000, 50000);
+      const effectiveMaxQardHasan = eligibility.effectiveMaxQardHasanAmount ?? hardCap;
+      if (amount > hardCap || amount > effectiveMaxQardHasan) {
         throw new Error(
-          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxLoan}:${savingsCapPct}:${hardCap}`
+          `AMOUNT_EXCEEDS_SAVINGS_CAP:${effectiveMaxQardHasan}:${savingsCapPct}:${hardCap}`
         );
       }
       const effectiveMaxMonths =
@@ -1120,8 +1120,8 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       });
 
       const appId =
-        loan.applicationId ||
-        generateUniqueLoanApplicationId(draft.loans, new Date(), {
+        qardHasan.applicationId ||
+        generateUniqueQardHasanApplicationId(draft.qardHasans, new Date(), {
           memberCode: dbUser.memberCode || viewer.memberCode,
           projectStartDate: resolveProjectStartDate(draft.fundConfig),
         });
@@ -1129,7 +1129,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       const applicantSignature = buildApplicantSignatureRecord({
         user: dbUser,
         applicationId: appId,
-        loanId: loan.id,
+        qardHasanId: qardHasan.id,
         amount,
         installmentMonths,
         authMethod: authCheck.method,
@@ -1137,7 +1137,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         signatureImageUrl: profileExtras.signatureUrl,
       });
 
-      const nextRound = (loan.shuraReviewRound || 1) + 1;
+      const nextRound = (qardHasan.shuraReviewRound || 1) + 1;
       const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
       const shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
@@ -1157,29 +1157,29 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
 
       const urgencyLevel = req.body?.urgencyLevel
         ? normalizeUrgencyLevel(req.body?.urgencyLevel)
-        : normalizeUrgencyLevel(loan.urgencyLevel);
+        : normalizeUrgencyLevel(qardHasan.urgencyLevel);
 
-      loan.applicationId = appId;
-      loan.amount = amount;
-      loan.installmentMonths = installmentMonths;
-      loan.monthlyInstallment = Math.round((amount / installmentMonths) * 100) / 100;
-      loan.remainingBalance = amount;
-      loan.purpose = purpose;
-      loan.urgencyLevel = urgencyLevel;
-      loan.priorityScore = computeLoanPriorityScore(urgencyLevel, loan.requestedAt);
-      loan.encryptedSensitiveNotes = encryptSensitiveObject(sensitivePayload);
-      loan.eligibilitySnapshot = eligibility;
-      loan.applicantSignature = applicantSignature;
-      loan.status = 'pending_shura_review';
-      loan.shuraReviewRound = nextRound;
-      loan.shuraRequiredSignatures = shuraRequiredSignatures;
-      loan.shuraAssignedMembers = shuraAssignedMembers;
-      loan.shuraReviews = [];
-      loan.shuraDeclineSummary = undefined;
-      loan.installments = installments;
-      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+      qardHasan.applicationId = appId;
+      qardHasan.amount = amount;
+      qardHasan.installmentMonths = installmentMonths;
+      qardHasan.monthlyInstallment = Math.round((amount / installmentMonths) * 100) / 100;
+      qardHasan.remainingBalance = amount;
+      qardHasan.purpose = purpose;
+      qardHasan.urgencyLevel = urgencyLevel;
+      qardHasan.priorityScore = computeQardHasanPriorityScore(urgencyLevel, qardHasan.requestedAt);
+      qardHasan.encryptedSensitiveNotes = encryptSensitiveObject(sensitivePayload);
+      qardHasan.eligibilitySnapshot = eligibility;
+      qardHasan.applicantSignature = applicantSignature;
+      qardHasan.status = 'pending_shura_review';
+      qardHasan.shuraReviewRound = nextRound;
+      qardHasan.shuraRequiredSignatures = shuraRequiredSignatures;
+      qardHasan.shuraAssignedMembers = shuraAssignedMembers;
+      qardHasan.shuraReviews = [];
+      qardHasan.shuraDeclineSummary = undefined;
+      qardHasan.installments = installments;
+      qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
         state: draft,
-        loan,
+        qardHasan,
         sensitiveNotes: sensitivePayload,
         nowIso,
       });
@@ -1201,13 +1201,13 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
-          type: 'loan_shura_review_requested',
+          type: 'qard_hasan_shura_review_requested',
           recipientEmail: shuraUser.email,
           recipientName: shuraUser.name,
           recipientUserId: shuraUser.id,
           subject: `Re-submitted for Shura Review (Round ${nextRound}): ${viewer.name} (${appId})`,
           body: `${viewer.name} (${viewer.memberCode}) revised and re-submitted Qard Hasan application ${appId} (${amount} ${draft.fundConfig.currency}).${resubmissionNote ? ` Applicant note: "${resubmissionNote}".` : ''} Please verify and sign in Qard Hasan → Shura Committee Queue.`,
-          relatedId: loan.id,
+          relatedId: qardHasan.id,
         });
       });
 
@@ -1235,12 +1235,12 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_RESUBMITTED_TO_SHURA',
-        resourceType: 'loan',
-        resourceId: loan.id,
+        action: 'QARD_HASAN_RESUBMITTED_TO_SHURA',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
         summary: `${viewer.name} re-submitted ${appId} to Shura Committee for verification Round ${nextRound} via ${authCheck.method.toUpperCase()}`,
         payload: {
-          loanId: loan.id,
+          qardHasanId: qardHasan.id,
           applicationId: appId,
           round: nextRound,
           amount,
@@ -1248,7 +1248,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         },
       });
 
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
       return draft;
     });
 
@@ -1258,7 +1258,7 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       return;
     }
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
@@ -1267,28 +1267,28 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
       dispatchTransactionEmails(shuraResubmitEmails);
     }
 
-    const finalLoan = updatedLoan as LoanRequest;
-    broadcastRealtimeEvent('loan:reviewed', {
-      loanId: finalLoan.id,
-      applicationId: finalLoan.applicationId,
-      borrowerId: finalLoan.borrowerId,
+    const finalQardHasan = updatedQardHasan as QardHasanRequest;
+    broadcastRealtimeEvent('qardHasan:reviewed', {
+      qardHasanId: finalQardHasan.id,
+      applicationId: finalQardHasan.applicationId,
+      borrowerId: finalQardHasan.borrowerId,
       decision: 'resubmitted',
-      status: finalLoan.status,
+      status: finalQardHasan.status,
     });
     broadcastRealtimeEvent('notification:created', {
-      type: 'loan_shura_review_requested',
-      loanId: finalLoan.id,
+      type: 'qard_hasan_shura_review_requested',
+      qardHasanId: finalQardHasan.id,
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_RESUBMITTED_TO_SHURA',
-      resourceType: 'loan',
-      resourceId: finalLoan.id,
+      action: 'QARD_HASAN_RESUBMITTED_TO_SHURA',
+      resourceType: 'qardHasan',
+      resourceId: finalQardHasan.id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(finalQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
-      if (err.message === 'LOAN_NOT_FOUND') {
+      if (err.message === 'QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Loan application not found.' });
         return;
       }
@@ -1302,9 +1302,9 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
         });
         return;
       }
-      if (err.message === 'LOAN_INELIGIBLE') {
+      if (err.message === 'QARD_HASAN_INELIGIBLE') {
         const eligibility = (
-          err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }
+          err as Error & { eligibility?: ReturnType<typeof evaluateQardHasanEligibility> }
         ).eligibility;
         res.status(400).json({
           error: eligibility?.reasons[0] || 'Member is currently ineligible for Qard Hasan.',
@@ -1331,25 +1331,25 @@ apiRouter.post('/loans/:id/resubmit', requireAuth, async (req: AuthenticatedRequ
 });
 
 /** Download / preview full signed JSON application dossier with all signatures. */
-apiRouter.get('/loans/:id/signed-document', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.get('/qard-hasan/:id/signed-document', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
     const state = await loadDatabaseState();
-    const loan = state.loans.find((l) => l.id === id);
-    if (!loan) {
+    const qardHasan = state.qardHasans.find((l) => l.id === id);
+    if (!qardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
-    if (!canUserViewLoanDossier(state, viewer, loan)) {
+    if (!canUserViewQardHasanDossier(state, viewer, qardHasan)) {
       res.status(403).json({
         error: 'You do not have permission to view this signed loan application dossier.',
       });
       return;
     }
     const rawDocument =
-      loan.signedApplicationJson || buildSignedLoanApplicationJson({ state, loan });
-    const document = sanitizeSignedLoanDocumentForViewer(rawDocument, loan, viewer.id);
+      qardHasan.signedApplicationJson || buildSignedQardHasanApplicationJson({ state, qardHasan });
+    const document = sanitizeSignedQardHasanDocumentForViewer(rawDocument, qardHasan, viewer.id);
     res.json({ document });
   } catch (err) {
     console.error('Fetch signed loan document error:', err);
@@ -1358,7 +1358,7 @@ apiRouter.get('/loans/:id/signed-document', requireAuth, async (req: Authenticat
 });
 
 /** Applicant appeals / resends a Shura-declined application for reconsideration without necessarily altering terms. */
-apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/appeal', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
@@ -1375,44 +1375,44 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
       return;
     }
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
     let shuraEmails: TransactionEmailSummaryInput[] = [];
 
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) throw new Error('LOAN_NOT_FOUND');
-      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
-      if (loan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) throw new Error('QARD_HASAN_NOT_FOUND');
+      if (qardHasan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      if (qardHasan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
 
       const dbUser = draft.users.find((u) => u.id === viewer.id);
       if (!dbUser || dbUser.status !== 'active') throw new Error('UNVERIFIED_MEMBER');
 
-      const eligibility = evaluateLoanEligibility(draft, viewer.id, new Date(), viewer.role);
+      const eligibility = evaluateQardHasanEligibility(draft, viewer.id, new Date(), viewer.role);
       if (!eligibility.eligible) {
-        const err = new Error('LOAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
+        const err = new Error('QARD_HASAN_INELIGIBLE') as Error & { eligibility?: typeof eligibility };
         err.eligibility = eligibility;
         throw err;
       }
 
       const nowIso = new Date().toISOString();
-      const nextRound = (loan.shuraReviewRound || 1) + 1;
-      const appId = loan.applicationId || loan.id;
+      const nextRound = (qardHasan.shuraReviewRound || 1) + 1;
+      const appId = qardHasan.applicationId || qardHasan.id;
       const committeeAccess = getMemberCommitteeAccess(draft, viewer.id);
       const shuraAssignedMembers = committeeAccess.shuraMembers.map((seat) => ({ ...seat }));
 
-      loan.status = 'pending_shura_review';
-      loan.shuraReviewRound = nextRound;
-      loan.shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
-      loan.shuraAssignedMembers = shuraAssignedMembers;
-      loan.shuraReviews = [];
-      loan.shuraDeclineSummary = undefined;
-      loan.appealNote = appealNote;
-      loan.appealedAt = nowIso;
-      loan.applicantDeclineResponse = 'appealed';
-      loan.applicantDeclineRespondedAt = nowIso;
-      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+      qardHasan.status = 'pending_shura_review';
+      qardHasan.shuraReviewRound = nextRound;
+      qardHasan.shuraRequiredSignatures = SHURA_REQUIRED_SIGNATURES;
+      qardHasan.shuraAssignedMembers = shuraAssignedMembers;
+      qardHasan.shuraReviews = [];
+      qardHasan.shuraDeclineSummary = undefined;
+      qardHasan.appealNote = appealNote;
+      qardHasan.appealedAt = nowIso;
+      qardHasan.applicantDeclineResponse = 'appealed';
+      qardHasan.applicantDeclineRespondedAt = nowIso;
+      qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
         state: draft,
-        loan,
+        qardHasan,
         nowIso,
       });
 
@@ -1433,13 +1433,13 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
 
       fallbackReviewers.forEach((shuraUser) => {
         queueEmailNotification(draft, {
-          type: 'loan_shura_review_requested',
+          type: 'qard_hasan_shura_review_requested',
           recipientEmail: shuraUser.email,
           recipientName: shuraUser.name,
           recipientUserId: shuraUser.id,
           subject: `Appeal for Reconsideration (Round ${nextRound}): ${viewer.name} (${appId})`,
-          body: `${viewer.name} (${viewer.memberCode}) appealed and resent Qard Hasan application ${appId} (${loan.amount} ${draft.fundConfig.currency}) for Shura reconsideration. Appeal note: "${appealNote}". Please review on your Shura dashboard.`,
-          relatedId: loan.id,
+          body: `${viewer.name} (${viewer.memberCode}) appealed and resent Qard Hasan application ${appId} (${qardHasan.amount} ${draft.fundConfig.currency}) for Shura reconsideration. Appeal note: "${appealNote}". Please review on your Shura dashboard.`,
+          relatedId: qardHasan.id,
         });
       });
 
@@ -1453,7 +1453,7 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
           eventTitle: `Qard Hasan Appeal for Reconsideration (Round ${nextRound})`,
           transactionType: 'Qard Hasan Shura Appeal',
           referenceId: appId,
-          amount: loan.amount,
+          amount: qardHasan.amount,
           statusLabel: `Pending Shura Reconsideration (0/${SHURA_REQUIRED_SIGNATURES})`,
           summaryText: `${viewer.name} (${viewer.memberCode}) appealed and resent application ${appId} for Shura Committee reconsideration. Appeal message: "${appealNote}".`,
           details: [
@@ -1467,23 +1467,23 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_APPEALED_FOR_RECONSIDERATION',
-        resourceType: 'loan',
-        resourceId: loan.id,
+        action: 'QARD_HASAN_APPEALED_FOR_RECONSIDERATION',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
         summary: `${viewer.name} appealed and resent Qard Hasan application ${appId} for Shura reconsideration (Round ${nextRound})`,
         payload: {
-          loanId: loan.id,
+          qardHasanId: qardHasan.id,
           applicationId: appId,
           round: nextRound,
           appealNote,
         },
       });
 
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
@@ -1492,28 +1492,28 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
       dispatchTransactionEmails(shuraEmails);
     }
 
-    const finalLoan = updatedLoan as LoanRequest;
-    broadcastRealtimeEvent('loan:reviewed', {
-      loanId: finalLoan.id,
-      applicationId: finalLoan.applicationId,
-      borrowerId: finalLoan.borrowerId,
+    const finalQardHasan = updatedQardHasan as QardHasanRequest;
+    broadcastRealtimeEvent('qardHasan:reviewed', {
+      qardHasanId: finalQardHasan.id,
+      applicationId: finalQardHasan.applicationId,
+      borrowerId: finalQardHasan.borrowerId,
       decision: 'appealed',
-      status: finalLoan.status,
+      status: finalQardHasan.status,
     });
     broadcastRealtimeEvent('notification:created', {
-      type: 'loan_shura_review_requested',
-      loanId: finalLoan.id,
+      type: 'qard_hasan_shura_review_requested',
+      qardHasanId: finalQardHasan.id,
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_APPEALED_FOR_RECONSIDERATION',
-      resourceType: 'loan',
-      resourceId: finalLoan.id,
+      action: 'QARD_HASAN_APPEALED_FOR_RECONSIDERATION',
+      resourceType: 'qardHasan',
+      resourceId: finalQardHasan.id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(finalQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
-      if (err.message === 'LOAN_NOT_FOUND') {
+      if (err.message === 'QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Loan application not found.' });
         return;
       }
@@ -1531,9 +1531,9 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
         res.status(403).json({ error: 'Your membership must be active to appeal.' });
         return;
       }
-      if (err.message === 'LOAN_INELIGIBLE') {
+      if (err.message === 'QARD_HASAN_INELIGIBLE') {
         const eligibility = (
-          err as Error & { eligibility?: ReturnType<typeof evaluateLoanEligibility> }
+          err as Error & { eligibility?: ReturnType<typeof evaluateQardHasanEligibility> }
         ).eligibility;
         res.status(400).json({
           error: eligibility?.reasons[0] || 'Member is currently ineligible for Qard Hasan.',
@@ -1548,72 +1548,72 @@ apiRouter.post('/loans/:id/appeal', requireAuth, async (req: AuthenticatedReques
 });
 
 /** Applicant acknowledges a Shura decline and dismisses/closes the application. */
-apiRouter.post('/loans/:id/acknowledge-dismiss', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/acknowledge-dismiss', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
     const note = String(req.body?.note || '').trim().slice(0, 500);
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
 
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) throw new Error('LOAN_NOT_FOUND');
-      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
-      if (loan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) throw new Error('QARD_HASAN_NOT_FOUND');
+      if (qardHasan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      if (qardHasan.status !== 'shura_declined') throw new Error('NOT_SHURA_DECLINED');
 
       const nowIso = new Date().toISOString();
-      loan.status = 'rejected';
-      loan.applicantDeclineResponse = 'acknowledged_dismissed';
-      loan.applicantDeclineRespondedAt = nowIso;
-      loan.adminDecision = 'rejected';
-      loan.adminReviewedAt = nowIso;
-      loan.adminReviewedBy = viewer.name;
-      loan.adminReviewNote = note
+      qardHasan.status = 'rejected';
+      qardHasan.applicantDeclineResponse = 'acknowledged_dismissed';
+      qardHasan.applicantDeclineRespondedAt = nowIso;
+      qardHasan.adminDecision = 'rejected';
+      qardHasan.adminReviewedAt = nowIso;
+      qardHasan.adminReviewedBy = viewer.name;
+      qardHasan.adminReviewNote = note
         ? `Acknowledged & dismissed by applicant: ${note}`
         : 'Acknowledged & dismissed by applicant after Shura Committee decline.';
-      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+      qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
         state: draft,
-        loan,
+        qardHasan,
         nowIso,
       });
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_DECLINE_ACKNOWLEDGED_DISMISSED',
-        resourceType: 'loan',
-        resourceId: loan.id,
-        summary: `${viewer.name} acknowledged the Shura decline and dismissed Qard Hasan application ${loan.applicationId || loan.id}`,
+        action: 'QARD_HASAN_DECLINE_ACKNOWLEDGED_DISMISSED',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
+        summary: `${viewer.name} acknowledged the Shura decline and dismissed Qard Hasan application ${qardHasan.applicationId || qardHasan.id}`,
         payload: {
-          loanId: loan.id,
-          applicationId: loan.applicationId,
+          qardHasanId: qardHasan.id,
+          applicationId: qardHasan.applicationId,
           ...(note ? { note } : {}),
         },
       });
 
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
 
-    const finalLoan = updatedLoan as LoanRequest;
-    broadcastRealtimeEvent('loan:updated', {
-      loanId: finalLoan.id,
+    const finalQardHasan = updatedQardHasan as QardHasanRequest;
+    broadcastRealtimeEvent('qardHasan:updated', {
+      qardHasanId: finalQardHasan.id,
       status: 'rejected',
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_DECLINE_ACKNOWLEDGED_DISMISSED',
-      resourceType: 'loan',
-      resourceId: finalLoan.id,
+      action: 'QARD_HASAN_DECLINE_ACKNOWLEDGED_DISMISSED',
+      resourceType: 'qardHasan',
+      resourceId: finalQardHasan.id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(finalQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
-      if (err.message === 'LOAN_NOT_FOUND') {
+      if (err.message === 'QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Loan application not found.' });
         return;
       }
@@ -1634,17 +1634,17 @@ apiRouter.post('/loans/:id/acknowledge-dismiss', requireAuth, async (req: Authen
 });
 
 /** Borrower may withdraw a pending or returned application so they can re-apply later. */
-apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/withdraw', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
 
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) throw new Error('LOAN_NOT_FOUND');
-      if (loan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
-      const previousStatus = loan.status;
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) throw new Error('QARD_HASAN_NOT_FOUND');
+      if (qardHasan.borrowerId !== viewer.id) throw new Error('NOT_BORROWER');
+      const previousStatus = qardHasan.status;
       if (
         previousStatus !== 'pending_manager_review' &&
         previousStatus !== 'pending_shura_review' &&
@@ -1653,48 +1653,48 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
         throw new Error('NOT_WITHDRAWABLE');
       }
 
-      loan.status = 'rejected';
-      loan.adminDecision = 'rejected';
-      loan.adminReviewedAt = new Date().toISOString();
-      loan.adminReviewedBy = viewer.name;
-      loan.adminReviewNote = 'Withdrawn by applicant before disbursement.';
-      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+      qardHasan.status = 'rejected';
+      qardHasan.adminDecision = 'rejected';
+      qardHasan.adminReviewedAt = new Date().toISOString();
+      qardHasan.adminReviewedBy = viewer.name;
+      qardHasan.adminReviewNote = 'Withdrawn by applicant before disbursement.';
+      qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
         state: draft,
-        loan,
-        nowIso: loan.adminReviewedAt,
+        qardHasan,
+        nowIso: qardHasan.adminReviewedAt,
       });
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_WITHDRAWN_BY_BORROWER',
-        resourceType: 'loan',
-        resourceId: loan.id,
-        summary: `${viewer.name} withdrew Qard Hasan application ${loan.applicationId || loan.id} (was ${previousStatus})`,
-        payload: { loanId: loan.id, applicationId: loan.applicationId, amount: loan.amount, previousStatus },
+        action: 'QARD_HASAN_WITHDRAWN_BY_BORROWER',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
+        summary: `${viewer.name} withdrew Qard Hasan application ${qardHasan.applicationId || qardHasan.id} (was ${previousStatus})`,
+        payload: { qardHasanId: qardHasan.id, applicationId: qardHasan.applicationId, amount: qardHasan.amount, previousStatus },
       });
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan application not found.' });
       return;
     }
 
-    broadcastRealtimeEvent('loan:updated', {
-      loanId: (updatedLoan as LoanRequest).id,
+    broadcastRealtimeEvent('qardHasan:updated', {
+      qardHasanId: (updatedQardHasan as QardHasanRequest).id,
       status: 'rejected',
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_WITHDRAWN_BY_BORROWER',
-      resourceType: 'loan',
-      resourceId: (updatedLoan as LoanRequest).id,
+      action: 'QARD_HASAN_WITHDRAWN_BY_BORROWER',
+      resourceType: 'qardHasan',
+      resourceId: (updatedQardHasan as QardHasanRequest).id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(updatedLoan as LoanRequest, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan as QardHasanRequest, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error) {
-      if (err.message === 'LOAN_NOT_FOUND') {
+      if (err.message === 'QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Loan application not found.' });
         return;
       }
@@ -1715,7 +1715,7 @@ apiRouter.post('/loans/:id/withdraw', requireAuth, async (req: AuthenticatedRequ
   }
 });
 apiRouter.post(
-  '/loans/:id/initiate-vote',
+  '/qard-hasan/:id/initiate-vote',
   requireAuth,
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
@@ -1727,15 +1727,15 @@ apiRouter.post(
       const durationHours = Number.isFinite(rawHours)
         ? Math.min(720, Math.max(1, Math.round(rawHours)))
         : 48;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
 
       await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-        if (loan.borrowerId === viewer.id) {
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
+        if (qardHasan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
-        if (loan.status !== 'pending_manager_review') {
+        if (qardHasan.status !== 'pending_manager_review') {
           throw new Error('NOT_PENDING_MANAGER_REVIEW');
         }
 
@@ -1746,14 +1746,14 @@ apiRouter.post(
         const nowDate = new Date();
         const now = nowDate.toISOString();
         const deadline = new Date(nowDate.getTime() + durationHours * 60 * 60 * 1000).toISOString();
-        loan.status = 'pending_vote';
-        loan.voteInitiatedAt = now;
-        loan.voteInitiatedBy = viewer.name;
-        loan.voteDurationHours = durationHours;
-        loan.voteDeadlineAt = deadline;
-        loan.voteResultRevealed = false;
-        loan.totalEligibleVoters = activeVoters;
-        loan.requiredApprovals = requiredApprovals;
+        qardHasan.status = 'pending_vote';
+        qardHasan.voteInitiatedAt = now;
+        qardHasan.voteInitiatedBy = viewer.name;
+        qardHasan.voteDurationHours = durationHours;
+        qardHasan.voteDeadlineAt = deadline;
+        qardHasan.voteResultRevealed = false;
+        qardHasan.totalEligibleVoters = activeVoters;
+        qardHasan.requiredApprovals = requiredApprovals;
 
         const overview = buildDashboardOverview(draft, viewer);
         const shuraAccess = getMemberCommitteeAccess(draft, viewer.id);
@@ -1765,30 +1765,30 @@ apiRouter.post(
           (u) =>
             u.status === 'active' &&
             shuraIds.has(u.id) &&
-            u.id !== loan.borrowerId
+            u.id !== qardHasan.borrowerId
         );
         eligibleVoters.forEach((member) => {
           queueEmailNotification(draft, {
-            type: 'loan_vote_requested',
+            type: 'qard_hasan_vote_requested',
             recipientEmail: member.email,
             recipientName: member.name,
             recipientUserId: member.id,
-            subject: `Opinion Ballot Open — Qard Hasan Vote: ${loan.borrowerName} (${loan.applicationId || loan.id})`,
-            body: `${viewer.name} opened voting on ${loan.borrowerName}'s ${loan.amount} ${draft.fundConfig.currency} Qard Hasan application for "${loan.purpose}". Ballot closes at ${deadline}. Cast or change your secret vote in Opinion Ballot until the deadline (Treasury liquidity: ${overview.treasury.availableLiquidity} ${draft.fundConfig.currency}).`,
-            relatedId: loan.id,
+            subject: `Opinion Ballot Open — Qard Hasan Vote: ${qardHasan.borrowerName} (${qardHasan.applicationId || qardHasan.id})`,
+            body: `${viewer.name} opened voting on ${qardHasan.borrowerName}'s ${qardHasan.amount} ${draft.fundConfig.currency} Qard Hasan application for "${qardHasan.purpose}". Ballot closes at ${deadline}. Cast or change your secret vote in Opinion Ballot until the deadline (Treasury liquidity: ${overview.treasury.availableLiquidity} ${draft.fundConfig.currency}).`,
+            relatedId: qardHasan.id,
           });
         });
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'LOAN_VOTE_INITIATED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} initiated secret Opinion Ballot on ${loan.borrowerName}'s Qard Hasan request (${loan.applicationId || loan.id}) — ${durationHours}h window`,
+          action: 'QARD_HASAN_VOTE_INITIATED',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} initiated secret Opinion Ballot on ${qardHasan.borrowerName}'s Qard Hasan request (${qardHasan.applicationId || qardHasan.id}) — ${durationHours}h window`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             requiredApprovals,
             totalEligibleVoters: activeVoters,
             durationHours,
@@ -1798,19 +1798,19 @@ apiRouter.post(
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
-      broadcastRealtimeEvent('loan:reviewed', { loanId: id, decision: 'vote_initiated' });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_vote_requested', loanId: id });
+      broadcastRealtimeEvent('qardHasan:reviewed', { qardHasanId: id, decision: 'vote_initiated' });
+      broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_vote_requested', qardHasanId: id });
       broadcastRealtimeEvent('audit:updated', {
-        action: 'LOAN_VOTE_INITIATED',
-        resourceType: 'loan',
+        action: 'QARD_HASAN_VOTE_INITIATED',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer) });
     } catch (err) {
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({
@@ -1835,7 +1835,7 @@ apiRouter.post(
   }
 );
 
-apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/vote', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const rawDecision = String(req.body?.decision || '').toLowerCase();
@@ -1869,7 +1869,7 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       return;
     }
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
 
     await updateDatabaseState((draft) => {
       const voterRecord = draft.users.find((u) => u.id === viewer.id);
@@ -1882,22 +1882,22 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
         throw new Error('SHURA_ONLY_VOTE');
       }
 
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) return draft;
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) return draft;
 
-      if (loan.status !== 'pending_vote' || loan.voteResultRevealed) {
+      if (qardHasan.status !== 'pending_vote' || qardHasan.voteResultRevealed) {
         throw new Error('VOTING_CLOSED');
       }
-      if (loan.voteDeadlineAt && new Date(loan.voteDeadlineAt).getTime() < Date.now()) {
+      if (qardHasan.voteDeadlineAt && new Date(qardHasan.voteDeadlineAt).getTime() < Date.now()) {
         throw new Error('VOTING_DEADLINE_PASSED');
       }
-      if (loan.borrowerId === viewer.id) {
+      if (qardHasan.borrowerId === viewer.id) {
         throw new Error('CANNOT_VOTE_OWN');
       }
 
       const castAt = new Date().toISOString();
-      const existingIdx = loan.votes.findIndex((v) => v.voterId === viewer.id);
-      const ballot: LoanVote = {
+      const existingIdx = qardHasan.votes.findIndex((v) => v.voterId === viewer.id);
+      const ballot: QardHasanVote = {
         voterId: viewer.id,
         voterName: viewer.name,
         voterRole: viewer.role,
@@ -1905,7 +1905,7 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
         comment: comment || undefined,
         castAt,
         signatureHash: computeSha256Hash({
-          loanId: loan.id,
+          qardHasanId: qardHasan.id,
           voterId: viewer.id,
           decision,
           castAt,
@@ -1913,25 +1913,25 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       };
       const isChange = existingIdx >= 0;
       if (isChange) {
-        loan.votes[existingIdx] = ballot;
+        qardHasan.votes[existingIdx] = ballot;
       } else {
-        loan.votes.push(ballot);
+        qardHasan.votes.push(ballot);
       }
-      loan.voteResultRevealed = false;
-      updatedLoan = loan;
+      qardHasan.voteResultRevealed = false;
+      updatedQardHasan = qardHasan;
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: isChange ? 'LOAN_VOTE_CHANGED' : 'LOAN_VOTE_CAST',
+        action: isChange ? 'QARD_HASAN_VOTE_CHANGED' : 'QARD_HASAN_VOTE_CAST',
         resourceType: 'vote',
-        resourceId: loan.id,
+        resourceId: qardHasan.id,
         summary: isChange
-          ? `An anonymized verified ballot was changed on Qard Hasan request ${loan.applicationId || loan.id} (${loan.votes.length} total ballots)`
-          : `An anonymized verified ballot was cast on Qard Hasan request ${loan.applicationId || loan.id} (${loan.votes.length} total ballots cast)`,
+          ? `An anonymized verified ballot was changed on Qard Hasan request ${qardHasan.applicationId || qardHasan.id} (${qardHasan.votes.length} total ballots)`
+          : `An anonymized verified ballot was cast on Qard Hasan request ${qardHasan.applicationId || qardHasan.id} (${qardHasan.votes.length} total ballots cast)`,
         payload: {
-          loanId: loan.id,
+          qardHasanId: qardHasan.id,
           decision,
-          totalVotesCast: loan.votes.length,
+          totalVotesCast: qardHasan.votes.length,
           changed: isChange,
         },
       });
@@ -1939,18 +1939,18 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan request not found.' });
       return;
     }
 
-    broadcastRealtimeEvent('loan:voted', { loanId: id });
+    broadcastRealtimeEvent('qardHasan:voted', { qardHasanId: id });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_VOTE_CAST',
+      action: 'QARD_HASAN_VOTE_CAST',
       resourceType: 'vote',
       resourceId: id,
     });
-    res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer) });
   } catch (err) {
     if (err instanceof Error && err.message === 'UNVERIFIED_MEMBER') {
       res.status(403).json({
@@ -1986,7 +1986,7 @@ apiRouter.post('/loans/:id/vote', requireAuth, async (req: AuthenticatedRequest,
 
 /** Seated Committee / Admin may extend the ballot deadline before results are revealed. */
 apiRouter.post(
-  '/loans/:id/extend-vote-deadline',
+  '/qard-hasan/:id/extend-vote-deadline',
   requireAuth,
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
@@ -1997,32 +1997,32 @@ apiRouter.post(
       const additionalHours = Number.isFinite(extraHoursRaw)
         ? Math.min(720, Math.max(1, Math.round(extraHoursRaw)))
         : 24;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
 
       await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-        if (loan.status !== 'pending_vote' || loan.voteResultRevealed) {
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
+        if (qardHasan.status !== 'pending_vote' || qardHasan.voteResultRevealed) {
           throw new Error('VOTING_NOT_OPEN');
         }
-        const base = loan.voteDeadlineAt
-          ? new Date(loan.voteDeadlineAt)
+        const base = qardHasan.voteDeadlineAt
+          ? new Date(qardHasan.voteDeadlineAt)
           : new Date();
         // If deadline already passed, extend from now; otherwise from current deadline.
         const from = base.getTime() < Date.now() ? new Date() : base;
         const nextDeadline = new Date(from.getTime() + additionalHours * 60 * 60 * 1000).toISOString();
-        loan.voteDeadlineAt = nextDeadline;
-        loan.voteDurationHours = (loan.voteDurationHours || 0) + additionalHours;
-        updatedLoan = loan;
+        qardHasan.voteDeadlineAt = nextDeadline;
+        qardHasan.voteDurationHours = (qardHasan.voteDurationHours || 0) + additionalHours;
+        updatedQardHasan = qardHasan;
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'LOAN_VOTE_DEADLINE_EXTENDED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} extended ballot deadline on ${loan.applicationId || loan.id} by ${additionalHours}h (new deadline ${nextDeadline})`,
+          action: 'QARD_HASAN_VOTE_DEADLINE_EXTENDED',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} extended ballot deadline on ${qardHasan.applicationId || qardHasan.id} by ${additionalHours}h (new deadline ${nextDeadline})`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             additionalHours,
             voteDeadlineAt: nextDeadline,
           },
@@ -2030,18 +2030,18 @@ apiRouter.post(
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
-      broadcastRealtimeEvent('loan:reviewed', { loanId: id, decision: 'deadline_extended' });
+      broadcastRealtimeEvent('qardHasan:reviewed', { qardHasanId: id, decision: 'deadline_extended' });
       broadcastRealtimeEvent('audit:updated', {
-        action: 'LOAN_VOTE_DEADLINE_EXTENDED',
-        resourceType: 'loan',
+        action: 'QARD_HASAN_VOTE_DEADLINE_EXTENDED',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer) });
     } catch (err) {
       if (err instanceof Error && err.message === 'VOTING_NOT_OPEN') {
         res.status(409).json({
@@ -2056,87 +2056,87 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/:id/reveal-vote',
+  '/qard-hasan/:id/reveal-vote',
   requireAuth,
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
       const { id } = req.params;
       const viewer = req.authUser!;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       let passed = false;
 
       await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-        if (loan.status !== 'pending_vote') {
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
+        if (qardHasan.status !== 'pending_vote') {
           throw new Error('VOTING_NOT_OPEN');
         }
 
         const now = new Date().toISOString();
-        const approveCount = loan.votes.filter((v) => v.decision === 'approve').length;
-        const rejectCount = loan.votes.filter((v) => v.decision === 'reject').length;
-        passed = approveCount >= loan.requiredApprovals;
+        const approveCount = qardHasan.votes.filter((v) => v.decision === 'approve').length;
+        const rejectCount = qardHasan.votes.filter((v) => v.decision === 'reject').length;
+        passed = approveCount >= qardHasan.requiredApprovals;
 
-        loan.voteResultRevealed = true;
-        loan.voteResultRevealedAt = now;
-        loan.voteResultRevealedBy = viewer.name;
+        qardHasan.voteResultRevealed = true;
+        qardHasan.voteResultRevealedAt = now;
+        qardHasan.voteResultRevealedBy = viewer.name;
 
         if (passed) {
-          loan.status = 'approved_pending_disbursement';
-          loan.approvedAt = now;
+          qardHasan.status = 'approved_pending_disbursement';
+          qardHasan.approvedAt = now;
         } else {
-          loan.status = 'rejected';
+          qardHasan.status = 'rejected';
         }
 
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (borrower) {
           queueEmailNotification(draft, {
-            type: passed ? 'loan_approved_confirmation' : 'loan_rejected_notice',
+            type: passed ? 'qard_hasan_approved_confirmation' : 'qard_hasan_rejected_notice',
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
             subject: passed
-              ? `Qard Hasan Vote Passed (${approveCount} Approve / ${rejectCount} Reject): ${loan.applicationId || loan.id}`
-              : `Qard Hasan Vote Closed — Not Approved: ${loan.applicationId || loan.id}`,
+              ? `Qard Hasan Vote Passed (${approveCount} Approve / ${rejectCount} Reject): ${qardHasan.applicationId || qardHasan.id}`
+              : `Qard Hasan Vote Closed — Not Approved: ${qardHasan.applicationId || qardHasan.id}`,
             body: passed
-              ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the Qard Hasan vote result for ${loan.applicationId || loan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Accounts Committee disbursement confirmation (fund balance will deduct upon confirmation).`
-              : `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the vote result for ${loan.applicationId || loan.id} (${approveCount} approve vs ${rejectCount} reject; ${loan.requiredApprovals} required). The request was not approved.`,
-            relatedId: loan.id,
+              ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the Qard Hasan vote result for ${qardHasan.applicationId || qardHasan.id} (${approveCount} approve vs ${rejectCount} reject). Your request is approved and awaiting Accounts Committee disbursement confirmation (fund balance will deduct upon confirmation).`
+              : `Assalamu Alaikum ${borrower.name}, ${viewer.name} revealed the vote result for ${qardHasan.applicationId || qardHasan.id} (${approveCount} approve vs ${rejectCount} reject; ${qardHasan.requiredApprovals} required). The request was not approved.`,
+            relatedId: qardHasan.id,
           });
         }
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: passed ? 'LOAN_VOTE_REVEALED_APPROVED' : 'LOAN_VOTE_REVEALED_REJECTED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} stopped voting and revealed results for ${loan.applicationId || loan.id}: ${approveCount} approve, ${rejectCount} reject -> ${loan.status}`,
+          action: passed ? 'QARD_HASAN_VOTE_REVEALED_APPROVED' : 'QARD_HASAN_VOTE_REVEALED_REJECTED',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} stopped voting and revealed results for ${qardHasan.applicationId || qardHasan.id}: ${approveCount} approve, ${rejectCount} reject -> ${qardHasan.status}`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             approveCount,
             rejectCount,
-            requiredApprovals: loan.requiredApprovals,
-            resultingStatus: loan.status,
+            requiredApprovals: qardHasan.requiredApprovals,
+            resultingStatus: qardHasan.status,
           },
         });
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
       {
-        const finalLoan = updatedLoan as LoanRequest;
+        const finalQardHasan = updatedQardHasan as QardHasanRequest;
         const st = await loadDatabaseState();
-        const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
+        const borrower = st.users.find((u) => u.id === finalQardHasan.borrowerId);
         if (borrower?.email) {
-          const approveVotes = finalLoan.votes.filter((v) => v.decision === 'approve').length;
-          const rejectVotes = finalLoan.votes.filter((v) => v.decision === 'reject').length;
+          const approveVotes = finalQardHasan.votes.filter((v) => v.decision === 'approve').length;
+          const rejectVotes = finalQardHasan.votes.filter((v) => v.decision === 'reject').length;
           dispatchTransactionEmails([
             {
               to: borrower.email,
@@ -2147,39 +2147,39 @@ apiRouter.post(
                 ? 'Qard Hasan Opinion Ballot Passed'
                 : 'Qard Hasan Opinion Ballot Closed — Not Approved',
               transactionType: 'Qard Hasan Vote Result',
-              referenceId: finalLoan.id,
-              amount: finalLoan.amount,
+              referenceId: finalQardHasan.id,
+              amount: finalQardHasan.amount,
               statusLabel: passed ? 'Approved — Awaiting Disbursement' : 'Declined',
               summaryText: passed
                 ? `${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject). Accounts Committee disbursement will be confirmed shortly.`
-                : `${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject; ${finalLoan.requiredApprovals} required).`,
+                : `${viewer.name} revealed your Qard Hasan ballot result (${approveVotes} Approve / ${rejectVotes} Reject; ${finalQardHasan.requiredApprovals} required).`,
               details: [
                 { label: 'Ballot Tally', value: `${approveVotes} Approve · ${rejectVotes} Reject` },
                 { label: 'Revealed By', value: viewer.name },
               ],
-              timestampIso: finalLoan.voteResultRevealedAt,
+              timestampIso: finalQardHasan.voteResultRevealedAt,
             },
           ]);
         }
       }
 
-      broadcastRealtimeEvent('loan:voted', { loanId: id });
-      broadcastRealtimeEvent('loan:reviewed', {
-        loanId: id,
-        borrowerId: (updatedLoan as LoanRequest).borrowerId,
+      broadcastRealtimeEvent('qardHasan:voted', { qardHasanId: id });
+      broadcastRealtimeEvent('qardHasan:reviewed', {
+        qardHasanId: id,
+        borrowerId: (updatedQardHasan as QardHasanRequest).borrowerId,
         decision: passed ? 'approve' : 'reject',
       });
       broadcastRealtimeEvent('notification:created', {
-        type: passed ? 'loan_approved_confirmation' : 'loan_rejected_notice',
+        type: passed ? 'qard_hasan_approved_confirmation' : 'qard_hasan_rejected_notice',
       });
       broadcastRealtimeEvent('audit:updated', {
-        action: passed ? 'LOAN_VOTE_REVEALED_APPROVED' : 'LOAN_VOTE_REVEALED_REJECTED',
-        resourceType: 'loan',
+        action: passed ? 'QARD_HASAN_VOTE_REVEALED_APPROVED' : 'QARD_HASAN_VOTE_REVEALED_REJECTED',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
 
       res.json({
-        loan: hydrateLoanForViewer(updatedLoan, viewer),
+        qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer),
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'VOTING_NOT_OPEN') {
@@ -2193,7 +2193,7 @@ apiRouter.post(
 );
 
 apiRouter.patch(
-  '/loans/:id/admin-review',
+  '/qard-hasan/:id/admin-review',
   requireAuth,
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
@@ -2213,86 +2213,86 @@ apiRouter.patch(
       }
 
       const viewer = req.authUser!;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       let reviewedBorrowerId = '';
 
       await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
 
-        if (loan.borrowerId === viewer.id) {
+        if (qardHasan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
-        if (loan.status !== 'pending_vote' && loan.status !== 'pending_manager_review') {
+        if (qardHasan.status !== 'pending_vote' && qardHasan.status !== 'pending_manager_review') {
           throw new Error('ALREADY_REVIEWED');
         }
 
         const reviewedAt = new Date().toISOString();
-        loan.adminDecision = decision === 'approve' ? 'approved' : 'rejected';
-        loan.adminReviewedAt = reviewedAt;
-        loan.adminReviewedBy = viewer.name;
-        loan.adminReviewNote = reviewNote || undefined;
-        loan.voteResultRevealed = true;
-        reviewedBorrowerId = loan.borrowerId;
+        qardHasan.adminDecision = decision === 'approve' ? 'approved' : 'rejected';
+        qardHasan.adminReviewedAt = reviewedAt;
+        qardHasan.adminReviewedBy = viewer.name;
+        qardHasan.adminReviewNote = reviewNote || undefined;
+        qardHasan.voteResultRevealed = true;
+        reviewedBorrowerId = qardHasan.borrowerId;
 
         if (decision === 'approve') {
           const overview = buildDashboardOverview(draft, viewer);
-          if (loan.amount > overview.treasury.availableLiquidity) {
+          if (qardHasan.amount > overview.treasury.availableLiquidity) {
             throw new Error('INSUFFICIENT_LIQUIDITY');
           }
-          loan.status = 'approved_pending_disbursement';
-          loan.approvedAt = reviewedAt;
+          qardHasan.status = 'approved_pending_disbursement';
+          qardHasan.approvedAt = reviewedAt;
         } else {
-          loan.status = 'rejected';
+          qardHasan.status = 'rejected';
         }
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (borrower) {
           queueEmailNotification(draft, {
-            type: decision === 'approve' ? 'loan_approved_confirmation' : 'loan_rejected_notice',
+            type: decision === 'approve' ? 'qard_hasan_approved_confirmation' : 'qard_hasan_rejected_notice',
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
             subject:
               decision === 'approve'
-                ? `Qard Hasan Approved by Administration: ${loan.applicationId || loan.id}`
-                : `Qard Hasan Request Declined: ${loan.applicationId || loan.id}`,
+                ? `Qard Hasan Approved by Administration: ${qardHasan.applicationId || qardHasan.id}`
+                : `Qard Hasan Request Declined: ${qardHasan.applicationId || qardHasan.id}`,
             body:
               decision === 'approve'
-                ? `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.applicationId || loan.id}) for ${loan.amount} ${draft.fundConfig.currency} has been approved during administrative review by ${viewer.name} and queued for treasury disbursement.${reviewNote ? ` Note: ${reviewNote}` : ''}`
-                : `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${loan.applicationId || loan.id}) for ${loan.amount} ${draft.fundConfig.currency} was declined during administrative review by ${viewer.name}.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
-            relatedId: loan.id,
+                ? `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${qardHasan.applicationId || qardHasan.id}) for ${qardHasan.amount} ${draft.fundConfig.currency} has been approved during administrative review by ${viewer.name} and queued for treasury disbursement.${reviewNote ? ` Note: ${reviewNote}` : ''}`
+                : `Assalamu Alaikum ${borrower.name}, your Qard Hasan request (${qardHasan.applicationId || qardHasan.id}) for ${qardHasan.amount} ${draft.fundConfig.currency} was declined during administrative review by ${viewer.name}.${reviewNote ? ` Reason: ${reviewNote}` : ''}`,
+            relatedId: qardHasan.id,
           });
         }
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: decision === 'approve' ? 'LOAN_ADMIN_APPROVED' : 'LOAN_ADMIN_REJECTED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} ${loan.borrowerName}'s Qard Hasan request (${loan.applicationId || loan.id}) in administrative review`,
+          action: decision === 'approve' ? 'QARD_HASAN_ADMIN_APPROVED' : 'QARD_HASAN_ADMIN_REJECTED',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} ${qardHasan.borrowerName}'s Qard Hasan request (${qardHasan.applicationId || qardHasan.id}) in administrative review`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             decision,
             reviewNote: reviewNote || undefined,
-            resultingStatus: loan.status,
+            resultingStatus: qardHasan.status,
           },
         });
 
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
       {
-        const finalLoan = updatedLoan as LoanRequest;
+        const finalQardHasan = updatedQardHasan as QardHasanRequest;
         const st = await loadDatabaseState();
-        const borrower = st.users.find((u) => u.id === finalLoan.borrowerId);
+        const borrower = st.users.find((u) => u.id === finalQardHasan.borrowerId);
         if (borrower?.email) {
           dispatchTransactionEmails([
             {
@@ -2305,39 +2305,39 @@ apiRouter.patch(
                   ? 'Qard Hasan Approved by Administration'
                   : 'Qard Hasan Declined in Review',
               transactionType: 'Qard Hasan Review',
-              referenceId: finalLoan.applicationId || finalLoan.id,
-              amount: finalLoan.amount,
+              referenceId: finalQardHasan.applicationId || finalQardHasan.id,
+              amount: finalQardHasan.amount,
               statusLabel: decision === 'approve' ? 'Approved Pending Disbursement' : 'Declined',
               summaryText:
                 decision === 'approve'
-                  ? `Your Qard Hasan application (${finalLoan.applicationId || finalLoan.id}) was approved by ${viewer.name} and queued for disbursement.`
-                  : `Your Qard Hasan application (${finalLoan.applicationId || finalLoan.id}) was declined by ${viewer.name}.${reviewNote ? ` Note: "${reviewNote}"` : ''}`,
+                  ? `Your Qard Hasan application (${finalQardHasan.applicationId || finalQardHasan.id}) was approved by ${viewer.name} and queued for disbursement.`
+                  : `Your Qard Hasan application (${finalQardHasan.applicationId || finalQardHasan.id}) was declined by ${viewer.name}.${reviewNote ? ` Note: "${reviewNote}"` : ''}`,
               details: [{ label: 'Reviewed By', value: viewer.name }],
-              timestampIso: finalLoan.adminReviewedAt,
+              timestampIso: finalQardHasan.adminReviewedAt,
             },
           ]);
         }
       }
 
       const notifType =
-        decision === 'approve' ? 'loan_approved_confirmation' : 'loan_rejected_notice';
-      broadcastRealtimeEvent('loan:reviewed', {
-        loanId: id,
+        decision === 'approve' ? 'qard_hasan_approved_confirmation' : 'qard_hasan_rejected_notice';
+      broadcastRealtimeEvent('qardHasan:reviewed', {
+        qardHasanId: id,
         borrowerId: reviewedBorrowerId,
         decision,
       });
-      broadcastRealtimeEvent('loan:voted', { loanId: id });
+      broadcastRealtimeEvent('qardHasan:voted', { qardHasanId: id });
       broadcastRealtimeEvent('notification:created', {
         type: notifType,
         recipientUserId: reviewedBorrowerId,
       });
       broadcastRealtimeEvent('audit:updated', {
-        action: decision === 'approve' ? 'LOAN_ADMIN_APPROVED' : 'LOAN_ADMIN_REJECTED',
-        resourceType: 'loan',
+        action: decision === 'approve' ? 'QARD_HASAN_ADMIN_APPROVED' : 'QARD_HASAN_ADMIN_REJECTED',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
       res.json({
-        loan: hydrateLoanForViewer(updatedLoan, viewer),
+        qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer),
       });
     } catch (err) {
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
@@ -2363,17 +2363,17 @@ apiRouter.patch(
 );
 
 apiRouter.post(
-  '/loans/accounts-priority-defer',
+  '/qard-hasan/accounts-priority-defer',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
       const note = String(req.body?.note || '').trim();
-      const targetLoanIds = Array.isArray(req.body?.loanIds)
-        ? new Set((req.body.loanIds as unknown[]).map((x) => String(x || '').trim()).filter(Boolean))
+      const targetQardHasanIds = Array.isArray(req.body?.qardHasanIds)
+        ? new Set((req.body.qardHasanIds as unknown[]).map((x) => String(x || '').trim()).filter(Boolean))
         : null;
 
-      let deferredLoans: LoanRequest[] = [];
+      let deferredQardHasans: QardHasanRequest[] = [];
       let resultingPlan: ReturnType<typeof evaluateMonthlyCollectionPriorityPlan> | null = null;
 
       const latestState = await updateDatabaseState((draft) => {
@@ -2388,85 +2388,85 @@ apiRouter.post(
 
         const candidates = (plan.priorityQueue || []).filter((item) => {
           if (item.recommendedAction !== 'defer_next_month') return false;
-          if (targetLoanIds && targetLoanIds.size > 0) return targetLoanIds.has(item.loanId);
+          if (targetQardHasanIds && targetQardHasanIds.size > 0) return targetQardHasanIds.has(item.qardHasanId);
           return true;
         });
 
         for (const candidate of candidates) {
-          const loan = draft.loans.find((l) => l.id === candidate.loanId);
-          if (!loan) continue;
-          if (loan.borrowerId === viewer.id) continue;
+          const qardHasan = draft.qardHasans.find((l) => l.id === candidate.qardHasanId);
+          if (!qardHasan) continue;
+          if (qardHasan.borrowerId === viewer.id) continue;
 
-          loan.status = 'deferred_next_month';
-          loan.deferredFromMonth = plan.monthKey;
-          loan.deferredToMonth = nextMonthKey;
-          loan.deferralReason =
+          qardHasan.status = 'deferred_next_month';
+          qardHasan.deferredFromMonth = plan.monthKey;
+          qardHasan.deferredToMonth = nextMonthKey;
+          qardHasan.deferralReason =
             note ||
             `Deferred to ${nextMonthKey} because ${plan.monthKey} monthly collection (${plan.monthlyTotalCollection}) was insufficient relative to higher-priority applications.`;
-          loan.deferredAt = nowIso;
-          loan.deferredBy = viewer.name;
+          qardHasan.deferredAt = nowIso;
+          qardHasan.deferredBy = viewer.name;
           const breakdownRes = normalizeFundingBreakdown({
-            loanAmount: loan.amount,
-            requestedSource: 'monthly_contributions',
+            qardHasanAmount: qardHasan.amount,
+            requestedSource: 'monthly_savings',
           });
-          loan.accountsDecision = {
+          qardHasan.accountsDecision = {
             decidedById: viewer.id,
             decidedByName: viewer.name,
             decidedByCode: viewer.memberCode,
             decidedAt: nowIso,
             action: 'defer_next_month',
             settlementChannel: 'central_account',
-            fundingSource: 'monthly_contributions',
+            fundingSource: 'monthly_savings',
             fundingBreakdown: breakdownRes.ok
               ? breakdownRes.fundingBreakdown
               : {
-                  fromMonthlyContributions: loan.amount,
+                  fromMonthlySavings: qardHasan.amount,
                   fromInstallmentRefunds: 0,
                   fromCentralOwnFund: 0,
                 },
             scheduledForMonth: nextMonthKey,
-            note: loan.deferralReason,
+            note: qardHasan.deferralReason,
             signatureHash: computeSha256Hash({
               kind: 'accounts_defer_next_month',
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               decidedBy: viewer.id,
               decidedAt: nowIso,
               nextMonthKey,
             }),
           };
-          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
             state: draft,
-            loan,
+            qardHasan,
             nowIso,
           });
-          deferredLoans.push(loan);
+          deferredQardHasans.push(qardHasan);
 
-          const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_deferred_next_month',
+              type: 'qard_hasan_deferred_next_month',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Qard Hasan Carried Forward to ${nextMonthKey} (${loan.applicationId || loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, due to ${plan.monthKey} monthly collection capacity and urgent application priority order, Accounts Committee scheduled your Qard Hasan (${loan.applicationId || loan.id}, ${loan.amount} ${draft.fundConfig.currency}) for priority review in ${nextMonthKey}.`,
-              relatedId: loan.id,
+              subject: `Qard Hasan Carried Forward to ${nextMonthKey} (${qardHasan.applicationId || qardHasan.id})`,
+              body: `Assalamu Alaikum ${borrower.name}, due to ${plan.monthKey} monthly collection capacity and urgent application priority order, Accounts Committee scheduled your Qard Hasan (${qardHasan.applicationId || qardHasan.id}, ${qardHasan.amount} ${draft.fundConfig.currency}) for priority review in ${nextMonthKey}.`,
+              relatedId: qardHasan.id,
             });
           }
         }
 
-        if (deferredLoans.length > 0) {
+        if (deferredQardHasans.length > 0) {
           appendAuditLog(draft, {
             actor: viewer,
             action: 'ACCOUNTS_PRIORITY_BATCH_DEFERRAL',
-            resourceType: 'loan',
-            resourceId: deferredLoans[0].id,
-            summary: `${viewer.name} (Accounts) deferred ${deferredLoans.length} lower-priority Qard Hasan loan(s) to ${nextMonthKey} due to ${plan.monthKey} collection shortfall`,
+            resourceType: 'qardHasan',
+            resourceId: deferredQardHasans[0].id,
+            summary: `${viewer.name} (Accounts) deferred ${deferredQardHasans.length} lower-priority Qard Hasan loan(s) to ${nextMonthKey} due to ${plan.monthKey} collection shortfall`,
             payload: {
               monthKey: plan.monthKey,
               nextMonthKey,
               shortfallAmount: plan.shortfallAmount,
-              deferredLoanIds: deferredLoans.map((l) => l.id),
+              deferredQardHasanIds: deferredQardHasans.map((l) => l.id),
             },
           });
         }
@@ -2475,21 +2475,21 @@ apiRouter.post(
         return draft;
       });
 
-      if (deferredLoans.length > 0) {
-        broadcastRealtimeEvent('loan:reviewed', {
+      if (deferredQardHasans.length > 0) {
+        broadcastRealtimeEvent('qardHasan:reviewed', {
           decision: 'deferred_next_month',
-          deferredCount: deferredLoans.length,
+          deferredCount: deferredQardHasans.length,
         });
-        broadcastRealtimeEvent('notification:created', { type: 'loan_deferred_next_month' });
+        broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_deferred_next_month' });
         broadcastRealtimeEvent('audit:updated', {
           action: 'ACCOUNTS_PRIORITY_BATCH_DEFERRAL',
-          resourceType: 'loan',
-          resourceId: deferredLoans[0].id,
+          resourceType: 'qardHasan',
+          resourceId: deferredQardHasans[0].id,
         });
       }
 
       res.json({
-        deferredLoans: deferredLoans.map((l) => hydrateLoanForViewer(l, viewer, latestState)),
+        deferredQardHasans: deferredQardHasans.map((l) => hydrateQardHasanForViewer(l, viewer, latestState)),
         monthlyLiquidityPlan: resultingPlan,
       });
     } catch (err) {
@@ -2506,17 +2506,17 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/accounts-return-to-shura',
+  '/qard-hasan/accounts-return-to-shura',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
       const viewer = req.authUser!;
       const note = String(req.body?.note || '').trim();
-      const targetLoanIds = Array.isArray(req.body?.loanIds)
-        ? new Set((req.body.loanIds as unknown[]).map((x) => String(x || '').trim()).filter(Boolean))
+      const targetQardHasanIds = Array.isArray(req.body?.qardHasanIds)
+        ? new Set((req.body.qardHasanIds as unknown[]).map((x) => String(x || '').trim()).filter(Boolean))
         : null;
 
-      let returnedLoans: LoanRequest[] = [];
+      let returnedQardHasans: QardHasanRequest[] = [];
       let shuraReturnEmails: TransactionEmailSummaryInput[] = [];
       let collectionGoal = 0;
       let totalDemand = 0;
@@ -2531,23 +2531,23 @@ apiRouter.post(
         const nowIso = now.toISOString();
         const overview = buildDashboardOverview(draft, viewer);
         monthKey = overview.treasury.thisMonthKey;
-        const monthlySavingsTarget = overview.treasury.thisMonthContributionTarget || 0;
+        const monthlySavingsTarget = overview.treasury.thisMonthSavingTarget || 0;
         const monthlyKistiTarget = overview.treasury.thisMonthHasanInstallmentNeed || 0;
         collectionGoal = round2(monthlySavingsTarget + monthlyKistiTarget);
 
-        const eligibleLoans = draft.loans.filter(
+        const eligibleQardHasans = draft.qardHasans.filter(
           (l) =>
             (l.status === 'pending_accounts_decision' ||
               l.status === 'approved_pending_disbursement') &&
             l.centralChequeDisbursement?.status !== 'pending_bank_entry'
         );
 
-        totalDemand = round2(eligibleLoans.reduce((sum, l) => sum + l.amount, 0));
+        totalDemand = round2(eligibleQardHasans.reduce((sum, l) => sum + l.amount, 0));
 
         const targets =
-          targetLoanIds && targetLoanIds.size > 0
-            ? eligibleLoans.filter((l) => targetLoanIds.has(l.id))
-            : eligibleLoans;
+          targetQardHasanIds && targetQardHasanIds.size > 0
+            ? eligibleQardHasans.filter((l) => targetQardHasanIds.has(l.id))
+            : eligibleQardHasans;
 
         if (targets.length === 0) {
           throw new Error('NO_APPLICATIONS_TO_RETURN');
@@ -2557,9 +2557,9 @@ apiRouter.post(
           note ||
           `Total Shura-approved Qard Hasan demand (${totalDemand} ${draft.fundConfig.currency}) exceeds this month's collection goal (${collectionGoal} ${draft.fundConfig.currency}). Please re-order priority, waitlist lower-priority applications for next month, or mark approved ones for central fund cheque disbursement.`;
 
-        for (const loan of targets) {
-          loan.status = 'pending_accounts_decision';
-          loan.shuraPriorityReview = {
+        for (const qardHasan of targets) {
+          qardHasan.status = 'pending_accounts_decision';
+          qardHasan.shuraPriorityReview = {
             returnedById: viewer.id,
             returnedByName: viewer.name,
             returnedByCode: viewer.memberCode,
@@ -2569,7 +2569,7 @@ apiRouter.post(
             totalDemand,
             collectionGoal,
           };
-          returnedLoans.push(loan);
+          returnedQardHasans.push(qardHasan);
         }
 
         const access = getMemberCommitteeAccess(draft, '');
@@ -2581,16 +2581,16 @@ apiRouter.post(
             seenShuraIds.add(u.id);
             return true;
           });
-        const appIds = returnedLoans.map((l) => l.applicationId || l.id).join(', ');
+        const appIds = returnedQardHasans.map((l) => l.applicationId || l.id).join(', ');
         for (const shuraUser of shuraUsers) {
           queueEmailNotification(draft, {
-            type: 'loan_shura_review_requested',
+            type: 'qard_hasan_shura_review_requested',
             recipientEmail: shuraUser.email,
             recipientName: shuraUser.name,
             recipientUserId: shuraUser.id,
-            subject: `Priority Re-Order Requested by Accounts Committee (${returnedLoans.length})`,
-            body: `Assalamu Alaikum ${shuraUser.name}, Accounts Committee member ${viewer.name} returned ${returnedLoans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Total demand: ${totalDemand} ${draft.fundConfig.currency} vs. ${monthKey} collection goal: ${collectionGoal} ${draft.fundConfig.currency}. Reason: "${reason}". Please waitlist next-month applications or mark eligible ones for central fund cheque disbursement.`,
-            relatedId: returnedLoans[0].id,
+            subject: `Priority Re-Order Requested by Accounts Committee (${returnedQardHasans.length})`,
+            body: `Assalamu Alaikum ${shuraUser.name}, Accounts Committee member ${viewer.name} returned ${returnedQardHasans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Total demand: ${totalDemand} ${draft.fundConfig.currency} vs. ${monthKey} collection goal: ${collectionGoal} ${draft.fundConfig.currency}. Reason: "${reason}". Please waitlist next-month applications or mark eligible ones for central fund cheque disbursement.`,
+            relatedId: returnedQardHasans[0].id,
           });
         }
         shuraReturnEmails = shuraUsers
@@ -2600,12 +2600,12 @@ apiRouter.post(
             recipientName: shuraUser.name,
             fundName: draft.fundConfig.fundName,
             currency: draft.fundConfig.currency,
-            eventTitle: `Priority Re-Order Requested (${returnedLoans.length})`,
+            eventTitle: `Priority Re-Order Requested (${returnedQardHasans.length})`,
             transactionType: 'Qard Hasan Priority Review',
             referenceId: appIds,
             amount: totalDemand,
             statusLabel: 'Returned to Shura Desk',
-            summaryText: `Accounts Committee member ${viewer.name} returned ${returnedLoans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Reason: "${reason}".`,
+            summaryText: `Accounts Committee member ${viewer.name} returned ${returnedQardHasans.length} approved Qard Hasan application(s) (${appIds}) for priority re-ordering. Reason: "${reason}".`,
             details: [
               { label: 'Applications', value: appIds },
               { label: 'Collection Goal', value: `${collectionGoal} ${draft.fundConfig.currency}` },
@@ -2616,15 +2616,15 @@ apiRouter.post(
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'ACCOUNTS_RETURNED_LOANS_TO_SHURA',
-          resourceType: 'loan',
-          resourceId: returnedLoans[0].id,
-          summary: `${viewer.name} (Accounts) returned ${returnedLoans.length} Qard Hasan application(s) to Shura for priority re-ordering (Demand ${totalDemand} vs Goal ${collectionGoal})`,
+          action: 'ACCOUNTS_RETURNED_QARD_HASANS_TO_SHURA',
+          resourceType: 'qardHasan',
+          resourceId: returnedQardHasans[0].id,
+          summary: `${viewer.name} (Accounts) returned ${returnedQardHasans.length} Qard Hasan application(s) to Shura for priority re-ordering (Demand ${totalDemand} vs Goal ${collectionGoal})`,
           payload: {
             monthKey,
             collectionGoal,
             totalDemand,
-            returnedLoanIds: returnedLoans.map((l) => l.id),
+            returnedQardHasanIds: returnedQardHasans.map((l) => l.id),
             note: reason,
           },
         });
@@ -2636,19 +2636,19 @@ apiRouter.post(
         dispatchTransactionEmails(shuraReturnEmails);
       }
 
-      broadcastRealtimeEvent('loan:reviewed', {
+      broadcastRealtimeEvent('qardHasan:reviewed', {
         decision: 'returned_to_shura',
-        count: returnedLoans.length,
+        count: returnedQardHasans.length,
       });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_shura_review_requested' });
+      broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_shura_review_requested' });
       broadcastRealtimeEvent('audit:updated', {
-        action: 'ACCOUNTS_RETURNED_LOANS_TO_SHURA',
-        resourceType: 'loan',
-        resourceId: returnedLoans[0].id,
+        action: 'ACCOUNTS_RETURNED_QARD_HASANS_TO_SHURA',
+        resourceType: 'qardHasan',
+        resourceId: returnedQardHasans[0].id,
       });
 
       res.json({
-        returnedLoans: returnedLoans.map((l) => hydrateLoanForViewer(l, viewer, latestState)),
+        returnedQardHasans: returnedQardHasans.map((l) => hydrateQardHasanForViewer(l, viewer, latestState)),
         monthKey,
         collectionGoal,
         totalDemand,
@@ -2674,7 +2674,7 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/:id/shura-priority-action',
+  '/qard-hasan/:id/shura-priority-action',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -2695,21 +2695,21 @@ apiRouter.post(
       }
       const note = String(req.body?.note || '').trim();
       const requestedDeferMonth = String(req.body?.deferToMonth || '').trim();
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
 
       const latestState = await updateDatabaseState((draft) => {
         if (!hasShuraCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_SHURA_COMMITTEE_MEMBER');
         }
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-        if (loan.borrowerId === viewer.id) {
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
+        if (qardHasan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (
-          loan.status !== 'pending_accounts_decision' &&
-          loan.status !== 'approved_pending_disbursement' &&
-          loan.status !== 'deferred_next_month'
+          qardHasan.status !== 'pending_accounts_decision' &&
+          qardHasan.status !== 'approved_pending_disbursement' &&
+          qardHasan.status !== 'deferred_next_month'
         ) {
           throw new Error('INVALID_STATUS_FOR_SHURA_PRIORITY');
         }
@@ -2721,51 +2721,51 @@ apiRouter.post(
           requestedDeferMonth && /^\d{4}-\d{2}$/.test(requestedDeferMonth)
             ? requestedDeferMonth
             : shiftYearMonth(currentMonthKey, 1);
-        const appId = loan.applicationId || loan.id;
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const appId = qardHasan.applicationId || qardHasan.id;
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         const access = getMemberCommitteeAccess(draft, '');
 
         if (action === 'waitlist_next_month') {
-          loan.status = 'deferred_next_month';
-          loan.deferredFromMonth = currentMonthKey;
-          loan.deferredToMonth = nextMonthKey;
-          loan.deferralReason =
+          qardHasan.status = 'deferred_next_month';
+          qardHasan.deferredFromMonth = currentMonthKey;
+          qardHasan.deferredToMonth = nextMonthKey;
+          qardHasan.deferralReason =
             note ||
             `Placed on ${nextMonthKey} waiting list by Shura Committee after priority review against ${currentMonthKey} collection goal.`;
-          loan.deferredAt = nowIso;
-          loan.deferredBy = viewer.name;
-          loan.shuraPriorityReview = undefined;
-          if (loan.centralChequeDisbursement?.status === 'pending_bank_entry') {
-            loan.centralChequeDisbursement = undefined;
+          qardHasan.deferredAt = nowIso;
+          qardHasan.deferredBy = viewer.name;
+          qardHasan.shuraPriorityReview = undefined;
+          if (qardHasan.centralChequeDisbursement?.status === 'pending_bank_entry') {
+            qardHasan.centralChequeDisbursement = undefined;
           }
 
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_deferred_next_month',
+              type: 'qard_hasan_deferred_next_month',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Qard Hasan Waitlisted for ${nextMonthKey} (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, following priority review against this month's collection goal, Shura Committee placed your Qard Hasan application (${appId}, ${loan.amount} ${draft.fundConfig.currency}) on the waiting list for ${nextMonthKey}.`,
-              relatedId: loan.id,
+              body: `Assalamu Alaikum ${borrower.name}, following priority review against this month's collection goal, Shura Committee placed your Qard Hasan application (${appId}, ${qardHasan.amount} ${draft.fundConfig.currency}) on the waiting list for ${nextMonthKey}.`,
+              relatedId: qardHasan.id,
             });
           }
 
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'SHURA_WAITLISTED_LOAN_NEXT_MONTH',
-            resourceType: 'loan',
-            resourceId: loan.id,
-            summary: `${viewer.name} (Shura) waitlisted ${appId} (${loan.amount}) for ${nextMonthKey}`,
-            payload: { loanId: loan.id, nextMonthKey, note: loan.deferralReason },
+            action: 'SHURA_WAITLISTED_QARD_HASAN_NEXT_MONTH',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
+            summary: `${viewer.name} (Shura) waitlisted ${appId} (${qardHasan.amount}) for ${nextMonthKey}`,
+            payload: { qardHasanId: qardHasan.id, nextMonthKey, note: qardHasan.deferralReason },
           });
         } else if (action === 'mark_central_cheque') {
-          loan.status = 'approved_pending_disbursement';
-          loan.shuraPriorityReview = undefined;
-          loan.deferralReason = undefined;
-          loan.deferredAt = undefined;
-          loan.deferredBy = undefined;
-          loan.centralChequeDisbursement = {
+          qardHasan.status = 'approved_pending_disbursement';
+          qardHasan.shuraPriorityReview = undefined;
+          qardHasan.deferralReason = undefined;
+          qardHasan.deferredAt = undefined;
+          qardHasan.deferredBy = undefined;
+          qardHasan.centralChequeDisbursement = {
             status: 'pending_bank_entry',
             markedById: viewer.id,
             markedByName: viewer.name,
@@ -2774,30 +2774,30 @@ apiRouter.post(
             ...(note ? { note } : {}),
           };
           const breakdownRes = normalizeFundingBreakdown({
-            loanAmount: loan.amount,
-            requestedSource: loan.accountsDecision?.fundingSource || 'central_own_fund',
+            qardHasanAmount: qardHasan.amount,
+            requestedSource: qardHasan.accountsDecision?.fundingSource || 'central_own_fund',
           });
-          loan.accountsDecision = {
+          qardHasan.accountsDecision = {
             decidedById: viewer.id,
             decidedByName: viewer.name,
             decidedByCode: viewer.memberCode,
             decidedAt: nowIso,
             action: 'approve_allocate',
             settlementChannel: 'central_account',
-            fundingSource: loan.accountsDecision?.fundingSource || 'central_own_fund',
+            fundingSource: qardHasan.accountsDecision?.fundingSource || 'central_own_fund',
             fundingBreakdown: breakdownRes.ok
               ? breakdownRes.fundingBreakdown
               : {
-                  fromMonthlyContributions: 0,
+                  fromMonthlySavings: 0,
                   fromInstallmentRefunds: 0,
-                  fromCentralOwnFund: loan.amount,
+                  fromCentralOwnFund: qardHasan.amount,
                 },
             note:
               note ||
               `Marked by Shura Committee (${viewer.name}) for central fund cheque disbursement by any Bank Account Holder.`,
             signatureHash: computeSha256Hash({
               kind: 'shura_mark_central_cheque',
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               markedBy: viewer.id,
               markedAt: nowIso,
             }),
@@ -2808,74 +2808,74 @@ apiRouter.post(
             .filter((u): u is StoredUser => Boolean(u));
           for (const holder of bankHolderUsers) {
             queueEmailNotification(draft, {
-              type: 'loan_accounts_handover',
+              type: 'qard_hasan_accounts_handover',
               recipientEmail: holder.email,
               recipientName: holder.name,
               recipientUserId: holder.id,
-              subject: `Cheque Disbursement Ready: ${appId} (${loan.amount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${holder.name}, Shura Committee member ${viewer.name} marked Qard Hasan application ${appId} for ${loan.borrowerName} (${loan.amount} ${draft.fundConfig.currency}) to be disbursed from the central fund by cheque. Any Bank Account Holder can enter the cheque transaction in Bank Desk to initiate this Qard Hasan.`,
-              relatedId: loan.id,
+              subject: `Cheque Disbursement Ready: ${appId} (${qardHasan.amount} ${draft.fundConfig.currency})`,
+              body: `Assalamu Alaikum ${holder.name}, Shura Committee member ${viewer.name} marked Qard Hasan application ${appId} for ${qardHasan.borrowerName} (${qardHasan.amount} ${draft.fundConfig.currency}) to be disbursed from the central fund by cheque. Any Bank Account Holder can enter the cheque transaction in Bank Desk to initiate this Qard Hasan.`,
+              relatedId: qardHasan.id,
             });
           }
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_approved_confirmation',
+              type: 'qard_hasan_approved_confirmation',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
               subject: `Qard Hasan Scheduled for Central Fund Cheque (${appId})`,
-              body: `Assalamu Alaikum ${borrower.name}, Shura Committee marked your Qard Hasan application (${appId}, ${loan.amount} ${draft.fundConfig.currency}) for disbursement from the central fund by cheque. Once a Bank Account Holder records the cheque transaction, your Qard Hasan will become active.`,
-              relatedId: loan.id,
+              body: `Assalamu Alaikum ${borrower.name}, Shura Committee marked your Qard Hasan application (${appId}, ${qardHasan.amount} ${draft.fundConfig.currency}) for disbursement from the central fund by cheque. Once a Bank Account Holder records the cheque transaction, your Qard Hasan will become active.`,
+              relatedId: qardHasan.id,
             });
           }
 
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'SHURA_MARKED_LOAN_CENTRAL_CHEQUE',
-            resourceType: 'loan',
-            resourceId: loan.id,
-            summary: `${viewer.name} (Shura) marked ${appId} (${loan.amount}) for central fund cheque disbursement`,
-            payload: { loanId: loan.id, note: note || undefined },
+            action: 'SHURA_MARKED_QARD_HASAN_CENTRAL_CHEQUE',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
+            summary: `${viewer.name} (Shura) marked ${appId} (${qardHasan.amount}) for central fund cheque disbursement`,
+            payload: { qardHasanId: qardHasan.id, note: note || undefined },
           });
         } else {
-          loan.status = 'approved_pending_disbursement';
-          loan.shuraPriorityReview = undefined;
+          qardHasan.status = 'approved_pending_disbursement';
+          qardHasan.shuraPriorityReview = undefined;
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'SHURA_CONFIRMED_LOAN_THIS_MONTH',
-            resourceType: 'loan',
-            resourceId: loan.id,
-            summary: `${viewer.name} (Shura) kept ${appId} (${loan.amount}) prioritized for this month`,
-            payload: { loanId: loan.id, note: note || undefined },
+            action: 'SHURA_CONFIRMED_QARD_HASAN_THIS_MONTH',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
+            summary: `${viewer.name} (Shura) kept ${appId} (${qardHasan.amount}) prioritized for this month`,
+            payload: { qardHasanId: qardHasan.id, note: note || undefined },
           });
         }
 
-        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
           state: draft,
-          loan,
+          qardHasan,
           nowIso,
         });
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
-      broadcastRealtimeEvent('loan:reviewed', {
-        loanId: id,
+      broadcastRealtimeEvent('qardHasan:reviewed', {
+        qardHasanId: id,
         decision: action,
       });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_accounts_handover' });
+      broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_accounts_handover' });
       broadcastRealtimeEvent('audit:updated', {
         action: `SHURA_PRIORITY_${action.toUpperCase()}`,
-        resourceType: 'loan',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
 
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'NOT_SHURA_COMMITTEE_MEMBER') {
         res.status(403).json({
@@ -2902,7 +2902,7 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/:id/bank-cheque-disburse',
+  '/qard-hasan/:id/bank-cheque-disburse',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -2925,37 +2925,37 @@ apiRouter.post(
         return;
       }
 
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
 
       const latestState = await updateDatabaseState((draft) => {
         const access = getEffectiveMemberCommitteeAccess(draft, viewer);
         if (!access.isBankHolderMember) {
           throw new Error('NOT_BANK_HOLDER_MEMBER');
         }
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-        if (loan.borrowerId === viewer.id) {
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
+        if (qardHasan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
         if (
-          loan.centralChequeDisbursement?.status !== 'pending_bank_entry' ||
-          (loan.status !== 'approved_pending_disbursement' &&
-            loan.status !== 'pending_accounts_decision')
+          qardHasan.centralChequeDisbursement?.status !== 'pending_bank_entry' ||
+          (qardHasan.status !== 'approved_pending_disbursement' &&
+            qardHasan.status !== 'pending_accounts_decision')
         ) {
           throw new Error('NOT_MARKED_FOR_CENTRAL_CHEQUE');
         }
 
         const overview = buildDashboardOverview(draft, viewer);
-        if (loan.amount > overview.treasury.availableLiquidity) {
+        if (qardHasan.amount > overview.treasury.availableLiquidity) {
           throw new Error('INSUFFICIENT_LIQUIDITY');
         }
 
         const signedAt = new Date().toISOString();
         const finalBankName = bankName || 'Cooperative Central Bank';
         const breakdownRes = normalizeFundingBreakdown({
-          loanAmount: loan.amount,
-          requestedSource: loan.accountsDecision?.fundingSource || 'central_own_fund',
-          requestedBreakdown: loan.accountsDecision?.fundingBreakdown,
+          qardHasanAmount: qardHasan.amount,
+          requestedSource: qardHasan.accountsDecision?.fundingSource || 'central_own_fund',
+          requestedBreakdown: qardHasan.accountsDecision?.fundingBreakdown,
         });
         const fundingSource: FundSourceKey = breakdownRes.ok
           ? breakdownRes.fundingSource
@@ -2963,27 +2963,27 @@ apiRouter.post(
         const fundingBreakdown: FundSourceAllocationBreakdown = breakdownRes.ok
           ? breakdownRes.fundingBreakdown
           : {
-              fromMonthlyContributions: 0,
+              fromMonthlySavings: 0,
               fromInstallmentRefunds: 0,
-              fromCentralOwnFund: loan.amount,
+              fromCentralOwnFund: qardHasan.amount,
             };
 
         const signatureHash = computeSha256Hash({
           kind: 'bank_cheque_disburse',
-          loanId: loan.id,
-          amount: loan.amount,
+          qardHasanId: qardHasan.id,
+          amount: qardHasan.amount,
           chequeNumber,
           bankName: finalBankName,
           enteredBy: viewer.id,
           signedAt,
         });
 
-        loan.status = 'active';
-        loan.approvedAt = loan.approvedAt || signedAt;
-        loan.disbursedAt = signedAt;
-        loan.remainingBalance = loan.amount;
-        loan.centralChequeDisbursement = {
-          ...loan.centralChequeDisbursement,
+        qardHasan.status = 'active';
+        qardHasan.approvedAt = qardHasan.approvedAt || signedAt;
+        qardHasan.disbursedAt = signedAt;
+        qardHasan.remainingBalance = qardHasan.amount;
+        qardHasan.centralChequeDisbursement = {
+          ...qardHasan.centralChequeDisbursement,
           status: 'disbursed',
           chequeNumber,
           ...(chequeDate ? { chequeDate } : {}),
@@ -2995,7 +2995,7 @@ apiRouter.post(
           ...(receiptPhotoUrl ? { receiptPhotoUrl } : {}),
           ...(entryNotes ? { entryNotes } : {}),
         };
-        loan.disbursementSignature = {
+        qardHasan.disbursementSignature = {
           signedById: viewer.id,
           signedByName: viewer.name,
           signedByRole: viewer.role,
@@ -3003,7 +3003,7 @@ apiRouter.post(
           signatureHash,
           transactionNumber: chequeNumber,
         };
-        loan.accountsDisbursement = {
+        qardHasan.accountsDisbursement = {
           disbursedById: viewer.id,
           disbursedByName: viewer.name,
           disbursedByCode: viewer.memberCode,
@@ -3021,12 +3021,12 @@ apiRouter.post(
         };
 
         const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
-        if (!Array.isArray(loan.installments) || loan.installments.length === 0) {
-          const perMonth = round2(loan.amount / loan.installmentMonths);
-          loan.installments = Array.from({ length: loan.installmentMonths }, (_, idx) => {
+        if (!Array.isArray(qardHasan.installments) || qardHasan.installments.length === 0) {
+          const perMonth = round2(qardHasan.amount / qardHasan.installmentMonths);
+          qardHasan.installments = Array.from({ length: qardHasan.installmentMonths }, (_, idx) => {
             const amount =
-              idx === loan.installmentMonths - 1
-                ? round2(loan.amount - perMonth * (loan.installmentMonths - 1))
+              idx === qardHasan.installmentMonths - 1
+                ? round2(qardHasan.amount - perMonth * (qardHasan.installmentMonths - 1))
                 : perMonth;
             return {
               installmentNumber: idx + 1,
@@ -3037,74 +3037,74 @@ apiRouter.post(
             };
           });
         } else {
-          loan.installments = loan.installments.map((inst, idx) => ({
+          qardHasan.installments = qardHasan.installments.map((inst, idx) => ({
             ...inst,
             dueDate: computeInstallmentDueDate(signedAt, idx + 1, dueDay),
           }));
         }
 
-        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
           state: draft,
-          loan,
+          qardHasan,
           nowIso: signedAt,
         });
 
-        const appId = loan.applicationId || loan.id;
+        const appId = qardHasan.applicationId || qardHasan.id;
         const firstDueDate =
-          loan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1, dueDay);
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          qardHasan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1, dueDay);
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (borrower) {
           queueEmailNotification(draft, {
-            type: 'loan_disbursed_active',
+            type: 'qard_hasan_disbursed_active',
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
             subject: `Qard Hasan Disbursed by Cheque & Active: ${appId}`,
-            body: `Assalamu Alaikum ${borrower.name}, Bank Account Holder ${viewer.name} recorded central fund cheque #${chequeNumber} (${finalBankName}) for ${loan.amount} ${draft.fundConfig.currency} (${appId}). Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
-            relatedId: loan.id,
+            body: `Assalamu Alaikum ${borrower.name}, Bank Account Holder ${viewer.name} recorded central fund cheque #${chequeNumber} (${finalBankName}) for ${qardHasan.amount} ${draft.fundConfig.currency} (${appId}). Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+            relatedId: qardHasan.id,
           });
         }
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'BANK_HOLDER_CHEQUE_DISBURSED_LOAN',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} (Bank Account Holder) recorded cheque #${chequeNumber} (${finalBankName}) and initiated Qard Hasan ${appId} (${loan.amount})`,
+          action: 'BANK_HOLDER_CHEQUE_DISBURSED_QARD_HASAN',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} (Bank Account Holder) recorded cheque #${chequeNumber} (${finalBankName}) and initiated Qard Hasan ${appId} (${qardHasan.amount})`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             applicationId: appId,
             chequeNumber,
             bankName: finalBankName,
             chequeDate: chequeDate || undefined,
-            amount: loan.amount,
+            amount: qardHasan.amount,
             firstInstallmentDueDate: firstDueDate,
             signatureHash,
           },
         });
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
-      broadcastRealtimeEvent('loan:reviewed', {
-        loanId: id,
+      broadcastRealtimeEvent('qardHasan:reviewed', {
+        qardHasanId: id,
         decision: 'active',
         via: 'central_cheque',
       });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_disbursed_active' });
+      broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_disbursed_active' });
       broadcastRealtimeEvent('audit:updated', {
-        action: 'BANK_HOLDER_CHEQUE_DISBURSED_LOAN',
-        resourceType: 'loan',
+        action: 'BANK_HOLDER_CHEQUE_DISBURSED_QARD_HASAN',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
 
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'NOT_BANK_HOLDER_MEMBER') {
         res.status(403).json({
@@ -3137,7 +3137,7 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/:id/accounts-decision',
+  '/qard-hasan/:id/accounts-decision',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -3163,17 +3163,17 @@ apiRouter.post(
       const note = String(req.body?.note || '').trim();
       const requestedDeferMonth = String(req.body?.deferToMonth || '').trim();
 
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
 
       const latestState = await updateDatabaseState((draft) => {
         if (!hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
         }
 
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
 
-        if (loan.borrowerId === viewer.id) {
+        if (qardHasan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
 
@@ -3186,50 +3186,50 @@ apiRouter.post(
             : shiftYearMonth(currentMonthKey, 1);
 
         if (action === 'reactivate_deferred') {
-          if (loan.status !== 'deferred_next_month') {
+          if (qardHasan.status !== 'deferred_next_month') {
             throw new Error('NOT_DEFERRED');
           }
-          loan.status = 'approved_pending_disbursement';
-          loan.deferralReason = undefined;
-          loan.deferredAt = undefined;
-          loan.deferredBy = undefined;
-          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          qardHasan.status = 'approved_pending_disbursement';
+          qardHasan.deferralReason = undefined;
+          qardHasan.deferredAt = undefined;
+          qardHasan.deferredBy = undefined;
+          qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
             state: draft,
-            loan,
+            qardHasan,
             nowIso,
           });
-          updatedLoan = loan;
+          updatedQardHasan = qardHasan;
 
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'LOAN_REACTIVATED_FROM_DEFERRAL',
-            resourceType: 'loan',
-            resourceId: loan.id,
-            summary: `${viewer.name} (Accounts) reactivated deferred loan ${loan.applicationId || loan.id} for current cycle`,
-            payload: { loanId: loan.id, note: note || undefined },
+            action: 'QARD_HASAN_REACTIVATED_FROM_DEFERRAL',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
+            summary: `${viewer.name} (Accounts) reactivated deferred loan ${qardHasan.applicationId || qardHasan.id} for current cycle`,
+            payload: { qardHasanId: qardHasan.id, note: note || undefined },
           });
           return draft;
         }
 
         if (
-          loan.status !== 'approved_pending_disbursement' &&
-          loan.status !== 'pending_accounts_decision' &&
-          loan.status !== 'deferred_next_month'
+          qardHasan.status !== 'approved_pending_disbursement' &&
+          qardHasan.status !== 'pending_accounts_decision' &&
+          qardHasan.status !== 'deferred_next_month'
         ) {
           throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
         }
-        if (loan.shuraDeclineSummary) {
+        if (qardHasan.shuraDeclineSummary) {
           throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
         }
-        if (Array.isArray(loan.shuraReviews) && loan.shuraReviews.length > 0) {
-          const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+        if (Array.isArray(qardHasan.shuraReviews) && qardHasan.shuraReviews.length > 0) {
+          const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
           if (hasDecline || approveCount < SHURA_REQUIRED_SIGNATURES) {
             throw new Error('NOT_READY_FOR_ACCOUNTS_DECISION');
           }
         }
 
         const breakdownRes = normalizeFundingBreakdown({
-          loanAmount: loan.amount,
+          qardHasanAmount: qardHasan.amount,
           requestedSource: req.body?.fundingSource,
           requestedBreakdown: req.body?.fundingBreakdown,
         });
@@ -3239,14 +3239,14 @@ apiRouter.post(
         const { fundingSource, fundingBreakdown } = breakdownRes;
 
         if (action === 'defer_next_month') {
-          loan.status = 'deferred_next_month';
-          loan.deferredFromMonth = currentMonthKey;
-          loan.deferredToMonth = nextMonthKey;
-          loan.deferralReason =
+          qardHasan.status = 'deferred_next_month';
+          qardHasan.deferredFromMonth = currentMonthKey;
+          qardHasan.deferredToMonth = nextMonthKey;
+          qardHasan.deferralReason =
             note || `Deferred to ${nextMonthKey} by Accounts Committee priority review.`;
-          loan.deferredAt = nowIso;
-          loan.deferredBy = viewer.name;
-          loan.accountsDecision = {
+          qardHasan.deferredAt = nowIso;
+          qardHasan.deferredBy = viewer.name;
+          qardHasan.accountsDecision = {
             decidedById: viewer.id,
             decidedByName: viewer.name,
             decidedByCode: viewer.memberCode,
@@ -3256,46 +3256,46 @@ apiRouter.post(
             fundingSource,
             fundingBreakdown,
             scheduledForMonth: nextMonthKey,
-            note: loan.deferralReason,
+            note: qardHasan.deferralReason,
             signatureHash: computeSha256Hash({
               kind: 'accounts_decision',
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               action: 'defer_next_month',
               decidedBy: viewer.id,
               decidedAt: nowIso,
             }),
           };
-          loan.signedApplicationJson = buildSignedLoanApplicationJson({
+          qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
             state: draft,
-            loan,
+            qardHasan,
             nowIso,
           });
-          updatedLoan = loan;
+          updatedQardHasan = qardHasan;
 
-          const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
           if (borrower) {
             queueEmailNotification(draft, {
-              type: 'loan_deferred_next_month',
+              type: 'qard_hasan_deferred_next_month',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Qard Hasan Deferred to ${nextMonthKey} (${loan.applicationId || loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, Accounts Committee reviewed ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) and scheduled disbursement for ${nextMonthKey}. Note: ${loan.deferralReason}`,
-              relatedId: loan.id,
+              subject: `Qard Hasan Deferred to ${nextMonthKey} (${qardHasan.applicationId || qardHasan.id})`,
+              body: `Assalamu Alaikum ${borrower.name}, Accounts Committee reviewed ${qardHasan.applicationId || qardHasan.id} (${qardHasan.amount} ${draft.fundConfig.currency}) and scheduled disbursement for ${nextMonthKey}. Note: ${qardHasan.deferralReason}`,
+              relatedId: qardHasan.id,
             });
           }
 
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'LOAN_DEFERRED_NEXT_MONTH',
-            resourceType: 'loan',
-            resourceId: loan.id,
-            summary: `${viewer.name} (Accounts) deferred ${loan.applicationId || loan.id} to ${nextMonthKey}`,
+            action: 'QARD_HASAN_DEFERRED_NEXT_MONTH',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
+            summary: `${viewer.name} (Accounts) deferred ${qardHasan.applicationId || qardHasan.id} to ${nextMonthKey}`,
             payload: {
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               deferredFromMonth: currentMonthKey,
               deferredToMonth: nextMonthKey,
-              reason: loan.deferralReason,
+              reason: qardHasan.deferralReason,
             },
           });
           return draft;
@@ -3305,11 +3305,11 @@ apiRouter.post(
         if (settlementChannel === 'central_account') {
           const pools = computeSeparatedFundPools(draft);
           if (
-            fundingBreakdown.fromMonthlyContributions > 0 &&
-            fundingBreakdown.fromMonthlyContributions > pools.monthlyContributionsAvailable + 0.05
+            fundingBreakdown.fromMonthlySavings > 0 &&
+            fundingBreakdown.fromMonthlySavings > pools.monthlySavingsAvailable + 0.05
           ) {
             throw new Error(
-              `POOL_SHORTFALL:Monthly Savings (${pools.monthlyContributionsAvailable})`
+              `POOL_SHORTFALL:Monthly Savings (${pools.monthlySavingsAvailable})`
             );
           }
           if (
@@ -3320,7 +3320,7 @@ apiRouter.post(
               `POOL_SHORTFALL:Installment Refunds (${pools.installmentRefundsAvailable})`
             );
           }
-          if (loan.amount > pools.centralAccountCashBalance + 0.05) {
+          if (qardHasan.amount > pools.centralAccountCashBalance + 0.05) {
             throw new Error('INSUFFICIENT_CENTRAL_CASH');
           }
         }
@@ -3338,7 +3338,7 @@ apiRouter.post(
           ...(note ? { note } : {}),
           signatureHash: computeSha256Hash({
             kind: 'accounts_decision',
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             action: 'approve_allocate',
             settlementChannel,
             fundingSource,
@@ -3348,39 +3348,39 @@ apiRouter.post(
           }),
         };
 
-        loan.status = 'approved_pending_disbursement';
-        loan.accountsDecision = decisionRecord;
-        loan.deferralReason = undefined;
-        loan.deferredAt = undefined;
-        loan.deferredBy = undefined;
-        loan.signedApplicationJson = buildSignedLoanApplicationJson({
+        qardHasan.status = 'approved_pending_disbursement';
+        qardHasan.accountsDecision = decisionRecord;
+        qardHasan.deferralReason = undefined;
+        qardHasan.deferredAt = undefined;
+        qardHasan.deferredBy = undefined;
+        qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
           state: draft,
-          loan,
+          qardHasan,
           nowIso,
         });
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (borrower) {
           queueEmailNotification(draft, {
-            type: 'loan_accounts_handover',
+            type: 'qard_hasan_accounts_handover',
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Funding Plan Decided (${settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account'}): ${loan.applicationId || loan.id}`,
-            body: `Assalamu Alaikum ${borrower.name}, Accounts Committee assigned ${loan.applicationId || loan.id} (${loan.amount} ${draft.fundConfig.currency}) to ${settlementChannel === 'p2p' ? 'P2P Direct member transfers (acknowledge receipt as members send funds)' : 'Central Account Bank/MFS disbursement'} from ${fundingSource.replace(/_/g, ' ')}.`,
-            relatedId: loan.id,
+            subject: `Funding Plan Decided (${settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account'}): ${qardHasan.applicationId || qardHasan.id}`,
+            body: `Assalamu Alaikum ${borrower.name}, Accounts Committee assigned ${qardHasan.applicationId || qardHasan.id} (${qardHasan.amount} ${draft.fundConfig.currency}) to ${settlementChannel === 'p2p' ? 'P2P Direct member transfers (acknowledge receipt as members send funds)' : 'Central Account Bank/MFS disbursement'} from ${fundingSource.replace(/_/g, ' ')}.`,
+            relatedId: qardHasan.id,
           });
         }
 
         appendAuditLog(draft, {
           actor: viewer,
           action: 'ACCOUNTS_FUNDING_DECIDED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} (Accounts) allocated ${loan.applicationId || loan.id} via ${settlementChannel} from ${fundingSource}`,
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} (Accounts) allocated ${qardHasan.applicationId || qardHasan.id} via ${settlementChannel} from ${fundingSource}`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             settlementChannel,
             fundingSource,
             fundingBreakdown,
@@ -3390,30 +3390,30 @@ apiRouter.post(
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan request not found.' });
         return;
       }
 
-      broadcastRealtimeEvent('loan:reviewed', {
-        loanId: id,
+      broadcastRealtimeEvent('qardHasan:reviewed', {
+        qardHasanId: id,
         decision: action,
-        status: (updatedLoan as LoanRequest).status,
+        status: (updatedQardHasan as QardHasanRequest).status,
       });
       broadcastRealtimeEvent('notification:created', {
         type:
           action === 'defer_next_month'
-            ? 'loan_deferred_next_month'
-            : 'loan_accounts_handover',
+            ? 'qard_hasan_deferred_next_month'
+            : 'qard_hasan_accounts_handover',
       });
       broadcastRealtimeEvent('audit:updated', {
         action:
-          action === 'defer_next_month' ? 'LOAN_DEFERRED_NEXT_MONTH' : 'ACCOUNTS_FUNDING_DECIDED',
-        resourceType: 'loan',
+          action === 'defer_next_month' ? 'QARD_HASAN_DEFERRED_NEXT_MONTH' : 'ACCOUNTS_FUNDING_DECIDED',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
 
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
         res.status(403).json({
@@ -3459,7 +3459,7 @@ apiRouter.post(
   }
 );
 
-async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Response, requireTransactionNumber: boolean) {
+async function handleQardHasanDisbursementRequest(req: AuthenticatedRequest, res: Response, requireTransactionNumber: boolean) {
   try {
     if (!(await assertStepUpTotp(req, res))) return;
     const { id } = req.params;
@@ -3497,41 +3497,41 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       return;
     }
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
 
     const latestState = await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) return draft;
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) return draft;
 
       if (!hasAccountsCommitteeAccess(draft, viewer)) {
         throw new Error('NOT_ACCOUNTS_COMMITTEE_MEMBER');
       }
 
-      if (loan.borrowerId === viewer.id) {
+      if (qardHasan.borrowerId === viewer.id) {
         throw new Error('CANNOT_SELF_REVIEW');
       }
       if (
-        loan.status !== 'approved_pending_disbursement' &&
-        loan.status !== 'pending_accounts_decision'
+        qardHasan.status !== 'approved_pending_disbursement' &&
+        qardHasan.status !== 'pending_accounts_decision'
       ) {
         throw new Error('NOT_READY_FOR_DISBURSEMENT');
       }
-      if (loan.shuraDeclineSummary) {
+      if (qardHasan.shuraDeclineSummary) {
         throw new Error('NOT_READY_FOR_DISBURSEMENT');
       }
-      if (Array.isArray(loan.shuraReviews) && loan.shuraReviews.length > 0) {
-        const { approveCount, hasDecline } = countShuraApprovalsInRound(loan);
+      if (Array.isArray(qardHasan.shuraReviews) && qardHasan.shuraReviews.length > 0) {
+        const { approveCount, hasDecline } = countShuraApprovalsInRound(qardHasan);
         if (hasDecline || approveCount < SHURA_REQUIRED_SIGNATURES) {
           throw new Error('NOT_READY_FOR_DISBURSEMENT');
         }
       }
 
       const finalSettlementChannel: SettlementChannel =
-        requestedSettlementChannel || loan.accountsDecision?.settlementChannel || 'central_account';
+        requestedSettlementChannel || qardHasan.accountsDecision?.settlementChannel || 'central_account';
 
       if (
         finalSettlementChannel === 'p2p' &&
-        (loan.p2pFundedAmount || 0) <= 0 &&
+        (qardHasan.p2pFundedAmount || 0) <= 0 &&
         transactionNumber.length < 3
       ) {
         // Still require either acknowledged P2P transfers or an explicit settlement reference when activating directly
@@ -3539,9 +3539,9 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       }
 
       const breakdownRes = normalizeFundingBreakdown({
-        loanAmount: loan.amount,
-        requestedSource: requestedFundingSource || loan.accountsDecision?.fundingSource,
-        requestedBreakdown: requestedFundingBreakdown || loan.accountsDecision?.fundingBreakdown,
+        qardHasanAmount: qardHasan.amount,
+        requestedSource: requestedFundingSource || qardHasan.accountsDecision?.fundingSource,
+        requestedBreakdown: requestedFundingBreakdown || qardHasan.accountsDecision?.fundingBreakdown,
       });
       if (!breakdownRes.ok && 'error' in breakdownRes) {
         throw new Error(`INVALID_BREAKDOWN:${breakdownRes.error}`);
@@ -3549,7 +3549,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       const { fundingSource, fundingBreakdown } = breakdownRes;
 
       const overview = buildDashboardOverview(draft, viewer);
-      if (loan.amount > overview.treasury.availableLiquidity) {
+      if (qardHasan.amount > overview.treasury.availableLiquidity) {
         throw new Error('INSUFFICIENT_LIQUIDITY');
       }
 
@@ -3560,7 +3560,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         provider?: string;
       } = {};
       try {
-        existingSensitive = decryptSensitiveObject(loan.encryptedSensitiveNotes);
+        existingSensitive = decryptSensitiveObject(qardHasan.encryptedSensitiveNotes);
       } catch {
         existingSensitive = {};
       }
@@ -3569,9 +3569,9 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       const finalProvider = overrideProvider || existingSensitive.provider || 'Bank / MFS Transfer';
       const signedAt = new Date().toISOString();
       const signatureHash = computeSha256Hash({
-        disburse: loan.id,
-        applicationId: loan.applicationId || loan.id,
-        amount: loan.amount,
+        disburse: qardHasan.id,
+        applicationId: qardHasan.applicationId || qardHasan.id,
+        amount: qardHasan.amount,
         signedBy: viewer.id,
         signedAt,
         settlementChannel: finalSettlementChannel,
@@ -3582,9 +3582,9 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         transactionNumber: transactionNumber || undefined,
       });
 
-      loan.status = 'active';
-      loan.disbursedAt = signedAt;
-      loan.disbursementSignature = {
+      qardHasan.status = 'active';
+      qardHasan.disbursedAt = signedAt;
+      qardHasan.disbursementSignature = {
         signedById: viewer.id,
         signedByName: viewer.name,
         signedByRole: viewer.role,
@@ -3601,7 +3601,7 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         disbursedAt: signedAt,
         channel: finalChannel,
         provider: finalProvider,
-        transactionNumber: transactionNumber || (finalSettlementChannel === 'p2p' ? 'P2P-ACK-SETTLED' : loan.id),
+        transactionNumber: transactionNumber || (finalSettlementChannel === 'p2p' ? 'P2P-ACK-SETTLED' : qardHasan.id),
         ...(receiptPhotoUrl ? { receiptPhotoUrl } : {}),
         ...(notes ? { notes } : {}),
         signatureHash,
@@ -3609,19 +3609,19 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         fundingSource,
         fundingBreakdown,
       };
-      loan.accountsDisbursement = accountsDisbursement;
+      qardHasan.accountsDisbursement = accountsDisbursement;
 
       const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
-      loan.installments = loan.installments.map((inst, idx) => ({
+      qardHasan.installments = qardHasan.installments.map((inst, idx) => ({
         ...inst,
         dueDate: computeInstallmentDueDate(signedAt, idx + 1, dueDay),
       }));
 
-      loan.signedApplicationJson = buildSignedLoanApplicationJson({
+      qardHasan.signedApplicationJson = buildSignedQardHasanApplicationJson({
         state: draft,
-        loan,
+        qardHasan,
         sensitiveNotes: {
-          emergencyContext: existingSensitive.emergencyContext || loan.purpose,
+          emergencyContext: existingSensitive.emergencyContext || qardHasan.purpose,
           disbursementAccount: existingSensitive.disbursementAccount || '',
           channel: finalChannel,
           provider: finalProvider,
@@ -3629,35 +3629,35 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
         nowIso: signedAt,
       });
 
-      const appId = loan.applicationId || loan.id;
+      const appId = qardHasan.applicationId || qardHasan.id;
       const firstDueDate =
-        loan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1, dueDay);
-      const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        qardHasan.installments[0]?.dueDate || computeInstallmentDueDate(signedAt, 1, dueDay);
+      const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
       if (borrower) {
         queueEmailNotification(draft, {
-          type: 'loan_disbursed_active',
+          type: 'qard_hasan_disbursed_active',
           recipientEmail: borrower.email,
           recipientName: borrower.name,
           recipientUserId: borrower.id,
           subject: `Qard Hasan Disbursed & Active: ${appId}`,
-          body: `Assalamu Alaikum ${borrower.name}, Accounts Committee member ${viewer.name} finalized ${finalSettlementChannel === 'p2p' ? 'P2P Direct' : finalChannel.toUpperCase()} (${finalProvider}) disbursement of ${loan.amount} ${draft.fundConfig.currency} for ${appId} from ${fundingSource.replace(/_/g, ' ')}.${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
-          relatedId: loan.id,
+          body: `Assalamu Alaikum ${borrower.name}, Accounts Committee member ${viewer.name} finalized ${finalSettlementChannel === 'p2p' ? 'P2P Direct' : finalChannel.toUpperCase()} (${finalProvider}) disbursement of ${qardHasan.amount} ${draft.fundConfig.currency} for ${appId} from ${fundingSource.replace(/_/g, ' ')}.${transactionNumber ? ` TrxID: ${transactionNumber}.` : ''} Your Qard Hasan is now active and your 1st installment due date is ${firstDueDate}.`,
+          relatedId: qardHasan.id,
         });
       }
 
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_DISBURSED',
-        resourceType: 'loan',
-        resourceId: loan.id,
-        summary: `${viewer.name} disbursed ${loan.amount} via ${finalSettlementChannel} / ${finalChannel.toUpperCase()} (${finalProvider}) from ${fundingSource} to ${loan.borrowerName} (${appId})${transactionNumber ? ` [Trx #${transactionNumber}]` : ''} — 1st installment ${firstDueDate}`,
+        action: 'QARD_HASAN_DISBURSED',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
+        summary: `${viewer.name} disbursed ${qardHasan.amount} via ${finalSettlementChannel} / ${finalChannel.toUpperCase()} (${finalProvider}) from ${fundingSource} to ${qardHasan.borrowerName} (${appId})${transactionNumber ? ` [Trx #${transactionNumber}]` : ''} — 1st installment ${firstDueDate}`,
         payload: {
-          loanId: loan.id,
+          qardHasanId: qardHasan.id,
           applicationId: appId,
-          borrowerId: loan.borrowerId,
-          amount: loan.amount,
+          borrowerId: qardHasan.borrowerId,
+          amount: qardHasan.amount,
           settlementChannel: finalSettlementChannel,
           fundingSource,
           fundingBreakdown,
@@ -3672,16 +3672,16 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan request not found.' });
       return;
     }
 
-    const finalLoan = updatedLoan as LoanRequest;
+    const finalQardHasan = updatedQardHasan as QardHasanRequest;
     {
-      const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
+      const borrower = latestState.users.find((u) => u.id === finalQardHasan.borrowerId);
       if (borrower?.email) {
-        const firstDue = finalLoan.installments[0]?.dueDate || '';
+        const firstDue = finalQardHasan.installments[0]?.dueDate || '';
         dispatchTransactionEmails([
           {
             to: borrower.email,
@@ -3690,48 +3690,48 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
             currency: latestState.fundConfig.currency,
             eventTitle: 'Qard Hasan Disbursed & Active',
             transactionType: 'Loan Disbursement (0% Qard Hasan)',
-            referenceId: finalLoan.applicationId || finalLoan.id,
-            amount: finalLoan.amount,
+            referenceId: finalQardHasan.applicationId || finalQardHasan.id,
+            amount: finalQardHasan.amount,
             statusLabel: 'Active — Disbursed',
-            summaryText: `${viewer.name} (Accounts Committee) completed treasury disbursement for your Qard Hasan loan (${finalLoan.applicationId || finalLoan.id}). Your ${finalLoan.installmentMonths}-month repayment schedule is now active.`,
+            summaryText: `${viewer.name} (Accounts Committee) completed treasury disbursement for your Qard Hasan loan (${finalQardHasan.applicationId || finalQardHasan.id}). Your ${finalQardHasan.installmentMonths}-month repayment schedule is now active.`,
             details: [
               ...(transactionNumber
                 ? [{ label: 'Transaction Number', value: transactionNumber }]
                 : []),
               {
                 label: 'Fund Source',
-                value: (finalLoan.accountsDisbursement?.fundingSource || 'monthly_contributions').replace(/_/g, ' '),
+                value: (finalQardHasan.accountsDisbursement?.fundingSource || 'monthly_savings').replace(/_/g, ' '),
               },
               { label: 'First Installment Date', value: firstDue || '10th of next month' },
               {
                 label: 'Monthly Installment',
-                value: `${finalLoan.monthlyInstallment} ${latestState.fundConfig.currency}`,
+                value: `${finalQardHasan.monthlyInstallment} ${latestState.fundConfig.currency}`,
               },
               { label: 'Disbursed By', value: viewer.name },
             ],
-            timestampIso: finalLoan.disbursedAt,
+            timestampIso: finalQardHasan.disbursedAt,
           },
         ]);
       }
     }
 
-    broadcastRealtimeEvent('loan:reviewed', {
-      loanId: id,
-      applicationId: finalLoan.applicationId,
-      borrowerId: finalLoan.borrowerId,
+    broadcastRealtimeEvent('qardHasan:reviewed', {
+      qardHasanId: id,
+      applicationId: finalQardHasan.applicationId,
+      borrowerId: finalQardHasan.borrowerId,
       decision: 'disbursed',
     });
     broadcastRealtimeEvent('notification:created', {
-      type: 'loan_disbursed_active',
-      recipientUserId: finalLoan.borrowerId,
+      type: 'qard_hasan_disbursed_active',
+      recipientUserId: finalQardHasan.borrowerId,
     });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_DISBURSED',
-      resourceType: 'loan',
+      action: 'QARD_HASAN_DISBURSED',
+      resourceType: 'qardHasan',
       resourceId: id,
     });
 
-    res.json({ loan: hydrateLoanForViewer(finalLoan, viewer, latestState) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(finalQardHasan, viewer, latestState) });
   } catch (err) {
     if (err instanceof Error && err.message === 'NOT_ACCOUNTS_COMMITTEE_MEMBER') {
       res.status(403).json({
@@ -3773,19 +3773,19 @@ async function handleLoanDisbursementRequest(req: AuthenticatedRequest, res: Res
 }
 
 apiRouter.post(
-  '/loans/:id/accounts-disburse',
+  '/qard-hasan/:id/accounts-disburse',
   requireAuth,
-  async (req: AuthenticatedRequest, res) => handleLoanDisbursementRequest(req, res, true)
+  async (req: AuthenticatedRequest, res) => handleQardHasanDisbursementRequest(req, res, true)
 );
 
 apiRouter.post(
-  '/loans/:id/disburse',
+  '/qard-hasan/:id/disburse',
   requireAuth,
-  async (req: AuthenticatedRequest, res) => handleLoanDisbursementRequest(req, res, false)
+  async (req: AuthenticatedRequest, res) => handleQardHasanDisbursementRequest(req, res, false)
 );
 
 apiRouter.post(
-  '/loans/:id/installments/submit-consolidated',
+  '/qard-hasan/:id/installments/submit-consolidated',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -3809,7 +3809,7 @@ apiRouter.post(
       const p2pAssignmentId = String(req.body?.p2pAssignmentId || '').trim();
       const settlementChannel: SettlementChannel =
         p2pAssignmentId || req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
-      let p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
+      let p2pTargetQardHasanId = String(req.body?.p2pTargetQardHasanId || '').trim();
 
       if (
         requestedAmountRaw !== undefined &&
@@ -3824,7 +3824,7 @@ apiRouter.post(
           .json({ error: 'Payment provider, sender account/number, and reference TrxID are required.' });
         return;
       }
-      if (settlementChannel === 'p2p' && !p2pTargetLoanId && !p2pAssignmentId) {
+      if (settlementChannel === 'p2p' && !p2pTargetQardHasanId && !p2pAssignmentId) {
         res.status(400).json({
           error: 'Select the approved Qard Hasan borrower to receive this P2P installment transfer.',
         });
@@ -3836,21 +3836,21 @@ apiRouter.post(
       }
 
       const viewer = req.authUser!;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       let submittedTotalAmount = 0;
       let batchGroupId = '';
       let coveredAllocations: Array<{ installmentNumber: number; amount: number; dueDate?: string }> =
         [];
 
       const latestState = await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
 
-        if (loan.borrowerId !== viewer.id && !hasAccountsCommitteeAccess(draft, viewer)) {
+        if (qardHasan.borrowerId !== viewer.id && !hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('FORBIDDEN');
         }
-        if (loan.status !== 'active') {
-          throw new Error('LOAN_NOT_ACTIVE');
+        if (qardHasan.status !== 'active') {
+          throw new Error('QARD_HASAN_NOT_ACTIVE');
         }
 
         let linkedAssignment: P2pPaymentAssignment | undefined;
@@ -3859,7 +3859,7 @@ apiRouter.post(
           if (!linkedAssignment) {
             throw new Error('P2P_ASSIGNMENT_NOT_FOUND');
           }
-          if (linkedAssignment.payerUserId !== loan.borrowerId) {
+          if (linkedAssignment.payerUserId !== qardHasan.borrowerId) {
             throw new Error('P2P_ASSIGNMENT_NOT_YOURS');
           }
           if (linkedAssignment.paymentType !== 'installment') {
@@ -3868,18 +3868,18 @@ apiRouter.post(
           if (linkedAssignment.status !== 'assigned') {
             throw new Error('P2P_ASSIGNMENT_NOT_OPEN');
           }
-          if (!p2pTargetLoanId) {
-            p2pTargetLoanId = linkedAssignment.targetLoanId;
+          if (!p2pTargetQardHasanId) {
+            p2pTargetQardHasanId = linkedAssignment.targetQardHasanId;
           }
         }
 
         const currentMonthKey = getDhakaCurrentYearMonth().monthKey;
         const openP2pByInst = getMemberOpenP2pAssignedByInstallment(
           draft.p2pAssignments,
-          loan.borrowerId
+          qardHasan.borrowerId
         );
 
-        const sortedSchedule = [...(loan.installments || [])].sort(
+        const sortedSchedule = [...(qardHasan.installments || [])].sort(
           (a, b) => a.installmentNumber - b.installmentNumber
         );
 
@@ -3971,44 +3971,44 @@ apiRouter.post(
           throw new Error('INSTALLMENT_ALREADY_SUBMITTED');
         }
 
-        let targetLoan: LoanRequest | undefined;
+        let targetQardHasan: QardHasanRequest | undefined;
         let targetAccountMasked: string | undefined;
         if (settlementChannel === 'p2p') {
-          targetLoan = draft.loans.find((l) => l.id === p2pTargetLoanId);
-          if (!targetLoan) {
-            throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+          targetQardHasan = draft.qardHasans.find((l) => l.id === p2pTargetQardHasanId);
+          if (!targetQardHasan) {
+            throw new Error('P2P_TARGET_QARD_HASAN_NOT_FOUND');
           }
           if (
-            targetLoan.borrowerId === viewer.id ||
-            targetLoan.borrowerId === loan.borrowerId ||
-            targetLoan.id === loan.id
+            targetQardHasan.borrowerId === viewer.id ||
+            targetQardHasan.borrowerId === qardHasan.borrowerId ||
+            targetQardHasan.id === qardHasan.id
           ) {
             throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
           }
           if (
-            targetLoan.status !== 'approved_pending_disbursement' &&
-            targetLoan.status !== 'pending_accounts_decision' &&
-            targetLoan.status !== 'active'
+            targetQardHasan.status !== 'approved_pending_disbursement' &&
+            targetQardHasan.status !== 'pending_accounts_decision' &&
+            targetQardHasan.status !== 'active'
           ) {
-            throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+            throw new Error('P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE');
           }
-          if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+          if (targetQardHasan.accountsDecision?.settlementChannel === 'central_account') {
             throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
           }
           if (!linkedAssignment) {
-            const targetFunding = computeTargetLoanP2pFundingSummary(draft, targetLoan.id);
+            const targetFunding = computeTargetQardHasanP2pFundingSummary(draft, targetQardHasan.id);
             if (
               targetFunding.remainingAssignableAmount <= 0 ||
               submittedTotalAmount > targetFunding.remainingAssignableAmount
             ) {
               throw new Error(
-                `P2P_EXCEEDS_TARGET_LOAN_DEMAND:${targetFunding.remainingAssignableAmount}`
+                `P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:${targetFunding.remainingAssignableAmount}`
               );
             }
           }
           try {
             const dec = decryptSensitiveObject<{ disbursementAccount?: string }>(
-              targetLoan.encryptedSensitiveNotes
+              targetQardHasan.encryptedSensitiveNotes
             );
             if (dec.disbursementAccount) {
               targetAccountMasked = maskReference(dec.disbursementAccount);
@@ -4027,7 +4027,7 @@ apiRouter.post(
 
         for (let idx = 0; idx < coveredAllocations.length; idx += 1) {
           const alloc = coveredAllocations[idx];
-          const inst = loan.installments.find((i) => i.installmentNumber === alloc.installmentNumber);
+          const inst = qardHasan.installments.find((i) => i.installmentNumber === alloc.installmentNumber);
           if (!inst) throw new Error('INSTALLMENT_NOT_FOUND');
 
           const encryptedReceipt = encryptSensitiveObject({
@@ -4044,14 +4044,14 @@ apiRouter.post(
             status: settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification',
             settlementChannel,
             batchGroupId,
-            ...(settlementChannel === 'p2p' && targetLoan
+            ...(settlementChannel === 'p2p' && targetQardHasan
               ? {
                   ...(linkedAssignment ? { p2pAssignmentId: linkedAssignment.id } : {}),
-                  p2pTargetLoanId: targetLoan.id,
-                  p2pTargetApplicationId: targetLoan.applicationId || targetLoan.id,
-                  p2pRecipientUserId: targetLoan.borrowerId,
-                  p2pRecipientName: targetLoan.borrowerName,
-                  p2pRecipientCode: targetLoan.borrowerCode,
+                  p2pTargetQardHasanId: targetQardHasan.id,
+                  p2pTargetApplicationId: targetQardHasan.applicationId || targetQardHasan.id,
+                  p2pRecipientUserId: targetQardHasan.borrowerId,
+                  p2pRecipientName: targetQardHasan.borrowerName,
+                  p2pRecipientCode: targetQardHasan.borrowerCode,
                   p2pRecipientAccountMasked: targetAccountMasked,
                   p2pPayerConfirmedAt: nowIso,
                 }
@@ -4071,18 +4071,18 @@ apiRouter.post(
           inst.status =
             settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification';
           inst.settlementChannel = settlementChannel;
-          if (settlementChannel === 'p2p' && targetLoan) {
+          if (settlementChannel === 'p2p' && targetQardHasan) {
             inst.p2pAssignmentId = linkedAssignment?.id;
-            inst.p2pTargetLoanId = targetLoan.id;
-            inst.p2pTargetApplicationId = targetLoan.applicationId || targetLoan.id;
-            inst.p2pRecipientUserId = targetLoan.borrowerId;
-            inst.p2pRecipientName = targetLoan.borrowerName;
-            inst.p2pRecipientCode = targetLoan.borrowerCode;
+            inst.p2pTargetQardHasanId = targetQardHasan.id;
+            inst.p2pTargetApplicationId = targetQardHasan.applicationId || targetQardHasan.id;
+            inst.p2pRecipientUserId = targetQardHasan.borrowerId;
+            inst.p2pRecipientName = targetQardHasan.borrowerName;
+            inst.p2pRecipientCode = targetQardHasan.borrowerCode;
             inst.p2pRecipientAccountMasked = targetAccountMasked;
             inst.p2pPayerConfirmedAt = nowIso;
           } else {
             inst.p2pAssignmentId = undefined;
-            inst.p2pTargetLoanId = undefined;
+            inst.p2pTargetQardHasanId = undefined;
             inst.p2pTargetApplicationId = undefined;
             inst.p2pRecipientUserId = undefined;
             inst.p2pRecipientName = undefined;
@@ -4100,16 +4100,16 @@ apiRouter.post(
 
         if (settlementChannel === 'p2p' && linkedAssignment) {
           linkedAssignment.status = 'submitted';
-          linkedAssignment.linkedTransactionId = `${loan.id}#batch#${batchGroupId}`;
+          linkedAssignment.linkedTransactionId = `${qardHasan.id}#batch#${batchGroupId}`;
           linkedAssignment.installmentNumbers = coveredAllocations.map((a) => a.installmentNumber);
           linkedAssignment.submittedAt = nowIso;
           linkedAssignment.updatedAt = nowIso;
         }
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
-        if (settlementChannel === 'p2p' && targetLoan) {
-          const recipientUser = draft.users.find((u) => u.id === targetLoan!.borrowerId);
+        if (settlementChannel === 'p2p' && targetQardHasan) {
+          const recipientUser = draft.users.find((u) => u.id === targetQardHasan!.borrowerId);
           if (recipientUser) {
             queueEmailNotification(draft, {
               type: 'p2p_transfer_ack_requested',
@@ -4117,21 +4117,21 @@ apiRouter.post(
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
               subject: `P2P Installment Transfer Sent (${coveredNumsLabel}) — Please Acknowledge (${submittedTotalAmount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent consolidated Qard Hasan installment (${coveredNumsLabel}, totaling ${submittedTotalAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
-              relatedId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
+              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent consolidated Qard Hasan installment (${coveredNumsLabel}, totaling ${submittedTotalAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetQardHasan.applicationId || targetQardHasan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              relatedId: `${qardHasan.id}#${coveredAllocations[0].installmentNumber}`,
             });
           }
         } else {
           const reviewers = resolveCentralDepositReviewers(draft);
           reviewers.forEach((acct) => {
             queueEmailNotification(draft, {
-              type: 'loan_repayment_notice',
+              type: 'qard_hasan_repayment_notice',
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Consolidated Installment Verification: ${loan.applicationId || loan.id} (${coveredNumsLabel})`,
-              body: `${viewer.name} submitted consolidated installment (${coveredNumsLabel}) totaling ${submittedTotalAmount} ${draft.fundConfig.currency} for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
-              relatedId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
+              subject: `Central Account Consolidated Installment Verification: ${qardHasan.applicationId || qardHasan.id} (${coveredNumsLabel})`,
+              body: `${viewer.name} submitted consolidated installment (${coveredNumsLabel}) totaling ${submittedTotalAmount} ${draft.fundConfig.currency} for ${qardHasan.applicationId || qardHasan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              relatedId: `${qardHasan.id}#${coveredAllocations[0].installmentNumber}`,
             });
           });
         }
@@ -4141,20 +4141,20 @@ apiRouter.post(
           action:
             settlementChannel === 'p2p' ? 'REPAYMENT_P2P_SUBMITTED' : 'REPAYMENT_SUBMITTED',
           resourceType: 'repayment',
-          resourceId: `${loan.id}#${coveredAllocations[0].installmentNumber}`,
+          resourceId: `${qardHasan.id}#${coveredAllocations[0].installmentNumber}`,
           summary:
-            settlementChannel === 'p2p' && targetLoan
-              ? `${viewer.name} confirmed consolidated P2P installment ${coveredNumsLabel} (${submittedTotalAmount}) directly to ${targetLoan.borrowerName}`
+            settlementChannel === 'p2p' && targetQardHasan
+              ? `${viewer.name} confirmed consolidated P2P installment ${coveredNumsLabel} (${submittedTotalAmount}) directly to ${targetQardHasan.borrowerName}`
               : `${viewer.name} submitted consolidated Central installment ${coveredNumsLabel} (${submittedTotalAmount}) via ${providerName}`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             batchGroupId,
             installmentNumbers: coveredAllocations.map((a) => a.installmentNumber),
             installmentAllocations: coveredAllocations,
             amount: submittedTotalAmount,
             channel,
             settlementChannel,
-            p2pTargetLoanId: targetLoan?.id,
+            p2pTargetQardHasanId: targetQardHasan?.id,
             providerName,
             maskedReference: maskedRef,
           },
@@ -4163,13 +4163,13 @@ apiRouter.post(
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan not found.' });
         return;
       }
 
-      const finalLoan = updatedLoan as LoanRequest;
-      const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
+      const finalQardHasan = updatedQardHasan as QardHasanRequest;
+      const borrower = latestState.users.find((u) => u.id === finalQardHasan.borrowerId);
       const coveredNumsLabel = coveredAllocations.map((a) => `#${a.installmentNumber}`).join(', ');
       if (borrower?.email) {
         dispatchTransactionEmails([
@@ -4183,7 +4183,7 @@ apiRouter.post(
               settlementChannel === 'p2p'
                 ? 'P2P Consolidated Loan Installment Repayment'
                 : 'Consolidated Loan Installment Repayment',
-            referenceId: `${finalLoan.id}#${coveredAllocations[0].installmentNumber}`,
+            referenceId: `${finalQardHasan.id}#${coveredAllocations[0].installmentNumber}`,
             amount: submittedTotalAmount,
             statusLabel:
               settlementChannel === 'p2p'
@@ -4194,7 +4194,7 @@ apiRouter.post(
                 ? `Consolidated P2P installment transfer (${coveredNumsLabel}, ${submittedTotalAmount}) via ${providerName} was sent and awaits recipient acknowledgement.`
                 : `Consolidated installment repayment (${coveredNumsLabel}, ${submittedTotalAmount}) via ${providerName} has been submitted for Accounts Committee verification.`,
             details: [
-              { label: 'Loan ID', value: finalLoan.applicationId || finalLoan.id },
+              { label: 'Loan ID', value: finalQardHasan.applicationId || finalQardHasan.id },
               { label: 'Covered Installments', value: coveredNumsLabel },
               {
                 label: 'Settlement Mode',
@@ -4209,13 +4209,13 @@ apiRouter.post(
       }
 
       broadcastRealtimeEvent('repayment:submitted', {
-        loanId: id,
+        qardHasanId: id,
         installmentNumber: coveredAllocations[0]?.installmentNumber,
         settlementChannel,
       });
       broadcastRealtimeEvent('notification:created', {
         type:
-          settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'loan_repayment_notice',
+          settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'qard_hasan_repayment_notice',
       });
       broadcastRealtimeEvent('audit:updated', {
         action: settlementChannel === 'p2p' ? 'REPAYMENT_P2P_SUBMITTED' : 'REPAYMENT_SUBMITTED',
@@ -4226,12 +4226,12 @@ apiRouter.post(
         broadcastRealtimeEvent('p2p:assignment-updated', {
           assignmentId: p2pAssignmentId,
           action: 'submitted',
-          payerUserId: finalLoan.borrowerId,
+          payerUserId: finalQardHasan.borrowerId,
         });
       }
 
       res.json({
-        loan: hydrateLoanForViewer(updatedLoan, viewer, latestState),
+        qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState),
         batchGroupId,
         coveredAllocations,
       });
@@ -4255,10 +4255,10 @@ apiRouter.post(
         });
         return;
       }
-      if (err instanceof Error && err.message.startsWith('P2P_EXCEEDS_TARGET_LOAN_DEMAND:')) {
-        const cap = err.message.slice('P2P_EXCEEDS_TARGET_LOAN_DEMAND:'.length);
+      if (err instanceof Error && err.message.startsWith('P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:')) {
+        const cap = err.message.slice('P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:'.length);
         res.status(400).json({
-          code: 'P2P_EXCEEDS_TARGET_LOAN_DEMAND',
+          code: 'P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND',
           error: `P2P transfer amount exceeds the recipient borrower's remaining demanded loan balance (${cap}).`,
         });
         return;
@@ -4290,7 +4290,7 @@ apiRouter.post(
         res.status(403).json({ error: 'Only the borrower or treasury staff can submit installments.' });
         return;
       }
-      if (err instanceof Error && err.message === 'LOAN_NOT_ACTIVE') {
+      if (err instanceof Error && err.message === 'QARD_HASAN_NOT_ACTIVE') {
         res.status(409).json({ error: 'Repayments can only be submitted on active disbursed loans.' });
         return;
       }
@@ -4302,7 +4302,7 @@ apiRouter.post(
         res.status(409).json({ error: 'Installments are already paid or awaiting confirmation.' });
         return;
       }
-      if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+      if (err instanceof Error && err.message === 'P2P_TARGET_QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Selected P2P recipient loan was not found.' });
         return;
       }
@@ -4310,7 +4310,7 @@ apiRouter.post(
         res.status(403).json({ error: 'You cannot route a P2P repayment to your own loan.' });
         return;
       }
-      if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+      if (err instanceof Error && err.message === 'P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE') {
         res.status(409).json({ error: 'Selected loan is not eligible to receive P2P funds.' });
         return;
       }
@@ -4327,7 +4327,7 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/:id/installments/:installmentNumber/submit',
+  '/qard-hasan/:id/installments/:installmentNumber/submit',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -4346,7 +4346,7 @@ apiRouter.post(
       const p2pAssignmentId = String(req.body?.p2pAssignmentId || '').trim();
       const settlementChannel: SettlementChannel =
         p2pAssignmentId || req.body?.settlementChannel === 'p2p' ? 'p2p' : 'central_account';
-      let p2pTargetLoanId = String(req.body?.p2pTargetLoanId || '').trim();
+      let p2pTargetQardHasanId = String(req.body?.p2pTargetQardHasanId || '').trim();
 
       if (!Number.isInteger(num) || num < 1) {
         res.status(400).json({ error: 'Installment number must be a positive integer.' });
@@ -4365,7 +4365,7 @@ apiRouter.post(
           .json({ error: 'Payment provider, sender account/number, and reference TrxID are required.' });
         return;
       }
-      if (settlementChannel === 'p2p' && !p2pTargetLoanId && !p2pAssignmentId) {
+      if (settlementChannel === 'p2p' && !p2pTargetQardHasanId && !p2pAssignmentId) {
         res.status(400).json({
           error: 'Select the approved Qard Hasan borrower to receive this P2P installment transfer.',
         });
@@ -4377,21 +4377,21 @@ apiRouter.post(
       }
 
       const viewer = req.authUser!;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       let submittedEntryAmount = 0;
 
       const latestState = await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
 
-        if (loan.borrowerId !== viewer.id && !hasAccountsCommitteeAccess(draft, viewer)) {
+        if (qardHasan.borrowerId !== viewer.id && !hasAccountsCommitteeAccess(draft, viewer)) {
           throw new Error('FORBIDDEN');
         }
-        if (loan.status !== 'active') {
-          throw new Error('LOAN_NOT_ACTIVE');
+        if (qardHasan.status !== 'active') {
+          throw new Error('QARD_HASAN_NOT_ACTIVE');
         }
 
-        const inst = loan.installments.find((i) => i.installmentNumber === num);
+        const inst = qardHasan.installments.find((i) => i.installmentNumber === num);
         if (!inst) {
           throw new Error('INSTALLMENT_NOT_FOUND');
         }
@@ -4402,7 +4402,7 @@ apiRouter.post(
 
         const openP2pByInst = getMemberOpenP2pAssignedByInstallment(
           draft.p2pAssignments,
-          loan.borrowerId
+          qardHasan.borrowerId
         );
         const openP2pForInst = openP2pByInst.get(num) || 0;
         const maxCentralPayable = round2(Math.max(0, remainingUnsettled - openP2pForInst));
@@ -4416,7 +4416,7 @@ apiRouter.post(
           if (!linkedAssignment) {
             throw new Error('P2P_ASSIGNMENT_NOT_FOUND');
           }
-          if (linkedAssignment.payerUserId !== loan.borrowerId) {
+          if (linkedAssignment.payerUserId !== qardHasan.borrowerId) {
             throw new Error('P2P_ASSIGNMENT_NOT_YOURS');
           }
           if (linkedAssignment.paymentType !== 'installment') {
@@ -4425,8 +4425,8 @@ apiRouter.post(
           if (linkedAssignment.status !== 'assigned') {
             throw new Error('P2P_ASSIGNMENT_NOT_OPEN');
           }
-          if (!p2pTargetLoanId) {
-            p2pTargetLoanId = linkedAssignment.targetLoanId;
+          if (!p2pTargetQardHasanId) {
+            p2pTargetQardHasanId = linkedAssignment.targetQardHasanId;
           }
         }
 
@@ -4453,44 +4453,44 @@ apiRouter.post(
         }
         submittedEntryAmount = resolvedAmount;
 
-        let targetLoan: LoanRequest | undefined;
+        let targetQardHasan: QardHasanRequest | undefined;
         let targetAccountMasked: string | undefined;
         if (settlementChannel === 'p2p') {
-          targetLoan = draft.loans.find((l) => l.id === p2pTargetLoanId);
-          if (!targetLoan) {
-            throw new Error('P2P_TARGET_LOAN_NOT_FOUND');
+          targetQardHasan = draft.qardHasans.find((l) => l.id === p2pTargetQardHasanId);
+          if (!targetQardHasan) {
+            throw new Error('P2P_TARGET_QARD_HASAN_NOT_FOUND');
           }
           if (
-            targetLoan.borrowerId === viewer.id ||
-            targetLoan.borrowerId === loan.borrowerId ||
-            targetLoan.id === loan.id
+            targetQardHasan.borrowerId === viewer.id ||
+            targetQardHasan.borrowerId === qardHasan.borrowerId ||
+            targetQardHasan.id === qardHasan.id
           ) {
             throw new Error('P2P_SELF_TRANSFER_FORBIDDEN');
           }
           if (
-            targetLoan.status !== 'approved_pending_disbursement' &&
-            targetLoan.status !== 'pending_accounts_decision' &&
-            targetLoan.status !== 'active'
+            targetQardHasan.status !== 'approved_pending_disbursement' &&
+            targetQardHasan.status !== 'pending_accounts_decision' &&
+            targetQardHasan.status !== 'active'
           ) {
-            throw new Error('P2P_TARGET_LOAN_NOT_ELIGIBLE');
+            throw new Error('P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE');
           }
-          if (targetLoan.accountsDecision?.settlementChannel === 'central_account') {
+          if (targetQardHasan.accountsDecision?.settlementChannel === 'central_account') {
             throw new Error('P2P_TARGET_IS_CENTRAL_ONLY');
           }
           if (!linkedAssignment) {
-            const targetFunding = computeTargetLoanP2pFundingSummary(draft, targetLoan.id);
+            const targetFunding = computeTargetQardHasanP2pFundingSummary(draft, targetQardHasan.id);
             if (
               targetFunding.remainingAssignableAmount <= 0 ||
               resolvedAmount > targetFunding.remainingAssignableAmount
             ) {
               throw new Error(
-                `P2P_EXCEEDS_TARGET_LOAN_DEMAND:${targetFunding.remainingAssignableAmount}`
+                `P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:${targetFunding.remainingAssignableAmount}`
               );
             }
           }
           try {
             const dec = decryptSensitiveObject<{ disbursementAccount?: string }>(
-              targetLoan.encryptedSensitiveNotes
+              targetQardHasan.encryptedSensitiveNotes
             );
             if (dec.disbursementAccount) {
               targetAccountMasked = maskReference(dec.disbursementAccount);
@@ -4512,14 +4512,14 @@ apiRouter.post(
           amount: resolvedAmount,
           status: settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification',
           settlementChannel,
-          ...(settlementChannel === 'p2p' && targetLoan
+          ...(settlementChannel === 'p2p' && targetQardHasan
             ? {
                 ...(linkedAssignment ? { p2pAssignmentId: linkedAssignment.id } : {}),
-                p2pTargetLoanId: targetLoan.id,
-                p2pTargetApplicationId: targetLoan.applicationId || targetLoan.id,
-                p2pRecipientUserId: targetLoan.borrowerId,
-                p2pRecipientName: targetLoan.borrowerName,
-                p2pRecipientCode: targetLoan.borrowerCode,
+                p2pTargetQardHasanId: targetQardHasan.id,
+                p2pTargetApplicationId: targetQardHasan.applicationId || targetQardHasan.id,
+                p2pRecipientUserId: targetQardHasan.borrowerId,
+                p2pRecipientName: targetQardHasan.borrowerName,
+                p2pRecipientCode: targetQardHasan.borrowerCode,
                 p2pRecipientAccountMasked: targetAccountMasked,
                 p2pPayerConfirmedAt: nowIso,
               }
@@ -4538,25 +4538,25 @@ apiRouter.post(
         inst.pendingAmount = getInstallmentPendingAmount(inst);
         inst.status = settlementChannel === 'p2p' ? 'awaiting_recipient_ack' : 'pending_verification';
         inst.settlementChannel = settlementChannel;
-        if (settlementChannel === 'p2p' && targetLoan) {
+        if (settlementChannel === 'p2p' && targetQardHasan) {
           inst.p2pAssignmentId = linkedAssignment?.id;
-          inst.p2pTargetLoanId = targetLoan.id;
-          inst.p2pTargetApplicationId = targetLoan.applicationId || targetLoan.id;
-          inst.p2pRecipientUserId = targetLoan.borrowerId;
-          inst.p2pRecipientName = targetLoan.borrowerName;
-          inst.p2pRecipientCode = targetLoan.borrowerCode;
+          inst.p2pTargetQardHasanId = targetQardHasan.id;
+          inst.p2pTargetApplicationId = targetQardHasan.applicationId || targetQardHasan.id;
+          inst.p2pRecipientUserId = targetQardHasan.borrowerId;
+          inst.p2pRecipientName = targetQardHasan.borrowerName;
+          inst.p2pRecipientCode = targetQardHasan.borrowerCode;
           inst.p2pRecipientAccountMasked = targetAccountMasked;
           inst.p2pPayerConfirmedAt = nowIso;
           if (linkedAssignment) {
             linkedAssignment.status = 'submitted';
-            linkedAssignment.linkedTransactionId = `${loan.id}#${num}#${subEntry.id}`;
+            linkedAssignment.linkedTransactionId = `${qardHasan.id}#${num}#${subEntry.id}`;
             linkedAssignment.installmentNumber = num;
             linkedAssignment.submittedAt = nowIso;
             linkedAssignment.updatedAt = nowIso;
           }
         } else {
           inst.p2pAssignmentId = undefined;
-          inst.p2pTargetLoanId = undefined;
+          inst.p2pTargetQardHasanId = undefined;
           inst.p2pTargetApplicationId = undefined;
           inst.p2pRecipientUserId = undefined;
           inst.p2pRecipientName = undefined;
@@ -4571,10 +4571,10 @@ apiRouter.post(
         inst.receiptPhotoUrl = receiptPhotoUrl || undefined;
         inst.encryptedReceipt = encryptedReceipt;
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
-        if (settlementChannel === 'p2p' && targetLoan) {
-          const recipientUser = draft.users.find((u) => u.id === targetLoan!.borrowerId);
+        if (settlementChannel === 'p2p' && targetQardHasan) {
+          const recipientUser = draft.users.find((u) => u.id === targetQardHasan!.borrowerId);
           if (recipientUser) {
             queueEmailNotification(draft, {
               type: 'p2p_transfer_ack_requested',
@@ -4582,21 +4582,21 @@ apiRouter.post(
               recipientName: recipientUser.name,
               recipientUserId: recipientUser.id,
               subject: `P2P Installment Transfer Sent — Please Acknowledge Receipt (${resolvedAmount} ${draft.fundConfig.currency})`,
-              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetLoan.applicationId || targetLoan.id}. Please acknowledge receipt in the app to post this transaction.`,
-              relatedId: `${loan.id}#${num}`,
+              body: `Assalamu Alaikum ${recipientUser.name}, ${viewer.name} sent Qard Hasan installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) via P2P (${providerName}, Ref ${maskedRef}) directly to your personal account for ${targetQardHasan.applicationId || targetQardHasan.id}. Please acknowledge receipt in the app to post this transaction.`,
+              relatedId: `${qardHasan.id}#${num}`,
             });
           }
         } else {
           const reviewers = resolveCentralDepositReviewers(draft);
           reviewers.forEach((acct) => {
             queueEmailNotification(draft, {
-              type: 'loan_repayment_notice',
+              type: 'qard_hasan_repayment_notice',
               recipientEmail: acct.email,
               recipientName: acct.name,
               recipientUserId: acct.id,
-              subject: `Central Account Installment Verification: ${loan.applicationId || loan.id} Installment #${num}`,
-              body: `${viewer.name} submitted installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
-              relatedId: `${loan.id}#${num}`,
+              subject: `Central Account Installment Verification: ${qardHasan.applicationId || qardHasan.id} Installment #${num}`,
+              body: `${viewer.name} submitted installment #${num} (${resolvedAmount} ${draft.fundConfig.currency}) for ${qardHasan.applicationId || qardHasan.id} to Central Account via ${providerName} (${maskedRef}). Please confirm bank SMS receipt to credit the Installment Refund pool.`,
+              relatedId: `${qardHasan.id}#${num}`,
             });
           });
         }
@@ -4606,19 +4606,19 @@ apiRouter.post(
           action:
             settlementChannel === 'p2p' ? 'REPAYMENT_P2P_SUBMITTED' : 'REPAYMENT_SUBMITTED',
           resourceType: 'repayment',
-          resourceId: `${loan.id}#${num}`,
+          resourceId: `${qardHasan.id}#${num}`,
           summary:
-            settlementChannel === 'p2p' && targetLoan
-              ? `${viewer.name} confirmed P2P installment #${num} (${resolvedAmount}) directly to ${targetLoan.borrowerName} awaiting recipient acknowledgement`
+            settlementChannel === 'p2p' && targetQardHasan
+              ? `${viewer.name} confirmed P2P installment #${num} (${resolvedAmount}) directly to ${targetQardHasan.borrowerName} awaiting recipient acknowledgement`
               : `${viewer.name} submitted Central installment #${num} repayment (${resolvedAmount}) via ${providerName}`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             installmentNumber: num,
             submissionId: subEntry.id,
             amount: resolvedAmount,
             channel,
             settlementChannel,
-            p2pTargetLoanId: targetLoan?.id,
+            p2pTargetQardHasanId: targetQardHasan?.id,
             providerName,
             maskedReference: maskedRef,
           },
@@ -4627,15 +4627,15 @@ apiRouter.post(
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan not found.' });
         return;
       }
 
       {
-        const finalLoan = updatedLoan as LoanRequest;
-        const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
-        const instItem = finalLoan.installments.find((i) => i.installmentNumber === num);
+        const finalQardHasan = updatedQardHasan as QardHasanRequest;
+        const borrower = latestState.users.find((u) => u.id === finalQardHasan.borrowerId);
+        const instItem = finalQardHasan.installments.find((i) => i.installmentNumber === num);
         if (borrower?.email && instItem) {
           dispatchTransactionEmails([
             {
@@ -4648,7 +4648,7 @@ apiRouter.post(
                 settlementChannel === 'p2p'
                   ? 'P2P Loan Installment Repayment'
                   : 'Loan Installment Repayment',
-              referenceId: `${finalLoan.id}#${num}`,
+              referenceId: `${finalQardHasan.id}#${num}`,
               amount: submittedEntryAmount || instItem.amount,
               statusLabel:
                 settlementChannel === 'p2p'
@@ -4659,7 +4659,7 @@ apiRouter.post(
                   ? `Installment #${num} P2P transfer (${submittedEntryAmount || instItem.amount}) via ${providerName} was sent to ${instItem.p2pRecipientName || 'designated recipient'} and awaits their receipt acknowledgement.`
                   : `Installment #${num} repayment (${submittedEntryAmount || instItem.amount}) via ${providerName} has been submitted for Accounts Committee verification.`,
               details: [
-                { label: 'Loan ID', value: finalLoan.applicationId || finalLoan.id },
+                { label: 'Loan ID', value: finalQardHasan.applicationId || finalQardHasan.id },
                 {
                   label: 'Settlement Mode',
                   value: settlementChannel === 'p2p' ? 'P2P Direct' : 'Central Account',
@@ -4674,13 +4674,13 @@ apiRouter.post(
       }
 
       broadcastRealtimeEvent('repayment:submitted', {
-        loanId: id,
+        qardHasanId: id,
         installmentNumber: num,
         settlementChannel,
       });
       broadcastRealtimeEvent('notification:created', {
         type:
-          settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'loan_repayment_notice',
+          settlementChannel === 'p2p' ? 'p2p_transfer_ack_requested' : 'qard_hasan_repayment_notice',
       });
       broadcastRealtimeEvent('audit:updated', {
         action: settlementChannel === 'p2p' ? 'REPAYMENT_P2P_SUBMITTED' : 'REPAYMENT_SUBMITTED',
@@ -4691,10 +4691,10 @@ apiRouter.post(
         broadcastRealtimeEvent('p2p:assignment-updated', {
           assignmentId: p2pAssignmentId,
           action: 'submitted',
-          payerUserId: (updatedLoan as LoanRequest).borrowerId,
+          payerUserId: (updatedQardHasan as QardHasanRequest).borrowerId,
         });
       }
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message.startsWith('P2P_RESERVED_FOR_INSTALLMENT:')) {
         const [, instLabel, openAmt] = err.message.split(':');
@@ -4715,10 +4715,10 @@ apiRouter.post(
         });
         return;
       }
-      if (err instanceof Error && err.message.startsWith('P2P_EXCEEDS_TARGET_LOAN_DEMAND:')) {
-        const cap = err.message.slice('P2P_EXCEEDS_TARGET_LOAN_DEMAND:'.length);
+      if (err instanceof Error && err.message.startsWith('P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:')) {
+        const cap = err.message.slice('P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND:'.length);
         res.status(400).json({
-          code: 'P2P_EXCEEDS_TARGET_LOAN_DEMAND',
+          code: 'P2P_EXCEEDS_TARGET_QARD_HASAN_DEMAND',
           error: `P2P transfer amount exceeds the recipient borrower's remaining demanded loan balance (${cap}).`,
         });
         return;
@@ -4750,7 +4750,7 @@ apiRouter.post(
         res.status(403).json({ error: 'Only the borrower or treasury staff can submit installments.' });
         return;
       }
-      if (err instanceof Error && err.message === 'LOAN_NOT_ACTIVE') {
+      if (err instanceof Error && err.message === 'QARD_HASAN_NOT_ACTIVE') {
         res.status(409).json({ error: 'Repayments can only be submitted on active disbursed loans.' });
         return;
       }
@@ -4762,7 +4762,7 @@ apiRouter.post(
         res.status(409).json({ error: 'Installment is already paid or awaiting confirmation.' });
         return;
       }
-      if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_FOUND') {
+      if (err instanceof Error && err.message === 'P2P_TARGET_QARD_HASAN_NOT_FOUND') {
         res.status(404).json({ error: 'Selected P2P recipient loan was not found.' });
         return;
       }
@@ -4770,7 +4770,7 @@ apiRouter.post(
         res.status(403).json({ error: 'You cannot route a P2P repayment to your own loan.' });
         return;
       }
-      if (err instanceof Error && err.message === 'P2P_TARGET_LOAN_NOT_ELIGIBLE') {
+      if (err instanceof Error && err.message === 'P2P_TARGET_QARD_HASAN_NOT_ELIGIBLE') {
         res.status(409).json({ error: 'Selected loan is not eligible to receive P2P funds.' });
         return;
       }
@@ -4787,7 +4787,7 @@ apiRouter.post(
 );
 
 apiRouter.post(
-  '/loans/:id/installments/:installmentNumber/p2p-acknowledge',
+  '/qard-hasan/:id/installments/:installmentNumber/p2p-acknowledge',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -4818,16 +4818,16 @@ apiRouter.post(
       }
 
       const viewer = req.authUser!;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       let syncedAssignmentId: string | undefined;
       let ackAmount = 0;
       let coveredInstNums: number[] = [num];
 
       const latestState = await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
 
-        const inst = loan.installments.find((i) => i.installmentNumber === num);
+        const inst = qardHasan.installments.find((i) => i.installmentNumber === num);
         if (!inst) throw new Error('INSTALLMENT_NOT_FOUND');
 
         const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
@@ -4855,7 +4855,7 @@ apiRouter.post(
 
           const batchItems: Array<{ inst: InstallmentItem; sub: InstallmentSubmissionEntry }> = [];
           if (targetSub.batchGroupId) {
-            for (const candidateInst of loan.installments) {
+            for (const candidateInst of qardHasan.installments) {
               for (const candidateSub of candidateInst.partialSubmissions || []) {
                 if (
                   candidateSub.batchGroupId === targetSub.batchGroupId &&
@@ -4916,7 +4916,7 @@ apiRouter.post(
                       : 'pending_verification';
                   itemInst.settlementChannel = nextOpen.settlementChannel;
                   itemInst.p2pAssignmentId = nextOpen.p2pAssignmentId;
-                  itemInst.p2pTargetLoanId = nextOpen.p2pTargetLoanId;
+                  itemInst.p2pTargetQardHasanId = nextOpen.p2pTargetQardHasanId;
                   itemInst.p2pTargetApplicationId = nextOpen.p2pTargetApplicationId;
                   itemInst.p2pRecipientUserId = nextOpen.p2pRecipientUserId;
                   itemInst.p2pRecipientName = nextOpen.p2pRecipientName;
@@ -4928,7 +4928,7 @@ apiRouter.post(
                 } else {
                   itemInst.status = itemInst.dueDate < todayYmd ? 'overdue' : 'scheduled';
                   itemInst.p2pAssignmentId = undefined;
-                  itemInst.p2pTargetLoanId = undefined;
+                  itemInst.p2pTargetQardHasanId = undefined;
                   itemInst.p2pTargetApplicationId = undefined;
                   itemInst.p2pRecipientUserId = undefined;
                   itemInst.p2pRecipientName = undefined;
@@ -4937,11 +4937,11 @@ apiRouter.post(
                 }
               }
 
-              if (itemSub.p2pTargetLoanId) {
-                const targetLoan = draft.loans.find((l) => l.id === itemSub.p2pTargetLoanId);
-                if (targetLoan) {
-                  targetLoan.p2pFundedAmount = round2(
-                    (targetLoan.p2pFundedAmount || 0) + itemSub.amount
+              if (itemSub.p2pTargetQardHasanId) {
+                const targetQardHasan = draft.qardHasans.find((l) => l.id === itemSub.p2pTargetQardHasanId);
+                if (targetQardHasan) {
+                  targetQardHasan.p2pFundedAmount = round2(
+                    (targetQardHasan.p2pFundedAmount || 0) + itemSub.amount
                   );
                 }
               }
@@ -4971,7 +4971,7 @@ apiRouter.post(
                     : 'pending_verification';
                 itemInst.settlementChannel = nextOpen.settlementChannel;
                 itemInst.p2pAssignmentId = nextOpen.p2pAssignmentId;
-                itemInst.p2pTargetLoanId = nextOpen.p2pTargetLoanId;
+                itemInst.p2pTargetQardHasanId = nextOpen.p2pTargetQardHasanId;
                 itemInst.p2pTargetApplicationId = nextOpen.p2pTargetApplicationId;
                 itemInst.p2pRecipientUserId = nextOpen.p2pRecipientUserId;
                 itemInst.p2pRecipientName = nextOpen.p2pRecipientName;
@@ -4994,15 +4994,15 @@ apiRouter.post(
           }
 
           if (decision === 'acknowledge') {
-            loan.totalRepaid =
-              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
-            loan.remainingBalance = Math.max(
+            qardHasan.totalRepaid =
+              Math.round(qardHasan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            qardHasan.remainingBalance = Math.max(
               0,
-              Math.round((loan.amount - loan.totalRepaid) * 100) / 100
+              Math.round((qardHasan.amount - qardHasan.totalRepaid) * 100) / 100
             );
-            if (loan.remainingBalance <= 0) {
-              loan.status = 'repaid';
-              loan.completedAt = nowIso;
+            if (qardHasan.remainingBalance <= 0) {
+              qardHasan.status = 'repaid';
+              qardHasan.completedAt = nowIso;
             }
           }
 
@@ -5047,21 +5047,21 @@ apiRouter.post(
             inst.rejectedBy = undefined;
             inst.rejectedAt = undefined;
 
-            loan.totalRepaid =
-              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
-            loan.remainingBalance = Math.max(
+            qardHasan.totalRepaid =
+              Math.round(qardHasan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            qardHasan.remainingBalance = Math.max(
               0,
-              Math.round((loan.amount - loan.totalRepaid) * 100) / 100
+              Math.round((qardHasan.amount - qardHasan.totalRepaid) * 100) / 100
             );
-            if (loan.remainingBalance <= 0) {
-              loan.status = 'repaid';
-              loan.completedAt = nowIso;
+            if (qardHasan.remainingBalance <= 0) {
+              qardHasan.status = 'repaid';
+              qardHasan.completedAt = nowIso;
             }
 
-            if (inst.p2pTargetLoanId) {
-              const targetLoan = draft.loans.find((l) => l.id === inst.p2pTargetLoanId);
-              if (targetLoan) {
-                targetLoan.p2pFundedAmount = round2((targetLoan.p2pFundedAmount || 0) + ackAmount);
+            if (inst.p2pTargetQardHasanId) {
+              const targetQardHasan = draft.qardHasans.find((l) => l.id === inst.p2pTargetQardHasanId);
+              if (targetQardHasan) {
+                targetQardHasan.p2pFundedAmount = round2((targetQardHasan.p2pFundedAmount || 0) + ackAmount);
               }
             }
             if (inst.p2pAssignmentId) {
@@ -5107,10 +5107,10 @@ apiRouter.post(
           }
         }
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
         const kistiNumsLabel = coveredInstNums.map((n) => `#${n}`).join(', ');
 
-        const payerBorrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const payerBorrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (payerBorrower) {
           queueEmailNotification(draft, {
             type:
@@ -5122,13 +5122,13 @@ apiRouter.post(
             recipientUserId: payerBorrower.id,
             subject:
               decision === 'acknowledge'
-                ? `P2P Installment ${kistiNumsLabel} Confirmed (${loan.applicationId || loan.id})`
-                : `P2P Installment ${kistiNumsLabel} Disputed (${loan.applicationId || loan.id})`,
+                ? `P2P Installment ${kistiNumsLabel} Confirmed (${qardHasan.applicationId || qardHasan.id})`
+                : `P2P Installment ${kistiNumsLabel} Disputed (${qardHasan.applicationId || qardHasan.id})`,
             body:
               decision === 'acknowledge'
-                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment ${kistiNumsLabel} (${ackAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id}. Your remaining balance is now ${loan.remainingBalance} ${draft.fundConfig.currency}.`
-                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment ${kistiNumsLabel} for ${loan.applicationId || loan.id}. Reason: "${note}".`,
-            relatedId: `${loan.id}#${num}`,
+                ? `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} confirmed receipt of your P2P installment ${kistiNumsLabel} (${ackAmount} ${draft.fundConfig.currency}) for ${qardHasan.applicationId || qardHasan.id}. Your remaining balance is now ${qardHasan.remainingBalance} ${draft.fundConfig.currency}.`
+                : `Assalamu Alaikum ${payerBorrower.name}, ${viewer.name} disputed receipt of P2P installment ${kistiNumsLabel} for ${qardHasan.applicationId || qardHasan.id}. Reason: "${note}".`,
+            relatedId: `${qardHasan.id}#${num}`,
           });
         }
 
@@ -5139,31 +5139,31 @@ apiRouter.post(
               ? 'REPAYMENT_P2P_ACKNOWLEDGED'
               : 'REPAYMENT_P2P_DISPUTED',
           resourceType: 'repayment',
-          resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P installment ${kistiNumsLabel} (${ackAmount}) from ${loan.borrowerName}`,
+          resourceId: `${qardHasan.id}#${num}`,
+          summary: `${viewer.name} ${decision === 'acknowledge' ? 'acknowledged receipt of' : 'disputed'} P2P installment ${kistiNumsLabel} (${ackAmount}) from ${qardHasan.borrowerName}`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             installmentNumber: num,
             installmentNumbers: coveredInstNums,
             submissionId: submissionId || undefined,
             amount: ackAmount,
             decision,
             note: note || undefined,
-            remainingBalance: loan.remainingBalance,
-            loanStatus: loan.status,
+            remainingBalance: qardHasan.remainingBalance,
+            qardHasanStatus: qardHasan.status,
           },
         });
 
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan not found.' });
         return;
       }
 
       broadcastRealtimeEvent('repayment:verified', {
-        loanId: id,
+        qardHasanId: id,
         installmentNumber: num,
         approved: decision === 'acknowledge',
         settlementChannel: 'p2p',
@@ -5184,12 +5184,12 @@ apiRouter.post(
         broadcastRealtimeEvent('p2p:assignment-updated', {
           assignmentId: syncedAssignmentId,
           action: decision === 'acknowledge' ? 'completed' : 'assigned',
-          payerUserId: (updatedLoan as LoanRequest).borrowerId,
+          payerUserId: (updatedQardHasan as QardHasanRequest).borrowerId,
           recipientUserId: viewer.id,
         });
       }
 
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'INSTALLMENT_NOT_FOUND') {
         res.status(404).json({ error: 'Installment number not found on this loan schedule.' });
@@ -5218,7 +5218,7 @@ apiRouter.post(
 );
 
 apiRouter.patch(
-  '/loans/:id/installments/:installmentNumber/verify',
+  '/qard-hasan/:id/installments/:installmentNumber/verify',
   requireAuth,
   async (req: AuthenticatedRequest, res) => {
     try {
@@ -5244,7 +5244,7 @@ apiRouter.patch(
         return;
       }
       const viewer = req.authUser!;
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       let verifiedAmount = 0;
       let coveredInstNums: number[] = [num];
 
@@ -5258,17 +5258,17 @@ apiRouter.patch(
           );
         }
 
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
 
         const effectiveAccess = getEffectiveMemberCommitteeAccess(draft, viewer);
         const isSmsReceiverVerifier =
           effectiveAccess.hasDesignatedSmsReceiver && effectiveAccess.isSmsReceiver;
-        const isSelfReview = loan.borrowerId === viewer.id;
+        const isSelfReview = qardHasan.borrowerId === viewer.id;
         if (isSelfReview && !isSmsReceiverVerifier) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
-        const inst = loan.installments.find((i) => i.installmentNumber === num);
+        const inst = qardHasan.installments.find((i) => i.installmentNumber === num);
         if (!inst) {
           throw new Error('INSTALLMENT_NOT_FOUND');
         }
@@ -5301,7 +5301,7 @@ apiRouter.patch(
 
           const batchItems: Array<{ inst: InstallmentItem; sub: InstallmentSubmissionEntry }> = [];
           if (targetSub.batchGroupId) {
-            for (const candidateInst of loan.installments) {
+            for (const candidateInst of qardHasan.installments) {
               for (const candidateSub of candidateInst.partialSubmissions || []) {
                 if (
                   candidateSub.batchGroupId === targetSub.batchGroupId &&
@@ -5391,15 +5391,15 @@ apiRouter.patch(
           }
 
           if (approve) {
-            loan.totalRepaid =
-              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
-            loan.remainingBalance = Math.max(
+            qardHasan.totalRepaid =
+              Math.round(qardHasan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            qardHasan.remainingBalance = Math.max(
               0,
-              Math.round((loan.amount - loan.totalRepaid) * 100) / 100
+              Math.round((qardHasan.amount - qardHasan.totalRepaid) * 100) / 100
             );
-            if (loan.remainingBalance <= 0) {
-              loan.status = 'repaid';
-              loan.completedAt = nowIso;
+            if (qardHasan.remainingBalance <= 0) {
+              qardHasan.status = 'repaid';
+              qardHasan.completedAt = nowIso;
             }
           }
         } else {
@@ -5422,13 +5422,13 @@ apiRouter.patch(
             inst.rejectedBy = undefined;
             inst.rejectedAt = undefined;
 
-            loan.totalRepaid =
-              Math.round(loan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
-            loan.remainingBalance = Math.max(0, Math.round((loan.amount - loan.totalRepaid) * 100) / 100);
+            qardHasan.totalRepaid =
+              Math.round(qardHasan.installments.reduce((s, i) => s + i.paidAmount, 0) * 100) / 100;
+            qardHasan.remainingBalance = Math.max(0, Math.round((qardHasan.amount - qardHasan.totalRepaid) * 100) / 100);
 
-            if (loan.remainingBalance <= 0) {
-              loan.status = 'repaid';
-              loan.completedAt = nowIso;
+            if (qardHasan.remainingBalance <= 0) {
+              qardHasan.status = 'repaid';
+              qardHasan.completedAt = nowIso;
             }
           } else {
             inst.status = inst.dueDate < todayYmd ? 'overdue' : 'scheduled';
@@ -5445,30 +5445,30 @@ apiRouter.patch(
           }
         }
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
         const kistiNumsLabel = coveredInstNums.map((n) => `#${n}`).join(', ');
 
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (borrower) {
           if (approve) {
             queueEmailNotification(draft, {
-              type: 'loan_repayment_notice',
+              type: 'qard_hasan_repayment_notice',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Repayment Verified: ${loan.applicationId || loan.id} Installment ${kistiNumsLabel}`,
-              body: `Assalamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${loan.applicationId || loan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${loan.remainingBalance} ${draft.fundConfig.currency}.`,
-              relatedId: `${loan.id}#${num}`,
+              subject: `Repayment Verified: ${qardHasan.applicationId || qardHasan.id} Installment ${kistiNumsLabel}`,
+              body: `Assalamu Alaikum ${borrower.name}, installment ${kistiNumsLabel} (${verifiedAmount} ${draft.fundConfig.currency}) for ${qardHasan.applicationId || qardHasan.id} has been verified by ${verifierRoleLabel} (${viewer.name}) and added back to the Installment Refund pool. Remaining balance: ${qardHasan.remainingBalance} ${draft.fundConfig.currency}.`,
+              relatedId: `${qardHasan.id}#${num}`,
             });
           } else {
             queueEmailNotification(draft, {
-              type: 'loan_repayment_rejected',
+              type: 'qard_hasan_repayment_rejected',
               recipientEmail: borrower.email,
               recipientName: borrower.name,
               recipientUserId: borrower.id,
-              subject: `Installment ${kistiNumsLabel} Repayment Denied — Action Needed (${loan.applicationId || loan.id})`,
-              body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment ${kistiNumsLabel} (${loan.applicationId || loan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
-              relatedId: `${loan.id}#${num}`,
+              subject: `Installment ${kistiNumsLabel} Repayment Denied — Action Needed (${qardHasan.applicationId || qardHasan.id})`,
+              body: `Assalamu Alaikum ${borrower.name}, your repayment submission for installment ${kistiNumsLabel} (${qardHasan.applicationId || qardHasan.id}) was denied by ${viewer.name}. Correction Note: "${reviewNote}". Please verify your TrxID/account and resubmit.`,
+              relatedId: `${qardHasan.id}#${num}`,
             });
           }
         }
@@ -5477,10 +5477,10 @@ apiRouter.patch(
           actor: viewer,
           action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
           resourceType: 'repayment',
-          resourceId: `${loan.id}#${num}`,
-          summary: `${viewer.name} (${verifierRoleLabel}) ${approve ? 'verified' : 'rejected'} installment ${kistiNumsLabel} (${verifiedAmount}) for ${loan.borrowerName}'s loan`,
+          resourceId: `${qardHasan.id}#${num}`,
+          summary: `${viewer.name} (${verifierRoleLabel}) ${approve ? 'verified' : 'rejected'} installment ${kistiNumsLabel} (${verifiedAmount}) for ${qardHasan.borrowerName}'s loan`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             installmentNumber: num,
             installmentNumbers: coveredInstNums,
             submissionId: submissionId || undefined,
@@ -5489,23 +5489,23 @@ apiRouter.patch(
             verifierRole: verifierRoleLabel,
             smsReceiverSelfVerified: isSelfReview && isSmsReceiverVerifier ? true : undefined,
             reviewNote: reviewNote || undefined,
-            remainingBalance: loan.remainingBalance,
-            loanStatus: loan.status,
+            remainingBalance: qardHasan.remainingBalance,
+            qardHasanStatus: qardHasan.status,
           },
         });
 
-        if (approve && loan.status === 'repaid') {
+        if (approve && qardHasan.status === 'repaid') {
           appendAuditLog(draft, {
             actor: viewer,
-            action: 'LOAN_REPAID_COMPLETED',
-            resourceType: 'loan',
-            resourceId: loan.id,
-            summary: `Qard Hasan loan ${loan.applicationId || loan.id} (${loan.borrowerName}) fully repaid and closed`,
+            action: 'QARD_HASAN_REPAID_COMPLETED',
+            resourceType: 'qardHasan',
+            resourceId: qardHasan.id,
+            summary: `Qard Hasan loan ${qardHasan.applicationId || qardHasan.id} (${qardHasan.borrowerName}) fully repaid and closed`,
             payload: {
-              loanId: loan.id,
+              qardHasanId: qardHasan.id,
               previousStatus: 'active',
               resultingStatus: 'repaid',
-              totalRepaid: loan.totalRepaid,
+              totalRepaid: qardHasan.totalRepaid,
             },
           });
         }
@@ -5513,15 +5513,15 @@ apiRouter.patch(
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan not found.' });
         return;
       }
 
       {
-        const finalLoan = updatedLoan as LoanRequest;
-        const borrower = latestState.users.find((u) => u.id === finalLoan.borrowerId);
-        const instItem = finalLoan.installments.find((i) => i.installmentNumber === num);
+        const finalQardHasan = updatedQardHasan as QardHasanRequest;
+        const borrower = latestState.users.find((u) => u.id === finalQardHasan.borrowerId);
+        const instItem = finalQardHasan.installments.find((i) => i.installmentNumber === num);
         if (borrower?.email && instItem) {
           dispatchTransactionEmails([
             {
@@ -5533,19 +5533,19 @@ apiRouter.patch(
                 ? `Qard Hasan Installment #${num} Verified`
                 : `Qard Hasan Installment #${num} Denied — Action Needed`,
               transactionType: 'Loan Installment Verification',
-              referenceId: `${finalLoan.id}#${num}`,
+              referenceId: `${finalQardHasan.id}#${num}`,
               amount: instItem.amount,
               statusLabel: approve
-                ? finalLoan.status === 'repaid'
+                ? finalQardHasan.status === 'repaid'
                   ? 'Paid — Loan Fully Repaid'
                   : 'Verified & Credited'
                 : 'Rejected — Needs Correction',
               summaryText: approve
-                ? `Installment #${num} for loan ${finalLoan.applicationId || finalLoan.id} was verified by ${viewer.name}. Remaining balance: ${finalLoan.remainingBalance} ${latestState.fundConfig.currency}.`
-                : `Installment #${num} for loan ${finalLoan.applicationId || finalLoan.id} was declined by ${viewer.name}. Correction Note: "${reviewNote}".`,
+                ? `Installment #${num} for loan ${finalQardHasan.applicationId || finalQardHasan.id} was verified by ${viewer.name}. Remaining balance: ${finalQardHasan.remainingBalance} ${latestState.fundConfig.currency}.`
+                : `Installment #${num} for loan ${finalQardHasan.applicationId || finalQardHasan.id} was declined by ${viewer.name}. Correction Note: "${reviewNote}".`,
               details: [
-                { label: 'Loan ID', value: finalLoan.applicationId || finalLoan.id },
-                { label: 'Remaining Balance', value: `${finalLoan.remainingBalance} ${latestState.fundConfig.currency}` },
+                { label: 'Loan ID', value: finalQardHasan.applicationId || finalQardHasan.id },
+                { label: 'Remaining Balance', value: `${finalQardHasan.remainingBalance} ${latestState.fundConfig.currency}` },
                 { label: 'Verified By', value: viewer.name },
               ],
               timestampIso: instItem.paidAt || instItem.rejectedAt,
@@ -5555,19 +5555,19 @@ apiRouter.patch(
       }
 
       broadcastRealtimeEvent('repayment:verified', {
-        loanId: id,
+        qardHasanId: id,
         installmentNumber: num,
         approved: approve,
       });
       broadcastRealtimeEvent('notification:created', {
-        type: approve ? 'loan_repayment_notice' : 'loan_repayment_rejected',
+        type: approve ? 'qard_hasan_repayment_notice' : 'qard_hasan_repayment_rejected',
       });
       broadcastRealtimeEvent('audit:updated', {
         action: approve ? 'REPAYMENT_VERIFIED' : 'REPAYMENT_REJECTED',
         resourceType: 'repayment',
         resourceId: `${id}#${num}`,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer, latestState) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer, latestState) });
     } catch (err) {
       if (err instanceof Error && err.message === 'NOT_SMS_RECEIVER_VERIFIER') {
         res.status(403).json({
@@ -5608,7 +5608,7 @@ apiRouter.patch(
   }
 );
 
-apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRequest, res) => {
+apiRouter.post('/qard-hasan/:id/reschedule', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const { id } = req.params;
     const viewer = req.authUser!;
@@ -5624,17 +5624,17 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
       return;
     }
 
-    let updatedLoan: LoanRequest | null = null;
+    let updatedQardHasan: QardHasanRequest | null = null;
     await updateDatabaseState((draft) => {
-      const loan = draft.loans.find((l) => l.id === id);
-      if (!loan) return draft;
-      if (loan.borrowerId !== viewer.id && viewer.role === 'member') {
+      const qardHasan = draft.qardHasans.find((l) => l.id === id);
+      if (!qardHasan) return draft;
+      if (qardHasan.borrowerId !== viewer.id && viewer.role === 'member') {
         throw new Error('FORBIDDEN');
       }
-      if (loan.status !== 'active' || loan.remainingBalance <= 0) {
+      if (qardHasan.status !== 'active' || qardHasan.remainingBalance <= 0) {
         throw new Error('NOT_ACTIVE');
       }
-      if (loan.rescheduleRequest?.status === 'pending') {
+      if (qardHasan.rescheduleRequest?.status === 'pending') {
         throw new Error('ALREADY_PENDING');
       }
       const now = new Date();
@@ -5651,13 +5651,13 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
         throw new Error(`EXCEEDS_MATURITY:${maxAllowedReschedule}`);
       }
 
-      loan.rescheduleRequest = {
+      qardHasan.rescheduleRequest = {
         requestedMonths,
         reason,
         status: 'pending',
         requestedAt: new Date().toISOString(),
       };
-      updatedLoan = loan;
+      updatedQardHasan = qardHasan;
 
       const access = getMemberCommitteeAccess(draft, viewer.id);
       const accountsUsers = access.accountsMembers
@@ -5669,40 +5669,40 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
           : draft.users.filter((u) => userHasRole(u, 'admin') && u.status === 'active');
       staff.forEach((mgr) => {
         queueEmailNotification(draft, {
-          type: 'loan_repayment_notice',
+          type: 'qard_hasan_repayment_notice',
           recipientEmail: mgr.email,
           recipientName: mgr.name,
           recipientUserId: mgr.id,
-          subject: `Loan Reschedule Request: ${loan.applicationId || loan.id} (${viewer.name})`,
-          body: `${viewer.name} requested rescheduling remaining balance (${loan.remainingBalance} ${draft.fundConfig.currency}) of ${loan.applicationId || loan.id} across ${requestedMonths} remaining installments. Reason: "${reason}".`,
-          relatedId: loan.id,
+          subject: `Loan Reschedule Request: ${qardHasan.applicationId || qardHasan.id} (${viewer.name})`,
+          body: `${viewer.name} requested rescheduling remaining balance (${qardHasan.remainingBalance} ${draft.fundConfig.currency}) of ${qardHasan.applicationId || qardHasan.id} across ${requestedMonths} remaining installments. Reason: "${reason}".`,
+          relatedId: qardHasan.id,
         });
       });
 
       appendAuditLog(draft, {
         actor: viewer,
-        action: 'LOAN_RESCHEDULE_REQUESTED',
-        resourceType: 'loan',
-        resourceId: loan.id,
-        summary: `${viewer.name} requested rescheduling ${loan.applicationId || loan.id} remaining balance over ${requestedMonths} installments`,
-        payload: { loanId: loan.id, requestedMonths, remainingBalance: loan.remainingBalance },
+        action: 'QARD_HASAN_RESCHEDULE_REQUESTED',
+        resourceType: 'qardHasan',
+        resourceId: qardHasan.id,
+        summary: `${viewer.name} requested rescheduling ${qardHasan.applicationId || qardHasan.id} remaining balance over ${requestedMonths} installments`,
+        payload: { qardHasanId: qardHasan.id, requestedMonths, remainingBalance: qardHasan.remainingBalance },
       });
       return draft;
     });
 
-    if (!updatedLoan) {
+    if (!updatedQardHasan) {
       res.status(404).json({ error: 'Loan not found.' });
       return;
     }
 
-    broadcastRealtimeEvent('loan:reviewed', { loanId: id, decision: 'reschedule_requested' });
-    broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
+    broadcastRealtimeEvent('qardHasan:reviewed', { qardHasanId: id, decision: 'reschedule_requested' });
+    broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_repayment_notice' });
     broadcastRealtimeEvent('audit:updated', {
-      action: 'LOAN_RESCHEDULE_REQUESTED',
-      resourceType: 'loan',
+      action: 'QARD_HASAN_RESCHEDULE_REQUESTED',
+      resourceType: 'qardHasan',
       resourceId: id,
     });
-    res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+    res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer) });
   } catch (err) {
     if (err instanceof Error && err.message === 'FORBIDDEN') {
       res.status(403).json({ error: 'Only the borrower or Accounts Committee can request rescheduling.' });
@@ -5732,7 +5732,7 @@ apiRouter.post('/loans/:id/reschedule', requireAuth, async (req: AuthenticatedRe
 });
 
 apiRouter.patch(
-  '/loans/:id/reschedule/review',
+  '/qard-hasan/:id/reschedule/review',
   requireAuth,
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
@@ -5752,26 +5752,26 @@ apiRouter.patch(
         return;
       }
 
-      let updatedLoan: LoanRequest | null = null;
+      let updatedQardHasan: QardHasanRequest | null = null;
       await updateDatabaseState((draft) => {
-        const loan = draft.loans.find((l) => l.id === id);
-        if (!loan) return draft;
-        if (loan.borrowerId === viewer.id) {
+        const qardHasan = draft.qardHasans.find((l) => l.id === id);
+        if (!qardHasan) return draft;
+        if (qardHasan.borrowerId === viewer.id) {
           throw new Error('CANNOT_SELF_REVIEW');
         }
-        if (!loan.rescheduleRequest || loan.rescheduleRequest.status !== 'pending') {
+        if (!qardHasan.rescheduleRequest || qardHasan.rescheduleRequest.status !== 'pending') {
           throw new Error('NO_PENDING_RESCHEDULE');
         }
 
         const reviewedAt = new Date().toISOString();
-        loan.rescheduleRequest.status = decision === 'approve' ? 'approved' : 'rejected';
-        loan.rescheduleRequest.reviewedBy = viewer.name;
-        loan.rescheduleRequest.reviewedAt = reviewedAt;
-        loan.rescheduleRequest.reviewNote = reviewNote || undefined;
+        qardHasan.rescheduleRequest.status = decision === 'approve' ? 'approved' : 'rejected';
+        qardHasan.rescheduleRequest.reviewedBy = viewer.name;
+        qardHasan.rescheduleRequest.reviewedAt = reviewedAt;
+        qardHasan.rescheduleRequest.reviewNote = reviewNote || undefined;
 
         if (decision === 'approve') {
           const settledOrPending: InstallmentItem[] = [];
-          for (const inst of loan.installments) {
+          for (const inst of qardHasan.installments) {
             const paidAmt = round2(Math.max(0, inst.paidAmount || 0));
             const pendingAmt = round2(Math.max(0, getInstallmentPendingAmount(inst)));
 
@@ -5812,14 +5812,14 @@ apiRouter.patch(
           const allocatedSoFar = round2(
             settledOrPending.reduce((sum, i) => sum + round2(i.amount || 0), 0)
           );
-          const remainingToSchedule = Math.max(0, round2(loan.amount - allocatedSoFar));
+          const remainingToSchedule = Math.max(0, round2(qardHasan.amount - allocatedSoFar));
           if (remainingToSchedule <= 0) {
-            loan.installments = [...settledOrPending];
-            loan.installmentMonths = loan.installments.length;
-            loan.monthlyInstallment = 0;
+            qardHasan.installments = [...settledOrPending];
+            qardHasan.installmentMonths = qardHasan.installments.length;
+            qardHasan.monthlyInstallment = 0;
           } else {
             const dueDay = draft.fundConfig.monthlyDueDay ?? 10;
-            const newCount = loan.rescheduleRequest.requestedMonths;
+            const newCount = qardHasan.rescheduleRequest.requestedMonths;
             const base = Math.floor((remainingToSchedule / newCount) * 100) / 100;
             const anchor = new Date();
 
@@ -5837,64 +5837,64 @@ apiRouter.patch(
               };
             });
 
-            loan.installments = [...settledOrPending, ...newInstallments];
-            loan.installmentMonths = loan.installments.length;
-            loan.monthlyInstallment = round2(remainingToSchedule / newCount);
+            qardHasan.installments = [...settledOrPending, ...newInstallments];
+            qardHasan.installmentMonths = qardHasan.installments.length;
+            qardHasan.monthlyInstallment = round2(remainingToSchedule / newCount);
           }
 
-          loan.totalRepaid = round2(
-            loan.installments.reduce((sum, i) => sum + round2(i.paidAmount || 0), 0)
+          qardHasan.totalRepaid = round2(
+            qardHasan.installments.reduce((sum, i) => sum + round2(i.paidAmount || 0), 0)
           );
-          loan.remainingBalance = Math.max(0, round2(loan.amount - loan.totalRepaid));
+          qardHasan.remainingBalance = Math.max(0, round2(qardHasan.amount - qardHasan.totalRepaid));
         }
 
-        updatedLoan = loan;
+        updatedQardHasan = qardHasan;
 
-        const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+        const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
         if (borrower) {
           queueEmailNotification(draft, {
-            type: 'loan_repayment_notice',
+            type: 'qard_hasan_repayment_notice',
             recipientEmail: borrower.email,
             recipientName: borrower.name,
             recipientUserId: borrower.id,
-            subject: `Loan Reschedule ${decision === 'approve' ? 'Approved' : 'Declined'}: ${loan.applicationId || loan.id}`,
+            subject: `Loan Reschedule ${decision === 'approve' ? 'Approved' : 'Declined'}: ${qardHasan.applicationId || qardHasan.id}`,
             body:
               decision === 'approve'
-                ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} approved rescheduling ${loan.applicationId || loan.id} across ${loan.rescheduleRequest.requestedMonths} remaining monthly installments.`
-                : `Assalamu Alaikum ${borrower.name}, ${viewer.name} declined the reschedule request for ${loan.applicationId || loan.id}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
-            relatedId: loan.id,
+                ? `Assalamu Alaikum ${borrower.name}, ${viewer.name} approved rescheduling ${qardHasan.applicationId || qardHasan.id} across ${qardHasan.rescheduleRequest.requestedMonths} remaining monthly installments.`
+                : `Assalamu Alaikum ${borrower.name}, ${viewer.name} declined the reschedule request for ${qardHasan.applicationId || qardHasan.id}.${reviewNote ? ` Note: ${reviewNote}` : ''}`,
+            relatedId: qardHasan.id,
           });
         }
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: decision === 'approve' ? 'LOAN_RESCHEDULE_APPROVED' : 'LOAN_RESCHEDULE_REJECTED',
-          resourceType: 'loan',
-          resourceId: loan.id,
-          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} reschedule request for ${loan.applicationId || loan.id}`,
+          action: decision === 'approve' ? 'QARD_HASAN_RESCHEDULE_APPROVED' : 'QARD_HASAN_RESCHEDULE_REJECTED',
+          resourceType: 'qardHasan',
+          resourceId: qardHasan.id,
+          summary: `${viewer.name} ${decision === 'approve' ? 'approved' : 'declined'} reschedule request for ${qardHasan.applicationId || qardHasan.id}`,
           payload: {
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             decision,
-            requestedMonths: loan.rescheduleRequest.requestedMonths,
+            requestedMonths: qardHasan.rescheduleRequest.requestedMonths,
             reviewNote: reviewNote || undefined,
           },
         });
         return draft;
       });
 
-      if (!updatedLoan) {
+      if (!updatedQardHasan) {
         res.status(404).json({ error: 'Loan not found.' });
         return;
       }
 
-      broadcastRealtimeEvent('loan:reviewed', { loanId: id, decision: `reschedule_${decision}` });
-      broadcastRealtimeEvent('notification:created', { type: 'loan_repayment_notice' });
+      broadcastRealtimeEvent('qardHasan:reviewed', { qardHasanId: id, decision: `reschedule_${decision}` });
+      broadcastRealtimeEvent('notification:created', { type: 'qard_hasan_repayment_notice' });
       broadcastRealtimeEvent('audit:updated', {
-        action: decision === 'approve' ? 'LOAN_RESCHEDULE_APPROVED' : 'LOAN_RESCHEDULE_REJECTED',
-        resourceType: 'loan',
+        action: decision === 'approve' ? 'QARD_HASAN_RESCHEDULE_APPROVED' : 'QARD_HASAN_RESCHEDULE_REJECTED',
+        resourceType: 'qardHasan',
         resourceId: id,
       });
-      res.json({ loan: hydrateLoanForViewer(updatedLoan, viewer) });
+      res.json({ qardHasan: hydrateQardHasanForViewer(updatedQardHasan, viewer) });
     } catch (err) {
       if (err instanceof Error && err.message === 'CANNOT_SELF_REVIEW') {
         res.status(403).json({

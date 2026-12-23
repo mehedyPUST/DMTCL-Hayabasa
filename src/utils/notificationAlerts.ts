@@ -1,15 +1,15 @@
 import type { CommitteeDeskTab } from '../components/governance/CommitteeDeskView.tsx';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
   DashboardSectionId,
   EmailNotification,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../types/cooperative.ts';
 import {
-  computeContributionRateReviewStatus,
-  resolveMonthlyContributionTarget,
+  computeSavingRateReviewStatus,
+  resolveMonthlySavingTarget,
 } from './contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, getDhakaCurrentYearMonth } from './format.ts';
 import {
@@ -22,8 +22,8 @@ import { computeEffectiveMemberStartMonth, resolveProjectStartMonth } from './pr
 export type AlertTone = 'emerald' | 'amber' | 'rose' | 'red' | 'sky' | 'slate';
 
 export type AlertIconKey =
-  | 'loan'
-  | 'contribution'
+  | 'qardHasan'
+  | 'saving'
   | 'poll'
   | 'meeting'
   | 'account'
@@ -45,7 +45,7 @@ export interface BellAlertItem {
   targetTab: DashboardSectionId;
   managerDeskTab?: CommitteeDeskTab;
   billingMonth?: string;
-  settingsFocus?: 'monthly-contribution';
+  settingsFocus?: 'monthly-savings';
 }
 
 export function isMeetingOrNoticeBoardNotification(
@@ -99,8 +99,8 @@ export function buildBellAlerts({
   user,
   userUnread,
   overview,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   tNotif,
   now = new Date(),
 }: {
@@ -113,8 +113,8 @@ export function buildBellAlerts({
   };
   userUnread: EmailNotification[];
   overview: DashboardOverview | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   tNotif: BuildBellAlertsTranslate;
   now?: Date;
 }): BellAlertItem[] {
@@ -132,14 +132,14 @@ export function buildBellAlerts({
   const hasDesignatedSmsReceiver = Boolean(overview?.personal.hasDesignatedSmsReceiver);
   const hasSeatedAccountsCommittee = Boolean(overview?.personal.hasSeatedAccountsCommittee);
   const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
-  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
+  const canDeskSavings = canAccessCommitteeDeskTab('savings', roleAccess);
   const canAccessRegistry = canAccessDashboardSection('member-registry', roleAccess);
   const canAccessMemberQard = canAccessDashboardSection('qard-hasan', roleAccess);
-  const canAccessMemberContribs = canAccessDashboardSection('monthly-contribution', roleAccess);
+  const canAccessMemberSavings = canAccessDashboardSection('monthly-savings', roleAccess);
   const canAccessMyAmanah = canAccessDashboardSection('my-amanah', roleAccess);
   const currentMonth = getDhakaCurrentYearMonth(now).monthKey;
   const currentMonthLabel = formatBillingMonth(currentMonth);
-  const coveredLoanIds = new Set<string>();
+  const coveredQardHasanIds = new Set<string>();
   let hasReminderNotif = false;
 
   const resolveTypeTitle = (type: string, fallback: string) => {
@@ -158,29 +158,29 @@ export function buildBellAlerts({
     const timestampLabel = formatDateTime(n.createdAt);
     const subjLower = (n.subject || '').toLowerCase();
 
-    if (n.type === 'loan_approved_confirmation' || n.type === 'loan_disbursed_active') {
-      if (n.relatedId) coveredLoanIds.add(n.relatedId);
+    if (n.type === 'qard_hasan_approved_confirmation' || n.type === 'qard_hasan_disbursed_active') {
+      if (n.relatedId) coveredQardHasanIds.add(n.relatedId);
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: 'emerald',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
-        title: resolveTypeTitle(n.type, tNotif('types.loan_approved_confirmation')),
+        iconKey: 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
+        title: resolveTypeTitle(n.type, tNotif('types.qard_hasan_approved_confirmation')),
         detail: n.subject,
         timestampLabel,
         targetTab: canAccessMemberQard ? 'qard-hasan' : 'voting',
       });
-    } else if (n.type === 'loan_shura_review_requested') {
+    } else if (n.type === 'qard_hasan_shura_review_requested') {
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'governance',
         tone: 'amber',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
-        title: resolveTypeTitle('loan_shura_review_requested', n.subject),
+        iconKey: 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
+        title: resolveTypeTitle('qard_hasan_shura_review_requested', n.subject),
         detail: n.subject,
         timestampLabel,
         targetTab: canDeskQard
@@ -190,15 +190,15 @@ export function buildBellAlerts({
             : 'notifications',
         managerDeskTab: canDeskQard ? 'qard-hasan' : undefined,
       });
-    } else if (n.type === 'loan_shura_declined') {
+    } else if (n.type === 'qard_hasan_shura_declined') {
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: 'rose',
         iconKey: 'alert',
-        categoryLabel: tNotif('bell.categoryLoan'),
-        title: resolveTypeTitle('loan_shura_declined', n.subject),
+        categoryLabel: tNotif('bell.categoryQardHasan'),
+        title: resolveTypeTitle('qard_hasan_shura_declined', n.subject),
         detail: n.subject,
         timestampLabel,
         targetTab: canAccessMemberQard
@@ -208,15 +208,15 @@ export function buildBellAlerts({
             : 'notifications',
         managerDeskTab: !canAccessMemberQard && canDeskQard ? 'qard-hasan' : undefined,
       });
-    } else if (n.type === 'loan_shura_all_signed' || n.type === 'loan_accounts_handover') {
-      if (n.relatedId) coveredLoanIds.add(n.relatedId);
+    } else if (n.type === 'qard_hasan_shura_all_signed' || n.type === 'qard_hasan_accounts_handover') {
+      if (n.relatedId) coveredQardHasanIds.add(n.relatedId);
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: 'emerald',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        iconKey: 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title: resolveTypeTitle(n.type, n.subject),
         detail: n.subject,
         timestampLabel,
@@ -227,80 +227,80 @@ export function buildBellAlerts({
             : 'notifications',
         managerDeskTab: !canAccessMemberQard && canDeskQard ? 'qard-hasan' : undefined,
       });
-    } else if (n.type === 'loan_rejected_notice') {
+    } else if (n.type === 'qard_hasan_rejected_notice') {
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: 'rose',
         iconKey: 'alert',
-        categoryLabel: tNotif('bell.categoryLoan'),
-        title: tNotif('types.loan_rejected_notice'),
+        categoryLabel: tNotif('bell.categoryQardHasan'),
+        title: tNotif('types.qard_hasan_rejected_notice'),
         detail: n.subject,
         timestampLabel,
         targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
       });
-    } else if (n.type === 'contribution_placed_manager') {
+    } else if (n.type === 'saving_placed_manager') {
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: 'amber',
-        iconKey: 'contribution',
-        categoryLabel: tNotif('bell.categoryContribution'),
-        title: tNotif('types.contribution_placed_manager'),
+        iconKey: 'saving',
+        categoryLabel: tNotif('bell.categorySaving'),
+        title: tNotif('types.saving_placed_manager'),
         detail: n.subject,
         timestampLabel,
-        targetTab: canDeskContributions
+        targetTab: canDeskSavings
           ? 'committee-desk'
-          : canAccessMemberContribs
-            ? 'monthly-contribution'
+          : canAccessMemberSavings
+            ? 'monthly-savings'
             : 'notifications',
-        managerDeskTab: canDeskContributions ? 'contributions' : undefined,
+        managerDeskTab: canDeskSavings ? 'savings' : undefined,
       });
-    } else if (n.type === 'contribution_accepted' || n.type === 'contribution_rejected') {
-      const isAccepted = n.type === 'contribution_accepted';
+    } else if (n.type === 'saving_accepted' || n.type === 'saving_rejected') {
+      const isAccepted = n.type === 'saving_accepted';
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: isAccepted ? 'emerald' : 'rose',
-        iconKey: isAccepted ? 'contribution' : 'alert',
-        categoryLabel: tNotif('bell.categoryContribution'),
+        iconKey: isAccepted ? 'saving' : 'alert',
+        categoryLabel: tNotif('bell.categorySaving'),
         title: isAccepted
-          ? tNotif('types.contribution_accepted')
-          : tNotif('types.contribution_rejected'),
+          ? tNotif('types.saving_accepted')
+          : tNotif('types.saving_rejected'),
         detail: n.subject,
         timestampLabel,
-        targetTab: canAccessMemberContribs ? 'monthly-contribution' : 'notifications',
+        targetTab: canAccessMemberSavings ? 'monthly-savings' : 'notifications',
       });
-    } else if (n.type === 'monthly_contribution_reminder') {
+    } else if (n.type === 'monthly_saving_reminder') {
       hasReminderNotif = true;
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: 'amber',
-        iconKey: 'contribution',
-        categoryLabel: tNotif('bell.categoryContribution'),
-        title: tNotif('bell.pendingContributionReminder'),
+        iconKey: 'saving',
+        categoryLabel: tNotif('bell.categorySaving'),
+        title: tNotif('bell.pendingSavingReminder'),
         detail: n.subject,
         timestampLabel,
-        targetTab: canAccessMemberContribs ? 'monthly-contribution' : 'notifications',
-        billingMonth: canAccessMemberContribs ? currentMonth : undefined,
+        targetTab: canAccessMemberSavings ? 'monthly-savings' : 'notifications',
+        billingMonth: canAccessMemberSavings ? currentMonth : undefined,
       });
-    } else if (n.type === 'loan_repayment_rejected' || n.type === 'loan_repayment_notice') {
-      const isRejected = n.type === 'loan_repayment_rejected';
+    } else if (n.type === 'qard_hasan_repayment_rejected' || n.type === 'qard_hasan_repayment_notice') {
+      const isRejected = n.type === 'qard_hasan_repayment_rejected';
       list.push({
         id: `notif-${n.id}`,
         notificationId: n.id,
         group: 'treasury',
         tone: isRejected ? 'rose' : 'emerald',
-        iconKey: isRejected ? 'alert' : 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        iconKey: isRejected ? 'alert' : 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title: isRejected
-          ? tNotif('types.loan_repayment_rejected')
-          : tNotif('types.loan_repayment_notice'),
+          ? tNotif('types.qard_hasan_repayment_rejected')
+          : tNotif('types.qard_hasan_repayment_notice'),
         detail: n.subject,
         timestampLabel,
         targetTab: canAccessMemberQard ? 'qard-hasan' : 'notifications',
@@ -311,8 +311,8 @@ export function buildBellAlerts({
         notificationId: n.id,
         group: 'treasury',
         tone: 'amber',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        iconKey: 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title: resolveTypeTitle('p2p_payment_assigned', n.subject),
         detail: n.subject,
         timestampLabel,
@@ -324,8 +324,8 @@ export function buildBellAlerts({
         notificationId: n.id,
         group: 'treasury',
         tone: 'emerald',
-        iconKey: 'contribution',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        iconKey: 'saving',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title: resolveTypeTitle('monthly_payment_order_issued', n.subject),
         detail: n.subject,
         timestampLabel,
@@ -339,7 +339,7 @@ export function buildBellAlerts({
         group: 'treasury',
         tone: 'rose',
         iconKey: 'alert',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title: resolveTypeTitle('p2p_assignment_reassignment_needed', n.subject),
         detail: n.subject,
         timestampLabel,
@@ -352,8 +352,8 @@ export function buildBellAlerts({
         notificationId: n.id,
         group: 'treasury',
         tone: 'emerald',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        iconKey: 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title: resolveTypeTitle('p2p_assignment_payment_details', n.subject),
         detail: n.subject,
         timestampLabel,
@@ -365,7 +365,7 @@ export function buildBellAlerts({
         notificationId: n.id,
         group: 'treasury',
         tone: 'emerald',
-        iconKey: 'loan',
+        iconKey: 'qardHasan',
         categoryLabel: tNotif('bell.categoryProfit'),
         title: tNotif('types.profit_distribution_notice'),
         detail: n.subject,
@@ -401,10 +401,10 @@ export function buildBellAlerts({
         timestampLabel,
         targetTab: 'notifications',
       });
-    } else if (n.type === 'loan_vote_requested' || n.type === 'decision_vote_requested') {
+    } else if (n.type === 'qard_hasan_vote_requested' || n.type === 'decision_vote_requested') {
       const isManagerReviewNotice =
         canDeskQard &&
-        n.type === 'loan_vote_requested' &&
+        n.type === 'qard_hasan_vote_requested' &&
         (subjLower.includes('initiate vote') || subjLower.includes('ready to initiate'));
       list.push({
         id: `notif-${n.id}`,
@@ -418,7 +418,7 @@ export function buildBellAlerts({
         title:
           n.type === 'decision_vote_requested'
             ? tNotif('types.decision_vote_requested')
-            : tNotif('types.loan_vote_requested'),
+            : tNotif('types.qard_hasan_vote_requested'),
         detail: n.subject,
         timestampLabel,
         targetTab: isManagerReviewNotice ? 'committee-desk' : 'voting',
@@ -520,24 +520,24 @@ export function buildBellAlerts({
   });
 
   // Surface loans newly approved (awaiting disbursement) if not already represented by an unread alert
-  loans
+  qardHasans
     .filter(
       (l) =>
         l.status === 'approved_pending_disbursement' &&
-        !coveredLoanIds.has(l.id) &&
+        !coveredQardHasanIds.has(l.id) &&
         (l.borrowerId === user.id || canDeskQard)
     )
     .forEach((l) => {
       list.push({
-        id: `loan-approved-${l.id}`,
+        id: `qard-hasan-approved-${l.id}`,
         group: 'treasury',
         tone: 'emerald',
-        iconKey: 'loan',
-        categoryLabel: tNotif('bell.categoryLoan'),
+        iconKey: 'qardHasan',
+        categoryLabel: tNotif('bell.categoryQardHasan'),
         title:
           l.borrowerId === user.id
-            ? tNotif('bell.yourLoanApproved')
-            : tNotif('bell.approvedLoanReadyDisburse'),
+            ? tNotif('bell.yourQardHasanApproved')
+            : tNotif('bell.approvedQardHasanReadyDisburse'),
         detail: `${l.id} · ${l.borrowerName} · ${formatMoney(l.amount, ccy)}`,
         timestampLabel: formatDateTime(l.approvedAt || l.requestedAt),
         targetTab: canDeskQard
@@ -558,44 +558,44 @@ export function buildBellAlerts({
       currentMonth
     );
     const isCurrentMonthActive = currentMonth >= memberEffectiveStartYm;
-    const myCurrentMonthContribs = contributions.filter(
+    const myCurrentMonthSavings = savings.filter(
       (c) => c.userId === user.id && c.billingMonth === currentMonth
     );
-    const hasApprovedOrPendingCurrentMonth = myCurrentMonthContribs.some(
+    const hasApprovedOrPendingCurrentMonth = myCurrentMonthSavings.some(
       (c) => c.status === 'approved' || c.status === 'pending'
     );
-    const myPendingContribs = contributions.filter(
+    const myPendingSavings = savings.filter(
       (c) => c.userId === user.id && c.status === 'pending'
     );
 
     if (isCurrentMonthActive && !hasReminderNotif && !hasApprovedOrPendingCurrentMonth) {
-      const targetAmount = resolveMonthlyContributionTarget(overview?.config, currentMonth);
+      const targetAmount = resolveMonthlySavingTarget(overview?.config, currentMonth);
       list.push({
-        id: `due-contrib-${currentMonth}`,
+        id: `due-saving-${currentMonth}`,
         group: 'treasury',
         tone: 'amber',
-        iconKey: 'contribution',
-        categoryLabel: tNotif('bell.categoryContribution'),
-        title: tNotif('bell.contributionDueTitle', { month: currentMonthLabel }),
-        detail: tNotif('bell.contributionDueDetail', { amount: formatMoney(targetAmount, ccy) }),
+        iconKey: 'saving',
+        categoryLabel: tNotif('bell.categorySaving'),
+        title: tNotif('bell.savingDueTitle', { month: currentMonthLabel }),
+        detail: tNotif('bell.savingDueDetail', { amount: formatMoney(targetAmount, ccy) }),
         timestampLabel: tNotif('bell.currentBillingCycle'),
-        targetTab: 'monthly-contribution',
+        targetTab: 'monthly-savings',
         billingMonth: currentMonth,
       });
-    } else if (myPendingContribs.length > 0) {
+    } else if (myPendingSavings.length > 0) {
       list.push({
-        id: `pending-contrib-${myPendingContribs[0].id}`,
+        id: `pending-saving-${myPendingSavings[0].id}`,
         group: 'treasury',
         tone: 'amber',
-        iconKey: 'contribution',
-        categoryLabel: tNotif('bell.categoryContribution'),
-        title: tNotif('bell.contributionPendingVerification'),
-        detail: tNotif('bell.contributionPendingDetail', {
-          month: formatBillingMonth(myPendingContribs[0].billingMonth),
-          amount: formatMoney(myPendingContribs[0].amount, ccy),
+        iconKey: 'saving',
+        categoryLabel: tNotif('bell.categorySaving'),
+        title: tNotif('bell.savingPendingVerification'),
+        detail: tNotif('bell.savingPendingDetail', {
+          month: formatBillingMonth(myPendingSavings[0].billingMonth),
+          amount: formatMoney(myPendingSavings[0].amount, ccy),
         }),
-        timestampLabel: formatDateTime(myPendingContribs[0].submittedAt),
-        targetTab: 'monthly-contribution',
+        timestampLabel: formatDateTime(myPendingSavings[0].submittedAt),
+        targetTab: 'monthly-savings',
       });
     }
   }
@@ -623,8 +623,8 @@ export function buildBellAlerts({
     });
   }
 
-  if ((isGovernanceCommittee || isAdmin) && (overview?.treasury.pendingLoansReviewCount || 0) > 0) {
-    const count = overview?.treasury.pendingLoansReviewCount || 0;
+  if ((isGovernanceCommittee || isAdmin) && (overview?.treasury.pendingQardHasansReviewCount || 0) > 0) {
+    const count = overview?.treasury.pendingQardHasansReviewCount || 0;
     const deskLabel = isAdmin
       ? tNotif('view.governanceDesk')
       : isShuraMember
@@ -633,13 +633,13 @@ export function buildBellAlerts({
           ? tNotif('view.accountsDesk')
           : tNotif('view.managerDesk');
     list.push({
-      id: 'staff-pending-loan-reviews',
+      id: 'staff-pending-qard-hasan-reviews',
       group: 'treasury',
       tone: 'amber',
       iconKey: 'queue',
       categoryLabel: tNotif('bell.categoryQueue'),
-      title: tNotif('bell.loansAwaitingVoteTitle'),
-      detail: tNotif('bell.loansAwaitingVoteDetail', { count, desk: deskLabel }),
+      title: tNotif('bell.qardHasansAwaitingVoteTitle'),
+      detail: tNotif('bell.qardHasansAwaitingVoteDetail', { count, desk: deskLabel }),
       timestampLabel: isAdmin
         ? tNotif('bell.governanceDeskQueue')
         : isShuraMember
@@ -655,8 +655,8 @@ export function buildBellAlerts({
   const canVerifyCentral = hasDesignatedSmsReceiver
     ? isSmsReceiver
     : isAccountsMember || (!hasSeatedAccountsCommittee && isAdmin);
-  if (canVerifyCentral && (overview?.treasury.pendingContributionsCount || 0) > 0) {
-    const count = overview?.treasury.pendingContributionsCount || 0;
+  if (canVerifyCentral && (overview?.treasury.pendingSavingsCount || 0) > 0) {
+    const count = overview?.treasury.pendingSavingsCount || 0;
     list.push({
       id: 'staff-pending-contribs',
       group: 'treasury',
@@ -675,29 +675,29 @@ export function buildBellAlerts({
             ? tNotif('bell.bankDeskQueue')
             : tNotif('bell.managerDeskQueue'),
       targetTab: 'committee-desk',
-      managerDeskTab: 'contributions',
+      managerDeskTab: 'savings',
     });
   }
 
   if (isAdmin && overview?.config) {
-    const rateReviewStatus = computeContributionRateReviewStatus(overview.config, now);
+    const rateReviewStatus = computeSavingRateReviewStatus(overview.config, now);
     if (rateReviewStatus.isDue) {
       list.push({
-        id: `admin-contrib-review-${rateReviewStatus.activeCycleMonth}`,
+        id: `admin-saving-review-${rateReviewStatus.activeCycleMonth}`,
         group: 'governance',
         tone: 'amber',
-        iconKey: 'contribution',
-        categoryLabel: tNotif('bell.categoryContribution'),
-        title: tNotif('bell.contribReviewDueTitle'),
-        detail: tNotif('bell.contribReviewDueDetail', {
+        iconKey: 'saving',
+        categoryLabel: tNotif('bell.categorySaving'),
+        title: tNotif('bell.savingReviewDueTitle'),
+        detail: tNotif('bell.savingReviewDueDetail', {
           month: formatBillingMonth(rateReviewStatus.activeCycleMonth),
           amount: formatMoney(rateReviewStatus.currentMonthlyRate, ccy),
         }),
-        timestampLabel: tNotif('bell.contribReviewWindow', {
+        timestampLabel: tNotif('bell.savingReviewWindow', {
           months: rateReviewStatus.intervalMonths,
         }),
         targetTab: 'site-settings',
-        settingsFocus: 'monthly-contribution',
+        settingsFocus: 'monthly-savings',
       });
     }
   }

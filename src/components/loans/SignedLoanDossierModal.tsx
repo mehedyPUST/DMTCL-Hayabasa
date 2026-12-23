@@ -17,35 +17,35 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
-import type { LoanRequest, SignedLoanApplicationDocument } from '../../types/cooperative.ts';
+import type { QardHasanRequest, SignedQardHasanApplicationDocument } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from '../../utils/format.ts';
 import {
-  buildLoanSignedDossierPdf,
-  downloadLoanSignedDossierPdf,
-  downloadLoanSignedJson,
+  buildQardHasanSignedDossierPdf,
+  downloadQardHasanSignedDossierPdf,
+  downloadQardHasanSignedJson,
 } from '../../utils/loanDossierPdf.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
-import { LoanApplicationPaperPreview } from './LoanApplicationPaperPreview.tsx';
+import { QardHasanApplicationPaperPreview } from './LoanApplicationPaperPreview.tsx';
 
-interface SignedLoanDossierModalProps {
+interface SignedQardHasanDossierModalProps {
   open: boolean;
   onClose: () => void;
-  loan: LoanRequest | null;
+  qardHasan: QardHasanRequest | null;
   fundName?: string;
 }
 
-export function SignedLoanDossierModal({
+export function SignedQardHasanDossierModal({
   open,
   onClose,
-  loan,
+  qardHasan,
   fundName,
-}: SignedLoanDossierModalProps) {
-  const t = useTranslations('Loans.dossier');
+}: SignedQardHasanDossierModalProps) {
+  const t = useTranslations('QardHasans.dossier');
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<'pdf' | 'preview' | 'json'>('pdf');
   const [pdfMode, setPdfMode] = useState<'paper' | 'raw'>('paper');
-  const [fetchedDoc, setFetchedDoc] = useState<SignedLoanApplicationDocument | null>(null);
+  const [fetchedDoc, setFetchedDoc] = useState<SignedQardHasanApplicationDocument | null>(null);
   const [loading, setLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function SignedLoanDossierModal({
   const pdfIframeRef = useRef<HTMLIFrameElement | null>(null);
   const modalTokenRef = useRef<symbol | null>(null);
   if (!modalTokenRef.current) {
-    modalTokenRef.current = Symbol('SignedLoanDossierModal');
+    modalTokenRef.current = Symbol('SignedQardHasanDossierModal');
   }
 
   useEffect(() => {
@@ -64,15 +64,15 @@ export function SignedLoanDossierModal({
   useBodyScrollLock(open);
 
   useEffect(() => {
-    if (!open || !loan) {
+    if (!open || !qardHasan) {
       setFetchedDoc(null);
       setLoading(false);
       return;
     }
     setTab('pdf');
     setPdfMode('paper');
-    if (loan.signedApplicationJson) {
-      setFetchedDoc(loan.signedApplicationJson);
+    if (qardHasan.signedApplicationJson) {
+      setFetchedDoc(qardHasan.signedApplicationJson);
       setLoading(false);
       return;
     }
@@ -80,7 +80,7 @@ export function SignedLoanDossierModal({
     let cancelled = false;
     setLoading(true);
     api
-      .getSignedLoanDocument(loan.id)
+      .getSignedQardHasanDocument(qardHasan.id)
       .then((res) => {
         if (!cancelled) setFetchedDoc(res.document);
       })
@@ -93,12 +93,12 @@ export function SignedLoanDossierModal({
     return () => {
       cancelled = true;
     };
-  }, [open, loan]);
+  }, [open, qardHasan]);
 
-  const rawDocData = fetchedDoc || loan?.signedApplicationJson || null;
-  const normalizedDocData = useMemo<SignedLoanApplicationDocument | null>(() => {
+  const rawDocData = fetchedDoc || qardHasan?.signedApplicationJson || null;
+  const normalizedDocData = useMemo<SignedQardHasanApplicationDocument | null>(() => {
     if (!rawDocData) return null;
-    const round = rawDocData.shuraReviewRound || loan?.shuraReviewRound || 1;
+    const round = rawDocData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
     const requiredSigs = Math.max(5, rawDocData.shuraRequiredSignatures || 5);
     return {
       ...rawDocData,
@@ -108,18 +108,18 @@ export function SignedLoanDossierModal({
       shuraAssignedMembers:
         rawDocData.shuraAssignedMembers && rawDocData.shuraAssignedMembers.length > 0
           ? rawDocData.shuraAssignedMembers
-          : loan?.shuraAssignedMembers,
+          : qardHasan?.shuraAssignedMembers,
       shuraReviews:
         rawDocData.shuraReviews && rawDocData.shuraReviews.length > 0
           ? rawDocData.shuraReviews
-          : loan?.shuraReviews || [],
-      shuraDeclineSummary: rawDocData.shuraDeclineSummary || loan?.shuraDeclineSummary,
+          : qardHasan?.shuraReviews || [],
+      shuraDeclineSummary: rawDocData.shuraDeclineSummary || qardHasan?.shuraDeclineSummary,
       installments:
         rawDocData.installments && rawDocData.installments.length > 0
           ? rawDocData.installments
-          : loan?.installments,
+          : qardHasan?.installments,
     };
-  }, [rawDocData, loan, fundName]);
+  }, [rawDocData, qardHasan, fundName]);
 
   useEffect(() => {
     if (!open || !normalizedDocData) {
@@ -135,8 +135,8 @@ export function SignedLoanDossierModal({
     let activeUrl: string | null = null;
     setPdfPreparing(true);
 
-    void buildLoanSignedDossierPdf({
-      loan,
+    void buildQardHasanSignedDossierPdf({
+      qardHasan,
       docData: normalizedDocData,
       fundName,
     })
@@ -168,7 +168,7 @@ export function SignedLoanDossierModal({
         URL.revokeObjectURL(activeUrl);
       }
     };
-  }, [open, normalizedDocData, loan, fundName]);
+  }, [open, normalizedDocData, qardHasan, fundName]);
 
   useEffect(() => {
     if (!open || !modalTokenRef.current) return;
@@ -188,11 +188,11 @@ export function SignedLoanDossierModal({
     };
   }, [open, onClose]);
 
-  if (!mounted || !loan) return null;
+  if (!mounted || !qardHasan) return null;
 
   const docData = normalizedDocData;
   const ccy = docData?.request.currency || 'BDT';
-  const activeRound = docData?.shuraReviewRound || loan.shuraReviewRound || 1;
+  const activeRound = docData?.shuraReviewRound || qardHasan.shuraReviewRound || 1;
   const roundReviews = (docData?.shuraReviews || []).filter(
     (r) => (r.round || 1) === activeRound
   );
@@ -203,7 +203,7 @@ export function SignedLoanDossierModal({
     if (!docData) return;
     setDownloadingPdf(true);
     try {
-      await downloadLoanSignedDossierPdf({ loan, docData, fundName });
+      await downloadQardHasanSignedDossierPdf({ qardHasan, docData, fundName });
     } finally {
       setDownloadingPdf(false);
     }
@@ -257,7 +257,7 @@ export function SignedLoanDossierModal({
                   id="signed-dossier-title"
                   className="text-white font-semibold text-base sm:text-lg mt-0.5 truncate"
                 >
-                  {docData?.applicationId || loan.applicationId || loan.id} · {loan.borrowerName}
+                  {docData?.applicationId || qardHasan.applicationId || qardHasan.id} · {qardHasan.borrowerName}
                 </h2>
               </div>
               <button
@@ -325,7 +325,7 @@ export function SignedLoanDossierModal({
                   )}
                   <button
                     type="button"
-                    onClick={() => downloadLoanSignedJson(loan, docData)}
+                    onClick={() => downloadQardHasanSignedJson(qardHasan, docData)}
                     className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <FileJson className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -392,9 +392,9 @@ export function SignedLoanDossierModal({
                   </div>
 
                   {pdfMode === 'paper' ? (
-                    <LoanApplicationPaperPreview
+                    <QardHasanApplicationPaperPreview
                       docData={docData}
-                      loan={loan}
+                      qardHasan={qardHasan}
                       fundName={fundName}
                     />
                   ) : (
@@ -407,7 +407,7 @@ export function SignedLoanDossierModal({
                         <iframe
                           ref={pdfIframeRef}
                           src={pdfBlobUrl}
-                          title={`${docData.applicationId || loan.id} Official PDF`}
+                          title={`${docData.applicationId || qardHasan.id} Official PDF`}
                           className="w-full h-[64vh] rounded-xl border border-slate-300 dark:border-slate-700 bg-white shadow-sm"
                         />
                       ) : (
@@ -422,9 +422,9 @@ export function SignedLoanDossierModal({
                               {t('downloadPdf')}
                             </button>
                           </div>
-                          <LoanApplicationPaperPreview
+                          <QardHasanApplicationPaperPreview
                             docData={docData}
-                            loan={loan}
+                            qardHasan={qardHasan}
                             fundName={fundName}
                           />
                         </div>
@@ -491,7 +491,7 @@ export function SignedLoanDossierModal({
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         {t('capSummary', {
-                          cap: formatMoney(docData.eligibilitySnapshot.effectiveMaxLoanAmount, ccy),
+                          cap: formatMoney(docData.eligibilitySnapshot.effectiveMaxQardHasanAmount, ccy),
                         })}
                       </div>
                     </div>

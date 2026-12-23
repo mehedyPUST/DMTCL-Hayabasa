@@ -5,11 +5,11 @@ import { ClipboardList, FileSpreadsheet, ReceiptText } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import type {
-  Contribution,
+  Saving,
   DashboardSectionId,
   FundConfig,
   FundSourcePoolsSummary,
-  LoanRequest,
+  QardHasanRequest,
   MonthlyLiquidityPlanSummary,
   PublicUser,
 } from '../../types/cooperative.ts';
@@ -22,13 +22,13 @@ export type FinancialLedgerTab = 'sheet' | 'transactions' | 'payment-orders';
 
 interface FinancialLedgerViewProps {
   user: PublicUser;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   config: FundConfig | null;
   fundSources?: FundSourcePoolsSummary | null;
   monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary | null;
-  contributionsLoading: boolean;
-  loansLoading: boolean;
+  savingsLoading: boolean;
+  qardHasansLoading: boolean;
   isCommitteeStaff?: boolean;
   isGovernanceCommittee?: boolean;
   canViewTransactions: boolean;
@@ -53,13 +53,13 @@ interface FinancialLedgerViewProps {
 
 export function FinancialLedgerView({
   user,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   config,
   fundSources,
   monthlyLiquidityPlan,
-  contributionsLoading,
-  loansLoading,
+  savingsLoading,
+  qardHasansLoading,
   isCommitteeStaff,
   isGovernanceCommittee,
   canViewTransactions,
@@ -207,12 +207,12 @@ export function FinancialLedgerView({
 
         {activeTab === 'transactions' && canViewTransactions && (
           <TransactionHistoryView
-            contributions={contributions}
-            loans={loans}
+            savings={savings}
+            qardHasans={qardHasans}
             config={config}
             user={user}
             isCommitteeStaff={isCommitteeStaff}
-            loading={contributionsLoading || loansLoading}
+            loading={savingsLoading || qardHasansLoading}
             onNavigate={onNavigate}
             onViewMemberProfile={onViewMemberProfile}
           />

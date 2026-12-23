@@ -38,10 +38,10 @@ function buildTestVaultState(): DatabaseState {
       fundName: 'Amanah Cooperative Society',
       currency: 'BDT',
       projectStartDate: '2026-01-01',
-      monthlyContributionAmount: 3000,
+      monthlySavingAmount: 3000,
       monthlyDueDay: 10,
-      maxLoanAmount: 50000,
-      loanSavingsCapPct: 75,
+      maxQardHasanAmount: 50000,
+      qardHasanSavingsCapPct: 75,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -79,8 +79,8 @@ function buildTestVaultState(): DatabaseState {
       },
     ],
     preApprovedPhones: [],
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     p2pAssignments: [],
     halalProjects: [],
     faqs: [],
@@ -387,7 +387,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         emailSent: true,
         activatedAt: '2026-01-01T01:00:00.000Z',
       };
-      mockState.contributions.push({
+      mockState.savings.push({
         id: 'c-1',
         userId: 'mem-2',
         memberName: 'Member Two',
@@ -400,10 +400,10 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         encryptedDetails: encryptSensitiveObject({ notes: 'test' }),
         submittedAt: '2026-01-05T00:00:00.000Z',
         status: 'approved',
-        entryHash: 'contrib-hash-1',
+        entryHash: 'saving-hash-1',
       });
-      mockState.loans.push({
-        id: 'loan-1',
+      mockState.qardHasans.push({
+        id: 'qard-hasan-1',
         borrowerId: 'mem-2',
         borrowerName: 'Member Two',
         borrowerCode: 'AC002',
@@ -420,9 +420,9 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
         installments: [],
         totalRepaid: 0,
         remainingBalance: 10000,
-        entryHash: 'loan-hash-1',
+        entryHash: 'qard-hasan-hash-1',
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           beforeMaturityDate: true,
           eligible: true,
@@ -432,7 +432,7 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
           schemaVersion: '1.0',
           fundName: 'Amanah Cooperative Society',
           applicationId: 'QH-202601-0001',
-          loanId: 'loan-1',
+          qardHasanId: 'qard-hasan-1',
           generatedAt: '2026-01-10T00:00:00.000Z',
           status: 'active',
           applicant: {
@@ -452,9 +452,9 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
           eligibilitySnapshot: {
             memberTotalSavings: 15000,
             savingsCapPct: 75,
-            effectiveMaxLoanAmount: 11250,
+            effectiveMaxQardHasanAmount: 11250,
             capRule: 'min(75% of own savings, 50,000)',
-            noActiveLoan: true,
+            noActiveQardHasan: true,
             eligible: true,
           },
           applicantSignature: {
@@ -475,11 +475,11 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
       mockState.p2pAssignments = [
         {
           id: 'p2p-1',
-          paymentType: 'contribution',
+          paymentType: 'saving',
           payerUserId: 'mem-2',
           payerName: 'Member Two',
           payerCode: 'AC002',
-          targetLoanId: 'loan-x',
+          targetQardHasanId: 'qard-hasan-x',
           recipientUserId: 'adm-main',
           recipientName: 'Site Administrator',
           recipientCode: 'AC001',
@@ -571,10 +571,10 @@ describe('Reserved Member ID pools (self-reg AC001–AC025 & admin creation AC05
 
       expect(mockState.users[1].memberCode).toBe('AC-077');
       expect(mockState.users[1].activationMeta?.memberCode).toBe('AC-077');
-      expect(mockState.contributions[0].memberCode).toBe('AC-077');
-      expect(mockState.loans[0].borrowerCode).toBe('AC-077');
+      expect(mockState.savings[0].memberCode).toBe('AC-077');
+      expect(mockState.qardHasans[0].borrowerCode).toBe('AC-077');
       // Signed application JSON retains its immutable digest
-      expect(mockState.loans[0].signedApplicationJson?.documentSha256).toBe(
+      expect(mockState.qardHasans[0].signedApplicationJson?.documentSha256).toBe(
         'immutable-sha256-digest'
       );
       expect(mockState.p2pAssignments?.[0].payerCode).toBe('AC-077');

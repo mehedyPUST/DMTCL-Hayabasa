@@ -42,7 +42,7 @@ import {
   safePct,
   type CollectionClearanceStats,
   type ExecutiveStats,
-  type LoanPortfolioStats,
+  type QardHasanPortfolioStats,
 } from '../../utils/statisticsAnalytics.ts';
 import { useCoopSession } from '../layout/AppProviders.tsx';
 
@@ -202,7 +202,7 @@ export function StatisticsExecutiveKpis({
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
           {t('collectionSub', {
-            savings: stats.thisMonthContribPct,
+            savings: stats.thisMonthSavingPct,
             kisti: stats.thisMonthInstallmentPct,
           })}
         </div>
@@ -229,7 +229,7 @@ export function StatisticsExecutiveKpis({
         </div>
         <div className="flex items-baseline gap-2">
           <span className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight">
-            {stats.loanRecoveryPct}%
+            {stats.qardHasanRecoveryPct}%
           </span>
           <span
             className={`text-xs font-medium font-mono tabular-nums truncate ${
@@ -244,7 +244,7 @@ export function StatisticsExecutiveKpis({
           </span>
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-          {t('recoverySub', { amount: formatMoney(stats.activeLoansOutstanding, currency) })}
+          {t('recoverySub', { amount: formatMoney(stats.activeQardHasansOutstanding, currency) })}
         </div>
       </div>
 
@@ -312,9 +312,9 @@ export function FundSourcesAndCapacitySection({
     () => [
       {
         name: tPools('savingsTitle'),
-        inflow: fundSources?.monthlyContributionsInflow ?? 0,
-        disbursed: fundSources?.monthlyContributionsDisbursed ?? 0,
-        available: fundSources?.monthlyContributionsAvailable ?? 0,
+        inflow: fundSources?.monthlySavingsInflow ?? 0,
+        disbursed: fundSources?.monthlySavingsDisbursed ?? 0,
+        available: fundSources?.monthlySavingsAvailable ?? 0,
       },
       {
         name: tPools('refundTitle'),
@@ -369,7 +369,7 @@ export function FundSourcesAndCapacitySection({
 
   const shortfall = liquidityPlan?.shortfallAmount ?? 0;
   const deferredCount =
-    liquidityPlan?.deferredLoansCount ?? overview?.treasury.deferredLoansCount ?? 0;
+    liquidityPlan?.deferredQardHasansCount ?? overview?.treasury.deferredQardHasansCount ?? 0;
 
   if (loading && !overview) {
     return (
@@ -505,7 +505,7 @@ export function FundSourcesAndCapacitySection({
             onClick={() => onNavigate(isReviewer ? 'committee-desk' : 'qard-hasan')}
             className="text-xs font-medium text-amber-800 dark:text-amber-300 hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span>{isReviewer ? tCap('openDesk') : tCap('openLoans')}</span>
+            <span>{isReviewer ? tCap('openDesk') : tCap('openQardHasans')}</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
@@ -570,16 +570,16 @@ export function FundSourcesAndCapacitySection({
  * - Donut Chart 2: Installment Repayment Health
  * - Horizontal Bar Charts: Settlement Channel / Source Mix & Urgency Distribution
  */
-export function LoanPortfolioAnalyticsSection({
+export function QardHasanPortfolioAnalyticsSection({
   portfolio,
   currency,
   loading,
 }: {
-  portfolio: LoanPortfolioStats;
+  portfolio: QardHasanPortfolioStats;
   currency: FundConfig['currency'];
   loading: boolean;
 }) {
-  const t = useTranslations('Statistics.loans');
+  const t = useTranslations('Statistics.qardHasans');
   const tCap = useTranslations('Statistics.capacity');
   const tCharts = useTranslations('Statistics.charts');
   const { darkMode, theme } = useCoopSession();
@@ -653,7 +653,7 @@ export function LoanPortfolioAnalyticsSection({
     },
     {
       name: t('sourceSavings'),
-      value: portfolio.sourceAllocationTotals.fromMonthlyContributions,
+      value: portfolio.sourceAllocationTotals.fromMonthlySavings,
       color: '#10b981',
     },
     {
@@ -714,9 +714,9 @@ export function LoanPortfolioAnalyticsSection({
         {portfolio.totalRequests > 0 && (
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
             <span>
-              {t('avgLoan')}:{' '}
+              {t('avgQardHasan')}:{' '}
               <strong className="text-slate-900 dark:text-white">
-                {formatMoney(portfolio.avgLoanAmount, currency)}
+                {formatMoney(portfolio.avgQardHasanAmount, currency)}
               </strong>
             </span>
             <span aria-hidden="true">·</span>
@@ -739,7 +739,7 @@ export function LoanPortfolioAnalyticsSection({
 
       {portfolio.totalRequests === 0 ? (
         <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
-          {t('emptyLoans')}
+          {t('emptyQardHasans')}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800 items-start">
@@ -778,7 +778,7 @@ export function LoanPortfolioAnalyticsSection({
                   {portfolio.totalRequests}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {tCharts('totalLoans')}
+                  {tCharts('totalQardHasans')}
                 </span>
               </div>
             </div>
@@ -1038,7 +1038,7 @@ export function CollectionAndClearanceSection({
                   onClick={onSubmitSavings}
                   className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>{t('openContributions')}</span>
+                  <span>{t('openSavings')}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
@@ -1191,25 +1191,25 @@ export function MembersAnalyticsChartSection({
   const topData = useMemo(() => {
     const sorted = [...entries].sort((a, b) =>
       mode === 'savings'
-        ? b.totalContributed - a.totalContributed
+        ? b.totalSaved - a.totalSaved
         : b.consistencyScore - a.consistencyScore || b.currentStreakMonths - a.currentStreakMonths
     );
     return sorted.slice(0, 8).map((e) => ({
       name: e.memberCode || e.memberName.split(' ')[0],
       fullName: e.memberName,
-      value: mode === 'savings' ? e.totalContributed : e.consistencyScore,
+      value: mode === 'savings' ? e.totalSaved : e.consistencyScore,
       isSelf: e.isSelf,
     }));
   }, [entries, mode]);
 
-  const hasMembers = entries.some((e) => e.totalContributed > 0 || e.consistencyScore > 0);
+  const hasMembers = entries.some((e) => e.totalSaved > 0 || e.consistencyScore > 0);
   const standing = stats.personalStanding;
 
   const benchmarkSavingsData = standing
     ? [
         {
           name: tCharts('savingsCompare'),
-          you: standing.totalContributed,
+          you: standing.totalSaved,
           avg: stats.avgMemberSavings,
         },
       ]

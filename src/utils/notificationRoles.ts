@@ -18,14 +18,14 @@ const ADMIN_OUTBOX_BROADCAST_TYPES = new Set<NotificationType>([
   'meeting_scheduled',
   'cooperative_notice',
   'decision_vote_requested',
-  'loan_vote_requested',
-  'monthly_contribution_reminder',
+  'qard_hasan_vote_requested',
+  'monthly_saving_reminder',
   'monthly_payment_order_issued',
   'profit_distribution_notice',
   'signup_pending_admin',
   'profile_update_requested',
-  'contribution_placed_manager',
-  'loan_repayment_notice',
+  'saving_placed_manager',
+  'qard_hasan_repayment_notice',
 ]);
 
 const ALL_ROLE_AUDIENCE: readonly SessionRole[] = [
@@ -65,20 +65,20 @@ export function getNotificationTargetRoles(
       return ['admin'];
 
     // Shura committee review actions
-    case 'loan_shura_review_requested':
+    case 'qard_hasan_shura_review_requested':
       return ['shura_member', 'admin'];
 
     // Deposit & bank SMS verification queues
-    case 'contribution_placed_manager':
+    case 'saving_placed_manager':
       return ['accounts_committee', 'bank_holder', 'admin'];
 
     // Accounts committee decisions
-    case 'loan_accounts_decision_needed':
+    case 'qard_hasan_accounts_decision_needed':
     case 'p2p_assignment_reassignment_needed':
       return ['accounts_committee', 'admin'];
 
     // Dual-purpose loan handover alerts (borrower update vs accounts/bank action)
-    case 'loan_accounts_handover': {
+    case 'qard_hasan_accounts_handover': {
       if (lower.includes('cheque disbursement ready')) {
         return ['bank_holder', 'accounts_committee', 'admin'];
       }
@@ -95,7 +95,7 @@ export function getNotificationTargetRoles(
     }
 
     // Dual-purpose vote notifications (initiate vote vs open ballot)
-    case 'loan_vote_requested': {
+    case 'qard_hasan_vote_requested': {
       if (lower.includes('initiate vote') || lower.includes('ready to initiate')) {
         return ['shura_member', 'accounts_committee', 'admin'];
       }
@@ -107,7 +107,7 @@ export function getNotificationTargetRoles(
       return ['shura_member', 'member', 'admin'];
 
     // Dual-purpose installment notices (verification/reschedule vs borrower notice)
-    case 'loan_repayment_notice': {
+    case 'qard_hasan_repayment_notice': {
       if (
         lower.includes('installment verification') ||
         lower.includes('kisti verification') ||
@@ -139,18 +139,18 @@ export function getNotificationTargetRoles(
     // Strictly personal member-side notifications
     case 'signup_activation_issued':
     case 'signup_approved':
-    case 'contribution_accepted':
-    case 'contribution_rejected':
-    case 'monthly_contribution_reminder':
+    case 'saving_accepted':
+    case 'saving_rejected':
+    case 'monthly_saving_reminder':
     case 'monthly_payment_order_issued':
     case 'profit_distribution_notice':
-    case 'loan_shura_declined':
-    case 'loan_shura_all_signed':
-    case 'loan_deferred_next_month':
-    case 'loan_disbursed_active':
-    case 'loan_approved_confirmation':
-    case 'loan_rejected_notice':
-    case 'loan_repayment_rejected':
+    case 'qard_hasan_shura_declined':
+    case 'qard_hasan_shura_all_signed':
+    case 'qard_hasan_deferred_next_month':
+    case 'qard_hasan_disbursed_active':
+    case 'qard_hasan_approved_confirmation':
+    case 'qard_hasan_rejected_notice':
+    case 'qard_hasan_repayment_rejected':
     case 'p2p_payment_assigned':
     case 'p2p_assignment_payment_details':
     case 'p2p_transfer_ack_requested':

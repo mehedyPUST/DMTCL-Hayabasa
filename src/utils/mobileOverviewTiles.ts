@@ -4,9 +4,9 @@ import type {
 } from '../types/cooperative.ts';
 
 export type MobileMemberTileNavKey =
-  | 'contributions'
+  | 'savings'
   | 'qardHasan'
-  | 'requestLoan'
+  | 'requestQardHasan'
   | 'myAmanah'
   | 'members'
   | 'balanceSheet'
@@ -31,8 +31,8 @@ export type MobileMemberTileEditorKey =
   | 'tiles.monthlyPulse'
   | 'tiles.activeBorrowers'
   | 'tiles.approvalQueues'
-  | 'tiles.managerContributions'
-  | 'tiles.managerLoans'
+  | 'tiles.managerSavings'
+  | 'tiles.managerQardHasans'
   | 'tiles.managerInstallments';
 
 export interface MobileMemberTileMeta {
@@ -88,8 +88,8 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_TEAL_ICON,
   },
   {
-    id: 'pay-monthly-contribution',
-    navKey: 'contributions',
+    id: 'pay-monthly-savings',
+    navKey: 'savings',
     memberOnly: true,
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
@@ -102,8 +102,8 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_GOLD_ICON,
   },
   {
-    id: 'request-loan',
-    navKey: 'requestLoan',
+    id: 'request-qard-hasan',
+    navKey: 'requestQardHasan',
     memberOnly: true,
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
@@ -227,15 +227,15 @@ export const MOBILE_MEMBER_TILE_CATALOG: readonly MobileMemberTileMeta[] = [
     iconColorClass: MEDALLION_SAPPHIRE_ICON,
   },
   {
-    id: 'verify-contributions',
-    editorKey: 'tiles.managerContributions',
+    id: 'verify-savings',
+    editorKey: 'tiles.managerSavings',
     managerOnly: true,
     iconBgClass: MEDALLION_EMERALD_BG,
     iconColorClass: MEDALLION_EMERALD_ICON,
   },
   {
     id: 'review-qard-hasan',
-    editorKey: 'tiles.managerLoans',
+    editorKey: 'tiles.managerQardHasans',
     managerOnly: true,
     iconBgClass: MEDALLION_GOLD_BG,
     iconColorClass: MEDALLION_GOLD_ICON,
@@ -342,7 +342,7 @@ const LEGACY_MOBILE_TILE_ID_MAP: Record<string, MobileMemberTileId> = {
   'quard-hasan': 'qard-hasan',
   notification: 'notifications',
   'manager-desk': 'committee-desk',
-  'manager-contributions': 'verify-contributions',
+  'manager-savings': 'verify-savings',
   'manager-loans': 'review-qard-hasan',
   'manager-installments': 'verify-installments',
 };
@@ -417,7 +417,7 @@ export function isMobileTileAllowed(
     case 'member-registry':
     case 'review-qard-hasan':
       return isGovernance;
-    case 'verify-contributions':
+    case 'verify-savings':
     case 'verify-installments':
       return isAccounts || isSms;
     case 'committee-desk':

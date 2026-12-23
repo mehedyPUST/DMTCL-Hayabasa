@@ -15,8 +15,8 @@ function createMinimalVault(): DatabaseState {
       id: 'default-config',
       fundName: 'Amanah',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 50000,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -25,8 +25,8 @@ function createMinimalVault(): DatabaseState {
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'System',
     },
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -104,20 +104,20 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
   });
 
   it('resolves deep-link dashboard URLs per notification type and recipient role', () => {
-    expect(resolveNotificationTargetUrl('contribution_accepted', 'member')).toBe(
-      '/dashboard?page=monthly-contribution'
+    expect(resolveNotificationTargetUrl('saving_accepted', 'member')).toBe(
+      '/dashboard?page=monthly-savings'
     );
-    expect(resolveNotificationTargetUrl('contribution_placed_manager', 'admin')).toBe(
+    expect(resolveNotificationTargetUrl('saving_placed_manager', 'admin')).toBe(
       '/dashboard?page=governance-desk'
     );
     expect(
-      resolveNotificationTargetUrl('loan_vote_requested', 'admin', 'Loan Ready to Initiate Vote')
+      resolveNotificationTargetUrl('qard_hasan_vote_requested', 'admin', 'Loan Ready to Initiate Vote')
     ).toBe('/dashboard?page=governance-desk');
-    expect(resolveNotificationTargetUrl('loan_vote_requested', 'member', 'Vote now on Qard Hasan')).toBe(
+    expect(resolveNotificationTargetUrl('qard_hasan_vote_requested', 'member', 'Vote now on Qard Hasan')).toBe(
       '/dashboard?page=voting'
     );
     expect(resolveNotificationTargetUrl('p2p_payment_assigned', 'member', 'P2P Monthly Savings Assigned')).toBe(
-      '/dashboard?page=monthly-contribution'
+      '/dashboard?page=monthly-savings'
     );
     expect(resolveNotificationTargetUrl('p2p_payment_assigned', 'member', 'P2P Loan Installment Assigned')).toBe(
       '/dashboard?page=qard-hasan'
@@ -157,7 +157,7 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
     };
 
     expect(
-      resolveNotificationTargetUrl('loan_shura_review_requested', 'member', 'Shura Verification Needed: Ali', {
+      resolveNotificationTargetUrl('qard_hasan_shura_review_requested', 'member', 'Shura Verification Needed: Ali', {
         committeeAccess: shuraAccess,
         isAdmin: false,
         isMember: true,
@@ -166,7 +166,7 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_accounts_handover',
+        'qard_hasan_accounts_handover',
         'member',
         'Accounts Disbursement Required: Ali (QH-202612-0001)',
         { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
@@ -175,12 +175,12 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_accounts_handover',
+        'qard_hasan_accounts_handover',
         'member',
         'Forwarded to Accounts Committee (QH-202612-0001)',
         {
           committeeAccess: shuraAccess,
-          isBorrowerOfRelatedLoan: true,
+          isBorrowerOfRelatedQardHasan: true,
           isAdmin: false,
           isMember: true,
         }
@@ -189,12 +189,12 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_accounts_handover',
+        'qard_hasan_accounts_handover',
         'member',
         'Funding Plan Decided (Central Account): QH-202612-0001',
         {
           committeeAccess: accountsAccess,
-          isBorrowerOfRelatedLoan: true,
+          isBorrowerOfRelatedQardHasan: true,
           isAdmin: false,
           isMember: true,
         }
@@ -203,34 +203,34 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_accounts_handover',
+        'qard_hasan_accounts_handover',
         'member',
         'Cheque Disbursement Ready: QH-202612-0001 (50000 BDT)',
         { committeeAccess: bankSmsAccess, isAdmin: false, isMember: true }
       )
-    ).toBe('/dashboard?page=bank-desk&tab=contributions&role=bank_holder');
+    ).toBe('/dashboard?page=bank-desk&tab=savings&role=bank_holder');
 
     expect(
       resolveNotificationTargetUrl(
-        'contribution_placed_manager',
+        'saving_placed_manager',
         'member',
         'Central Account Savings Verification: Ali (2026-12)',
         { committeeAccess: bankSmsAccess, isAdmin: false, isMember: true }
       )
-    ).toBe('/dashboard?page=bank-desk&tab=contributions&role=bank_holder');
+    ).toBe('/dashboard?page=bank-desk&tab=savings&role=bank_holder');
 
     expect(
       resolveNotificationTargetUrl(
-        'contribution_placed_manager',
+        'saving_placed_manager',
         'member',
         'Central Account Savings Verification: Ali (2026-12)',
         { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
       )
-    ).toBe('/dashboard?page=accounts-desk&tab=contributions&role=accounts_committee');
+    ).toBe('/dashboard?page=accounts-desk&tab=savings&role=accounts_committee');
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_repayment_notice',
+        'qard_hasan_repayment_notice',
         'member',
         'Central Account Kisti Verification: QH-202612-0001 Installment #1',
         { committeeAccess: bankSmsAccess, isAdmin: false, isMember: true }
@@ -239,7 +239,7 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_repayment_notice',
+        'qard_hasan_repayment_notice',
         'member',
         'Loan Reschedule Request: QH-202612-0001 (Ali)',
         { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
@@ -248,16 +248,16 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'contribution_accepted',
+        'saving_accepted',
         'member',
         'Savings Accepted: 3000 BDT (2026-12)',
         { committeeAccess: shuraAccess, isAdmin: false, isMember: true }
       )
-    ).toBe('/dashboard?page=monthly-contribution&role=member');
+    ).toBe('/dashboard?page=monthly-savings&role=member');
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_vote_requested',
+        'qard_hasan_vote_requested',
         'member',
         'Opinion Ballot Open — Qard Hasan Vote: Ali',
         { committeeAccess: accountsAccess, isAdmin: false, isMember: true }
@@ -266,7 +266,7 @@ describe('Firebase Cloud Messaging (FCM) server service', () => {
 
     expect(
       resolveNotificationTargetUrl(
-        'loan_vote_requested',
+        'qard_hasan_vote_requested',
         'member',
         'Opinion Ballot Open — Qard Hasan Vote: Ali',
         { committeeAccess: dualShuraAccounts, isAdmin: false, isMember: true }

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import enMessages from '../src/i18n/messages/en.json';
 import bnMessages from '../src/i18n/messages/bn.json';
 import type {
-  Contribution,
+  Saving,
   EncryptedEnvelope,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   P2pPaymentAssignment,
   PublicUser,
 } from '../src/types/cooperative.ts';
@@ -27,8 +27,8 @@ function makeFundConfig(): FundConfig {
     id: 'default-config',
     fundName: 'Amanah Co-op',
     currency: 'BDT',
-    monthlyContributionAmount: 3000,
-    maxLoanAmount: 50000,
+    monthlySavingAmount: 3000,
+    maxQardHasanAmount: 50000,
     maxInstallmentMonths: 10,
     voteThresholdNumerator: 3,
     voteThresholdDenominator: 4,
@@ -82,10 +82,10 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
     });
 
     expect(
-      normalizeRequestedDashboardSection('my-amanah', 'contributions', memberAccess)
+      normalizeRequestedDashboardSection('my-amanah', 'savings', memberAccess)
     ).toMatchObject({
       section: 'my-amanah',
-      myAmanahTab: 'contributions',
+      myAmanahTab: 'savings',
       wasRedirected: false,
     });
 
@@ -101,7 +101,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
   it('flags empty P2P assignments and computes full central payable due', () => {
     const user = makeMember();
     const config = makeFundConfig();
-    const novPaid: Contribution = {
+    const novPaid: Saving = {
       id: 'c-nov',
       userId: user.id,
       memberName: user.name,
@@ -120,8 +120,8 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
     const summary = buildMemberPaymentAssignmentSummary({
       user,
       config,
-      contributions: [novPaid],
-      loans: [],
+      savings: [novPaid],
+      qardHasans: [],
       p2pAssignments: [],
       referenceDate: new Date('2026-12-15T06:00:00Z'),
     });
@@ -138,7 +138,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
   it('tracks active Accounts Committee P2P assignments, batches, and partial central remainder', () => {
     const user = makeMember('u-1');
     const config = makeFundConfig();
-    const novPaid: Contribution = {
+    const novPaid: Saving = {
       id: 'c-nov',
       userId: user.id,
       memberName: user.name,
@@ -154,8 +154,8 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       entryHash: 'hash-2',
     };
 
-    const loan: LoanRequest = {
-      id: 'loan-active-1',
+    const qardHasan: QardHasanRequest = {
+      id: 'qard-hasan-active-1',
       applicationId: 'QH-2026-001',
       borrowerId: user.id,
       borrowerName: user.name,
@@ -166,7 +166,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       monthlyInstallment: 2000,
       encryptedSensitiveNotes: DUMMY_ENVELOPE,
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         beforeMaturityDate: true,
         eligible: true,
@@ -179,7 +179,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       totalEligibleVoters: 10,
       totalRepaid: 0,
       remainingBalance: 10000,
-      entryHash: 'hash-loan-1',
+      entryHash: 'hash-qard-hasan-1',
       installments: [
         {
           installmentNumber: 1,
@@ -195,11 +195,11 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       {
         id: 'p2p-1',
         batchGroupId: 'batch-1',
-        paymentType: 'contribution',
+        paymentType: 'saving',
         payerUserId: user.id,
         payerName: user.name,
         payerCode: user.memberCode,
-        targetLoanId: 'loan-borrower-9',
+        targetQardHasanId: 'qard-hasan-borrower-9',
         targetApplicationId: 'QH-2026-009',
         recipientUserId: 'u-9',
         recipientName: 'Sadia Khan',
@@ -211,7 +211,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
         isPartial: true,
         billingMonth: '2026-12',
         billingMonths: ['2026-12'],
-        contributionAllocations: [{ billingMonth: '2026-12', amount: 2000 }],
+        savingAllocations: [{ billingMonth: '2026-12', amount: 2000 }],
         status: 'assigned',
         assignedById: 'u-accounts',
         assignedByName: 'Accounts Lead',
@@ -225,7 +225,7 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
         payerUserId: user.id,
         payerName: user.name,
         payerCode: user.memberCode,
-        targetLoanId: 'loan-borrower-9',
+        targetQardHasanId: 'qard-hasan-borrower-9',
         targetApplicationId: 'QH-2026-009',
         recipientUserId: 'u-9',
         recipientName: 'Sadia Khan',
@@ -246,11 +246,11 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
       },
       {
         id: 'p2p-other-user',
-        paymentType: 'contribution',
+        paymentType: 'saving',
         payerUserId: 'u-2',
         payerName: 'Other Member',
         payerCode: 'AC006',
-        targetLoanId: 'loan-borrower-9',
+        targetQardHasanId: 'qard-hasan-borrower-9',
         recipientUserId: 'u-9',
         recipientName: 'Sadia Khan',
         recipientCode: 'AC009',
@@ -268,8 +268,8 @@ describe('My Amanah Monthly Payment Assignment tab & defaults', () => {
     const summary = buildMemberPaymentAssignmentSummary({
       user,
       config,
-      contributions: [novPaid],
-      loans: [loan],
+      savings: [novPaid],
+      qardHasans: [qardHasan],
       p2pAssignments: assignments,
       referenceDate: new Date('2026-12-15T06:00:00Z'),
     });

@@ -185,7 +185,7 @@ function buildMinutesPlainText(meeting: CoopMeeting): string {
   }
   const entries = getMeetingMinutesEntries(meeting);
   if (entries.length > 0) {
-    lines.push('', `MEETING MINUTES (${entries.length} ${entries.length === 1 ? 'contributor' : 'contributors'})`);
+    lines.push('', `MEETING MINUTES (${entries.length} ${entries.length === 1 ? 'saver' : 'savers'})`);
     entries.forEach((entry, idx) => {
       const code = entry.authorCode ? ` (${entry.authorCode})` : '';
       const whenLabel = formatDateTime(entry.updatedAt || entry.recordedAt);
@@ -1977,7 +1977,7 @@ export function CommunityMeetingsPanel({
                                 </h5>
                                 {minutesEntries.length > 1 && (
                                   <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                                    · {minutesEntries.length} contributors
+                                    · {minutesEntries.length} savers
                                   </span>
                                 )}
                               </div>

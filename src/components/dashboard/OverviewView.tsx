@@ -22,13 +22,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type { AppLocale } from '../../i18n/config.ts';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
   DashboardSectionId,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../../types/cooperative.ts';
-import { computeContributionRateReviewStatus } from '../../utils/contributionSchedule.ts';
+import { computeSavingRateReviewStatus } from '../../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatMoney, formatShortDate } from '../../utils/format.ts';
 import {
   canAccessCommitteeDeskTab,
@@ -44,8 +44,8 @@ import { StatusText } from '../layout/StatusText.tsx';
 
 interface OverviewViewProps {
   overview: DashboardOverview | null;
-  contributions?: Contribution[];
-  loans: LoanRequest[];
+  savings?: Saving[];
+  qardHasans: QardHasanRequest[];
   user: PublicUser;
   loading: boolean;
   overviewError?: boolean;
@@ -65,8 +65,8 @@ const SURFACE_CLASS =
 
 export function OverviewView({
   overview,
-  contributions = [],
-  loans,
+  savings = [],
+  qardHasans,
   user,
   loading,
   overviewError = false,
@@ -90,12 +90,12 @@ export function OverviewView({
   const incomingP2pAckItems = useMemo(() => {
     if (isAdminUser || user.status !== 'active') return [];
     return collectIncomingP2pAckItems({
-      contributions,
-      loans,
+      savings,
+      qardHasans,
       recipientUserId: user.id,
       projectStartDate: overviewProjectStartDate,
     });
-  }, [isAdminUser, user.status, user.id, contributions, loans, overviewProjectStartDate]);
+  }, [isAdminUser, user.status, user.id, savings, qardHasans, overviewProjectStartDate]);
 
   if (loading && !overviewError) {
     return (
@@ -205,11 +205,11 @@ export function OverviewView({
     roleAccess.activeSessionRole
   );
   const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
-  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
+  const canDeskSavings = canAccessCommitteeDeskTab('savings', roleAccess);
   const canDeskInstallments = canAccessCommitteeDeskTab('installments', roleAccess);
 
-  const myActiveOrPendingLoan = !isAdmin
-    ? loans.find(
+  const myActiveOrPendingQardHasan = !isAdmin
+    ? qardHasans.find(
         (l) =>
           (l.borrowerId === user.id ||
             (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
@@ -224,40 +224,40 @@ export function OverviewView({
             'active',
           ].includes(l.status)
       ) ||
-      (personal.eligibility?.activeLoanId
-        ? loans.find(
+      (personal.eligibility?.activeQardHasanId
+        ? qardHasans.find(
             (l) =>
-              l.id === personal.eligibility.activeLoanId &&
+              l.id === personal.eligibility.activeQardHasanId &&
               l.status !== 'rejected' &&
               l.status !== 'repaid'
           ) || null
         : null)
     : null;
 
-  const pendingAccountsDecisionCount = loans.filter(
+  const pendingAccountsDecisionCount = qardHasans.filter(
     (l) => l.status === 'pending_accounts_decision'
   ).length;
-  const readyForDisbursementCount = loans.filter(
+  const readyForDisbursementCount = qardHasans.filter(
     (l) => l.status === 'approved_pending_disbursement'
   ).length;
   const payoutBreakdownMatches =
     pendingAccountsDecisionCount + readyForDisbursementCount === treasury.pendingDisbursementsCount &&
     (pendingAccountsDecisionCount > 0 || readyForDisbursementCount > 0);
-  const pendingLoanReviewTotal =
-    treasury.pendingLoansReviewCount + treasury.pendingShuraReviewCount;
+  const pendingQardHasanReviewTotal =
+    treasury.pendingQardHasansReviewCount + treasury.pendingShuraReviewCount;
   const totalQueueCount =
-    pendingLoanReviewTotal +
+    pendingQardHasanReviewTotal +
     treasury.pendingVotesCount +
-    treasury.pendingContributionsCount +
+    treasury.pendingSavingsCount +
     treasury.pendingDisbursementsCount +
     treasury.pendingRepaymentsCount;
 
-  const thisMonthContribPct =
-    treasury.thisMonthContributionTarget > 0
+  const thisMonthSavingPct =
+    treasury.thisMonthSavingTarget > 0
       ? Math.min(
           100,
           Math.round(
-            (treasury.thisMonthContributionCollected / treasury.thisMonthContributionTarget) * 100
+            (treasury.thisMonthSavingCollected / treasury.thisMonthSavingTarget) * 100
           )
         )
       : 0;
@@ -387,20 +387,20 @@ export function OverviewView({
 
   const qardPipelineRows: QueueRowItem[] = [
     {
-      id: 'loan-reviews',
+      id: 'qard-hasan-reviews',
       step: 1,
       label: tOv('queueShuraReviewTitle'),
       owner: tOv('queueShuraReviewOwner'),
       hint: canDeskQard
         ? tOv('queueShuraReviewDeskHint', { desk: activeDeskLabel })
         : tOv('queueShuraReviewViewHint'),
-      count: pendingLoanReviewTotal,
+      count: pendingQardHasanReviewTotal,
       tone: 'amber',
       Icon: Clock,
       isMyAction:
         isAdmin ||
         isShuraMember ||
-        (treasury.pendingLoansReviewCount > 0 && isAccountsMember),
+        (treasury.pendingQardHasansReviewCount > 0 && isAccountsMember),
       onClick: () =>
         canDeskQard && onOpenManagerDeskTab
           ? onOpenManagerDeskTab('qard-hasan')
@@ -450,23 +450,23 @@ export function OverviewView({
       id: 'deposits',
       label: tOv('queueSavingsTitle'),
       owner: tOv('queueSavingsOwner'),
-      hint: canDeskContributions
+      hint: canDeskSavings
         ? tOv('queueSavingsDeskHint', { desk: activeDeskLabel })
         : tOv('queueSavingsViewHint'),
-      count: treasury.pendingContributionsCount,
+      count: treasury.pendingSavingsCount,
       tone: 'emerald',
       Icon: Wallet,
-      isMyAction: canDeskContributions,
+      isMyAction: canDeskSavings,
       onClick: () => {
-        if (canDeskContributions && onOpenManagerDeskTab) {
-          onOpenManagerDeskTab('contributions');
+        if (canDeskSavings && onOpenManagerDeskTab) {
+          onOpenManagerDeskTab('savings');
         } else {
           onNavigate(
-            canDeskContributions
+            canDeskSavings
               ? 'committee-desk'
               : isAdmin || isGovernanceCommittee
                 ? 'transaction-history'
-                : 'monthly-contribution'
+                : 'monthly-savings'
           );
         }
       },
@@ -498,18 +498,18 @@ export function OverviewView({
     },
   ];
 
-  const rateReviewStatus = isAdmin ? computeContributionRateReviewStatus(config) : null;
-  const maxEligibleLoan = personal.eligibility?.effectiveMaxLoanAmount ?? config.maxLoanAmount;
-  const contribRemaining = Math.max(
+  const rateReviewStatus = isAdmin ? computeSavingRateReviewStatus(config) : null;
+  const maxEligibleQardHasan = personal.eligibility?.effectiveMaxQardHasanAmount ?? config.maxQardHasanAmount;
+  const savingRemaining = Math.max(
     0,
-    treasury.thisMonthContributionTarget - treasury.thisMonthContributionCollected
+    treasury.thisMonthSavingTarget - treasury.thisMonthSavingCollected
   );
   const installmentRemaining = Math.max(
     0,
     treasury.thisMonthHasanInstallmentNeed - treasury.thisMonthHasanInstallmentCollected
   );
-  const deferredLoansCount =
-    treasury.deferredLoansCount ?? treasury.monthlyLiquidityPlan?.deferredLoansCount ?? 0;
+  const deferredQardHasansCount =
+    treasury.deferredQardHasansCount ?? treasury.monthlyLiquidityPlan?.deferredQardHasansCount ?? 0;
   const monthlyShortfall = treasury.monthlyLiquidityPlan?.shortfallAmount ?? 0;
   const canDeskMeetings = canAccessCommitteeDeskTab('meetings-profiles', roleAccess);
 
@@ -590,15 +590,15 @@ export function OverviewView({
                 type="button"
                 onClick={() =>
                   onNavigate(
-                    personal.dueContributionAmount > 0 ? 'monthly-contribution' : 'my-amanah'
+                    personal.dueSavingAmount > 0 ? 'monthly-savings' : 'my-amanah'
                   )
                 }
                 className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap active:scale-[0.98] transition-all"
               >
                 <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {personal.dueContributionAmount > 0
-                    ? tOv('payContributionBtn')
+                  {personal.dueSavingAmount > 0
+                    ? tOv('paySavingBtn')
                     : tOv('openMyAmanahBtn')}
                 </span>
               </button>
@@ -616,79 +616,79 @@ export function OverviewView({
       </motion.section>
 
       {/* TIER 2: Priority Action Center (Active Loan Stepper + P2P Ack + Unified Alerts) */}
-      {myActiveOrPendingLoan && (() => {
-        const loan = myActiveOrPendingLoan;
+      {myActiveOrPendingQardHasan && (() => {
+        const qardHasan = myActiveOrPendingQardHasan;
         let progressPct = 20;
         let stageCaption = '';
         let barColor = 'bg-amber-500';
-        if (loan.status === 'pending_shura_review') {
-          const activeRound = loan.shuraReviewRound || 1;
+        if (qardHasan.status === 'pending_shura_review') {
+          const activeRound = qardHasan.shuraReviewRound || 1;
           const signedCount =
-            loan.shuraVotesCount ??
-            (loan.shuraReviews || []).filter(
+            qardHasan.shuraVotesCount ??
+            (qardHasan.shuraReviews || []).filter(
               (r) => r.decision === 'approve' && (r.round || 1) === activeRound
             ).length;
-          const requiredCount = Math.max(1, loan.shuraRequiredSignatures || 5);
+          const requiredCount = Math.max(1, qardHasan.shuraRequiredSignatures || 5);
           progressPct = Math.max(20, Math.min(75, 20 + Math.round((signedCount / requiredCount) * 55)));
           stageCaption = tOv('stageShuraReview', { signed: signedCount, total: requiredCount });
-        } else if (loan.status === 'shura_declined') {
+        } else if (qardHasan.status === 'shura_declined') {
           progressPct = 25;
           barColor = 'bg-rose-500';
           stageCaption = tOv('stageShuraReturned', {
-            reason: loan.shuraDeclineSummary?.reason || tOv('stageShuraReturnedFallback'),
+            reason: qardHasan.shuraDeclineSummary?.reason || tOv('stageShuraReturnedFallback'),
           });
-        } else if (loan.status === 'pending_manager_review') {
+        } else if (qardHasan.status === 'pending_manager_review') {
           progressPct = 35;
           stageCaption = tOv('stageManagerReview', { desk: activeDeskLabel });
-        } else if (loan.status === 'pending_vote') {
+        } else if (qardHasan.status === 'pending_vote') {
           progressPct = 60;
-          const cast = loan.totalVotesCast ?? loan.votes.length;
-          stageCaption = tOv('stageVotingOpen', { cast, total: loan.totalEligibleVoters });
-        } else if (loan.status === 'pending_accounts_decision') {
+          const cast = qardHasan.totalVotesCast ?? qardHasan.votes.length;
+          stageCaption = tOv('stageVotingOpen', { cast, total: qardHasan.totalEligibleVoters });
+        } else if (qardHasan.status === 'pending_accounts_decision') {
           progressPct = 78;
           stageCaption = tOv('stageAccountsDecision');
           barColor = 'bg-teal-600 dark:bg-teal-500';
-        } else if (loan.status === 'deferred_next_month') {
+        } else if (qardHasan.status === 'deferred_next_month') {
           progressPct = 65;
-          stageCaption = tOv('stageDeferredNextMonth', { month: loan.deferredToMonth || '—' });
+          stageCaption = tOv('stageDeferredNextMonth', { month: qardHasan.deferredToMonth || '—' });
           barColor = 'bg-amber-500';
-        } else if (loan.status === 'approved_pending_disbursement') {
+        } else if (qardHasan.status === 'approved_pending_disbursement') {
           progressPct = 85;
           stageCaption = tOv('stageAwaitingAccountsDisbursement');
           barColor = 'bg-teal-600 dark:bg-teal-500';
-        } else if (loan.status === 'active') {
+        } else if (qardHasan.status === 'active') {
           progressPct =
-            loan.amount > 0 ? Math.min(100, Math.round((loan.totalRepaid / loan.amount) * 100)) : 0;
+            qardHasan.amount > 0 ? Math.min(100, Math.round((qardHasan.totalRepaid / qardHasan.amount) * 100)) : 0;
           stageCaption = tOv('stageActiveDisbursed', {
-            repaid: formatMoney(loan.totalRepaid, ccy),
-            total: formatMoney(loan.amount, ccy),
-            remaining: formatMoney(loan.remainingBalance, ccy),
+            repaid: formatMoney(qardHasan.totalRepaid, ccy),
+            total: formatMoney(qardHasan.amount, ccy),
+            remaining: formatMoney(qardHasan.remainingBalance, ccy),
           });
           barColor = 'bg-emerald-600 dark:bg-emerald-400';
         }
 
         const stageIdx =
-          loan.status === 'pending_shura_review' ||
-          loan.status === 'shura_declined' ||
-          loan.status === 'pending_manager_review'
+          qardHasan.status === 'pending_shura_review' ||
+          qardHasan.status === 'shura_declined' ||
+          qardHasan.status === 'pending_manager_review'
             ? 0
-            : loan.status === 'pending_vote'
+            : qardHasan.status === 'pending_vote'
               ? 1
-              : loan.status === 'pending_accounts_decision' ||
-                  loan.status === 'deferred_next_month' ||
-                  loan.status === 'approved_pending_disbursement'
+              : qardHasan.status === 'pending_accounts_decision' ||
+                  qardHasan.status === 'deferred_next_month' ||
+                  qardHasan.status === 'approved_pending_disbursement'
                 ? 2
                 : 3;
         const stageLabels = [
-          t('mobile.loanStepShura'),
-          t('mobile.loanStepBallot'),
-          t('mobile.loanStepPayout'),
-          t('mobile.loanStepRepay'),
+          t('mobile.qardHasanStepShura'),
+          t('mobile.qardHasanStepBallot'),
+          t('mobile.qardHasanStepPayout'),
+          t('mobile.qardHasanStepRepay'),
         ];
 
         return (
           <section
-            aria-label={t('alerts.activeLoanRequest')}
+            aria-label={t('alerts.activeQardHasanRequest')}
             className={`${SURFACE_CLASS} p-5 space-y-4`}
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -696,35 +696,35 @@ export function OverviewView({
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
                     <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t('alerts.activeLoanRequest')}</span>
+                    <span>{t('alerts.activeQardHasanRequest')}</span>
                   </span>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
                   <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                    {loan.applicationId || loan.id}
+                    {qardHasan.applicationId || qardHasan.id}
                   </span>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-                  <StatusText status={loan.status} />
+                  <StatusText status={qardHasan.status} />
                 </div>
 
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h3 className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                    {formatMoney(loan.amount, ccy)}
+                    {formatMoney(qardHasan.amount, ccy)}
                   </h3>
                   <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {tOv('installmentsSummary', {
-                      months: loan.installmentMonths,
-                      amount: formatMoney(loan.monthlyInstallment, ccy),
+                      months: qardHasan.installmentMonths,
+                      amount: formatMoney(qardHasan.monthlyInstallment, ccy),
                     })}
                   </span>
                 </div>
 
                 <p className="text-[13px] text-slate-600 dark:text-slate-300 truncate max-w-3xl">
-                  {t('alerts.purposeLabel', { purpose: loan.purpose })}
+                  {t('alerts.purposeLabel', { purpose: qardHasan.purpose })}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {loan.status === 'pending_vote' && (
+                {qardHasan.status === 'pending_vote' && (
                   <button
                     type="button"
                     onClick={() => onNavigate('voting')}
@@ -796,11 +796,11 @@ export function OverviewView({
               if (onOpenP2pAckWindow) {
                 onOpenP2pAckWindow(focusedKey);
               } else {
-                onNavigate('monthly-contribution');
+                onNavigate('monthly-savings');
               }
             }}
-            onNavigateContributions={() => onNavigate('monthly-contribution')}
-            onNavigateLoans={() => onNavigate('qard-hasan')}
+            onNavigateSavings={() => onNavigate('monthly-savings')}
+            onNavigateQardHasans={() => onNavigate('qard-hasan')}
           />
         )}
 
@@ -877,9 +877,9 @@ export function OverviewView({
             {formatMoney(treasury.amanahHeight, ccy)}
           </div>
           <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums truncate">
-            {tOv('contributingMembersPending', {
-              count: treasury.contributingMembersCount,
-              amount: formatMoney(treasury.pendingContributionsAmount, ccy),
+            {tOv('savingMembersPending', {
+              count: treasury.savingMembersCount,
+              amount: formatMoney(treasury.pendingSavingsAmount, ccy),
             })}
           </div>
         </button>
@@ -920,7 +920,7 @@ export function OverviewView({
                 treasury.activeBorrowers.length === 1
                   ? t('kpi.borrowerSingular')
                   : t('kpi.borrowerPlural'),
-              amount: formatMoney(treasury.totalLoansDisbursed, ccy),
+              amount: formatMoney(treasury.totalQardHasansDisbursed, ccy),
             })}
           </div>
         </button>
@@ -957,7 +957,7 @@ export function OverviewView({
         <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-[#163948]">
             <div className="p-4 sm:p-5 flex flex-col justify-between gap-2.5">
               <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 font-medium">
-                <span className="truncate">{t('sheets.thisMonthContribution')}</span>
+                <span className="truncate">{t('sheets.thisMonthSaving')}</span>
                 <CalendarCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               </div>
               <div className="space-y-0.5">
@@ -966,26 +966,26 @@ export function OverviewView({
                 </div>
                 <div className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                   <span className="text-emerald-700 dark:text-[#00ED64]">
-                    {formatMoney(treasury.thisMonthContributionCollected, ccy)}
+                    {formatMoney(treasury.thisMonthSavingCollected, ccy)}
                   </span>{' '}
                   <span className="text-slate-400 dark:text-slate-500 font-normal">/</span>{' '}
-                  <span>{formatMoney(treasury.thisMonthContributionTarget, ccy)}</span>
+                  <span>{formatMoney(treasury.thisMonthSavingTarget, ccy)}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-1.5 flex-1 rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
                   <div
                     className="h-full rounded-full bg-emerald-600 dark:bg-[#00ED64] transition-all duration-300"
-                    style={{ width: `${thisMonthContribPct}%` }}
+                    style={{ width: `${thisMonthSavingPct}%` }}
                   />
                 </div>
                 <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
-                  {thisMonthContribPct}%
+                  {thisMonthSavingPct}%
                 </span>
               </div>
               <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                {contribRemaining > 0
-                  ? tOv('remainingToTarget', { amount: formatMoney(contribRemaining, ccy) })
+                {savingRemaining > 0
+                  ? tOv('remainingToTarget', { amount: formatMoney(savingRemaining, ccy) })
                   : tOv('targetMetLabel')}
               </div>
             </div>
@@ -1066,7 +1066,7 @@ export function OverviewView({
               </div>
             </div>
         </div>
-        {(deferredLoansCount > 0 || monthlyShortfall > 0) && (
+        {(deferredQardHasansCount > 0 || monthlyShortfall > 0) && (
           <div className="px-4 sm:px-5 py-2.5 border-t border-slate-100 dark:border-[#163948] bg-amber-50/55 dark:bg-amber-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-amber-800 dark:text-amber-300 font-medium">
               {monthlyShortfall > 0 && (
@@ -1074,9 +1074,9 @@ export function OverviewView({
                   {tOv('shortfallFooterNotice', { amount: formatMoney(monthlyShortfall, ccy) })}
                 </span>
               )}
-              {monthlyShortfall > 0 && deferredLoansCount > 0 && <span aria-hidden="true">·</span>}
-              {deferredLoansCount > 0 && (
-                <span>{tOv('deferredFooterNotice', { count: deferredLoansCount })}</span>
+              {monthlyShortfall > 0 && deferredQardHasansCount > 0 && <span aria-hidden="true">·</span>}
+              {deferredQardHasansCount > 0 && (
+                <span>{tOv('deferredFooterNotice', { count: deferredQardHasansCount })}</span>
               )}
             </div>
             <button
@@ -1131,9 +1131,9 @@ export function OverviewView({
                 {tOv('queueGroupQardPipeline')}
               </span>
               <div className="flex items-center gap-2 shrink-0">
-                {deferredLoansCount > 0 && (
+                {deferredQardHasansCount > 0 && (
                   <span className="text-xs font-medium text-amber-700 dark:text-amber-400 tabular-nums">
-                    {tOv('queueDeferredBadge', { count: deferredLoansCount })}
+                    {tOv('queueDeferredBadge', { count: deferredQardHasansCount })}
                   </span>
                 )}
                 <span className="font-mono text-[11px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
@@ -1300,7 +1300,7 @@ export function OverviewView({
             <div className="space-y-3">
               <div className="space-y-0.5">
                 <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                  {tOv('adminNonContribBadge')}
+                  {tOv('adminNonSavingBadge')}
                 </div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {tOv('platformOversightTitle')}
@@ -1311,7 +1311,7 @@ export function OverviewView({
                 <div className="py-2.5 flex items-center justify-between gap-2">
                   <dt className="text-slate-600 dark:text-slate-300">{tOv('monthlyRateLabel')}</dt>
                   <dd className="flex items-center gap-2.5 font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                    <span>{formatMoney(config.monthlyContributionAmount, ccy || 'BDT')}</span>
+                    <span>{formatMoney(config.monthlySavingAmount, ccy || 'BDT')}</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -1442,13 +1442,13 @@ export function OverviewView({
                 </div>
                 <span
                   className={`text-xs font-semibold whitespace-nowrap shrink-0 ${
-                    personal.dueContributionAmount > 0
+                    personal.dueSavingAmount > 0
                       ? 'text-amber-700 dark:text-amber-400'
                       : 'text-emerald-700 dark:text-emerald-400'
                   }`}
                 >
-                  {personal.dueContributionAmount > 0
-                    ? formatMoney(personal.dueContributionAmount, ccy)
+                  {personal.dueSavingAmount > 0
+                    ? formatMoney(personal.dueSavingAmount, ccy)
                     : t('mobile.duesClear')}
                 </span>
               </div>
@@ -1458,7 +1458,7 @@ export function OverviewView({
                   {t('mobile.mySavings')}
                 </div>
                 <div className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64] mt-0.5">
-                  {formatMoney(personal.totalContributed, ccy)}
+                  {formatMoney(personal.totalSaved, ccy)}
                 </div>
               </div>
 
@@ -1468,10 +1468,10 @@ export function OverviewView({
                     {tOv('approvedDepositsCount')}
                   </dt>
                   <dd className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {personal.approvedContributionsCount}
-                    {personal.pendingContributionsCount > 0 && (
+                    {personal.approvedSavingsCount}
+                    {personal.pendingSavingsCount > 0 && (
                       <span className="text-xs font-normal text-amber-700 dark:text-amber-400 ml-1.5">
-                        (+{personal.pendingContributionsCount} {tOv('pendingDepositsMine')})
+                        (+{personal.pendingSavingsCount} {tOv('pendingDepositsMine')})
                       </span>
                     )}
                   </dd>
@@ -1479,7 +1479,7 @@ export function OverviewView({
                 <div className="py-2 flex items-center justify-between gap-2">
                   <dt className="text-slate-600 dark:text-slate-400">{tOv('eligibleLimitLabel')}</dt>
                   <dd className="flex items-center gap-2 font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                    <span>{formatMoney(maxEligibleLoan, ccy)}</span>
+                    <span>{formatMoney(maxEligibleQardHasan, ccy)}</span>
                     <span
                       className={`font-sans text-xs font-medium ${
                         personal.eligibility?.eligible
@@ -1489,18 +1489,18 @@ export function OverviewView({
                     >
                       ·{' '}
                       {personal.eligibility?.eligible
-                        ? tOv('loanStatusEligible')
-                        : tOv('loanStatusIneligible')}
+                        ? tOv('qardHasanStatusEligible')
+                        : tOv('qardHasanStatusIneligible')}
                     </span>
                   </dd>
                 </div>
-                {personal.activeLoanDueAmount > 0 && (
+                {personal.activeQardHasanDueAmount > 0 && (
                   <div className="py-2 flex items-center justify-between gap-2">
                     <dt className="text-slate-600 dark:text-slate-400">
-                      {tOv('activeLoanBalanceLabel')}
+                      {tOv('activeQardHasanBalanceLabel')}
                     </dt>
                     <dd className="font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                      {formatMoney(personal.activeLoanDueAmount, ccy)}
+                      {formatMoney(personal.activeQardHasanDueAmount, ccy)}
                     </dd>
                   </div>
                 )}
@@ -1517,13 +1517,13 @@ export function OverviewView({
                     </dd>
                   </div>
                 )}
-                {personal.nextLoanDeadline && (
+                {personal.nextQardHasanDeadline && (
                   <div className="py-2 flex items-center justify-between gap-2">
                     <dt className="text-slate-600 dark:text-slate-400">
-                      {tOv('nextLoanDueLabel')}
+                      {tOv('nextQardHasanDueLabel')}
                     </dt>
                     <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">
-                      {formatShortDate(personal.nextLoanDeadline)}
+                      {formatShortDate(personal.nextQardHasanDeadline)}
                     </dd>
                   </div>
                 )}
@@ -1548,7 +1548,7 @@ export function OverviewView({
                 <div className="py-2 flex items-center justify-between gap-2">
                   <dt className="text-slate-600 dark:text-slate-400">{tOv('nextDueLabel')}</dt>
                   <dd className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">
-                    {formatShortDate(personal.nextContributionDeadline)}
+                    {formatShortDate(personal.nextSavingDeadline)}
                   </dd>
                 </div>
               </dl>
@@ -1557,10 +1557,10 @@ export function OverviewView({
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => onNavigate('monthly-contribution')}
+                onClick={() => onNavigate('monthly-savings')}
                 className="flex-1 min-h-[40px] py-2 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <span>{tOv('payContributionBtn')}</span>
+                <span>{tOv('paySavingBtn')}</span>
               </button>
               <button
                 type="button"
@@ -1609,7 +1609,7 @@ export function OverviewView({
                       ? Math.min(100, Math.round((b.totalRepaid / b.mainAmount) * 100))
                       : 0;
                   return (
-                    <div key={b.loanId} className="py-3 first:pt-0 last:pb-0 space-y-2">
+                    <div key={b.qardHasanId} className="py-3 first:pt-0 last:pb-0 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
                         <div className="min-w-0">
                           {onViewMemberProfile ? (
@@ -1632,7 +1632,7 @@ export function OverviewView({
                             </div>
                           )}
                           <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                            {b.loanId}
+                            {b.qardHasanId}
                             {b.nextDueDate
                               ? ` · ${tOv('nextDuePrefix', { date: formatShortDate(b.nextDueDate) })}`
                               : ''}
@@ -1726,7 +1726,7 @@ export function OverviewView({
           <div className="p-5 flex-1">
             {treasury.thisMonthMemberClearance.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-[#163948] rounded-xl">
-                {t('sheets.noActiveContributors')}
+                {t('sheets.noActiveSavers')}
               </div>
             ) : filteredClearance.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-[#163948] rounded-xl">
@@ -1757,7 +1757,7 @@ export function OverviewView({
                         </span>
                       )}
                       <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        {formatMoney(entry.contributedAmount, ccy)} /{' '}
+                        {formatMoney(entry.savedAmount, ccy)} /{' '}
                         {formatMoney(entry.targetAmount, ccy)}
                       </div>
                     </div>

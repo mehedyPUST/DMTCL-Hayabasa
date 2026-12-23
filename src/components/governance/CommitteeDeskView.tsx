@@ -32,14 +32,14 @@ import {
 } from 'lucide-react';
 import type {
   ActiveMemberDirectoryItem,
-  Contribution,
+  Saving,
   CoopMeeting,
   DashboardOverview,
   DecisionPoll,
   FundConfig,
   HalalProject,
   InstallmentSubmissionEntry,
-  LoanRequest,
+  QardHasanRequest,
   P2pAssignmentPaymentType,
   P2pAssignmentStatus,
   P2pMemberDuesSummary,
@@ -57,7 +57,7 @@ import {
   getDhakaCurrentYearMonth,
   round2,
 } from '../../utils/format.ts';
-import { computeTargetLoanP2pFundingSummary } from '../../utils/p2pDues.ts';
+import { computeTargetQardHasanP2pFundingSummary } from '../../utils/p2pDues.ts';
 import { formatProfileChangeEntries } from '../../utils/profileChanges.ts';
 import { getAllowedCommitteeDeskTabs } from '../../utils/navigation.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
@@ -72,12 +72,12 @@ import { HisabDeskDuesPanel, type HisabSubTab } from '../contributions/HisabDesk
 import { MonthlyPaymentOrdersView } from '../contributions/MonthlyPaymentOrdersView.tsx';
 import { MultiMemberP2pAssignModal } from '../contributions/MultiMemberP2pAssignModal.tsx';
 import { ProfileChangeDiffPreview } from '../members/ProfileChangeDiffPreview.tsx';
-import { SignedLoanDossierModal } from '../loans/SignedLoanDossierModal.tsx';
+import { SignedQardHasanDossierModal } from '../loans/SignedLoanDossierModal.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
 
 export type CommitteeDeskTab =
-  | 'contributions'
+  | 'savings'
   | 'qard-hasan'
   | 'p2p-routing'
   | 'installments'
@@ -124,8 +124,8 @@ interface CommitteeDeskViewProps {
   hasSeatedAccountsCommittee?: boolean;
   loading?: boolean;
   availableLiquidity: number;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   halalProjects: HalalProject[];
   polls: DecisionPoll[];
   meetings: CoopMeeting[];
@@ -152,8 +152,8 @@ export function CommitteeDeskView({
   hasSeatedAccountsCommittee = false,
   loading = false,
   availableLiquidity,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   halalProjects,
   polls,
   meetings,
@@ -198,12 +198,12 @@ export function CommitteeDeskView({
     requestedTab?.tab || 'p2p-routing'
   );
   const hasUserSelectedTabRef = useRef(Boolean(requestedTab));
-  const [contribSearch, setContribSearch] = useState('');
+  const [savingSearch, setSavingSearch] = useState('');
   const [modal, setModal] = useState<DeskModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
   const [priorityUpdatingId, setPriorityUpdatingId] = useState<string | null>(null);
-  const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
-  const [chequeModalLoan, setChequeModalLoan] = useState<LoanRequest | null>(null);
+  const [dossierQardHasan, setDossierQardHasan] = useState<QardHasanRequest | null>(null);
+  const [chequeModalQardHasan, setChequeModalQardHasan] = useState<QardHasanRequest | null>(null);
   const [chequeNumber, setChequeNumber] = useState('');
   const [chequeBankName, setChequeBankName] = useState('');
   const [chequeDate, setChequeDate] = useState('');
@@ -217,12 +217,12 @@ export function CommitteeDeskView({
   const ALL_DUE_OPTION = '__ALL_DUE__';
   const currentMonthKey = getDhakaCurrentYearMonth().monthKey;
   const [p2pRelevantMonth, setP2pRelevantMonth] = useState(currentMonthKey);
-  const [p2pMode, setP2pMode] = useState<'contribution' | 'installment' | 'both'>('contribution');
+  const [p2pMode, setP2pMode] = useState<'saving' | 'installment' | 'both'>('saving');
   const [p2pPayerUserId, setP2pPayerUserId] = useState('');
-  const [p2pTargetLoanId, setP2pTargetLoanId] = useState('');
-  const [p2pContribAmountMode, setP2pContribAmountMode] = useState<'full' | 'partial'>('full');
-  const [p2pContribAmount, setP2pContribAmount] = useState<string>(
-    config?.monthlyContributionAmount ? String(config.monthlyContributionAmount) : ''
+  const [p2pTargetQardHasanId, setP2pTargetQardHasanId] = useState('');
+  const [p2pSavingAmountMode, setP2pSavingAmountMode] = useState<'full' | 'partial'>('full');
+  const [p2pSavingAmount, setP2pSavingAmount] = useState<string>(
+    config?.monthlySavingAmount ? String(config.monthlySavingAmount) : ''
   );
   const [p2pBillingMonth, setP2pBillingMonth] = useState(ALL_DUE_OPTION);
   const [p2pInstallmentNumber, setP2pInstallmentNumber] = useState<string>(ALL_DUE_OPTION);
@@ -234,7 +234,7 @@ export function CommitteeDeskView({
   const [p2pTypeFilter, setP2pTypeFilter] = useState<'all' | P2pAssignmentPaymentType>('all');
   const [hisabSubTab, setHisabSubTab] = useState<HisabSubTab>('applications');
   const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [multiAssignLoanId, setMultiAssignLoanId] = useState<string | null>(null);
+  const [multiAssignQardHasanId, setMultiAssignQardHasanId] = useState<string | null>(null);
 
   const p2pAssignmentsQuery = useQuery({
     queryKey: queryKeys.dashboard.p2pAssignments(),
@@ -266,8 +266,8 @@ export function CommitteeDeskView({
   ).length;
   const eligibleP2pTargets = useMemo(() => {
     const apiTargets = p2pTargetsQuery.data?.targets ?? [];
-    const seen = new Set(apiTargets.map((tItem) => tItem.loanId));
-    const fallbackLoans = loans
+    const seen = new Set(apiTargets.map((tItem) => tItem.qardHasanId));
+    const fallbackQardHasans = qardHasans
       .filter(
         (l) =>
           !seen.has(l.id) &&
@@ -275,12 +275,12 @@ export function CommitteeDeskView({
           l.accountsDecision?.settlementChannel !== 'central_account'
       )
       .map((l) => {
-        const funding = computeTargetLoanP2pFundingSummary(
-          { contributions, loans, p2pAssignments },
+        const funding = computeTargetQardHasanP2pFundingSummary(
+          { savings, qardHasans, p2pAssignments },
           l.id
         );
         return {
-          loanId: l.id,
+          qardHasanId: l.id,
           applicationId: l.applicationId || l.id,
           borrowerId: l.borrowerId,
           borrowerName: l.borrowerName,
@@ -294,15 +294,15 @@ export function CommitteeDeskView({
           urgencyLevel: l.urgencyLevel || ('normal' as const),
           priorityScore: l.priorityScore || 0,
           isDesignatedP2p: l.accountsDecision?.settlementChannel === 'p2p',
-          fundingSource: l.accountsDecision?.fundingSource || ('monthly_contributions' as const),
+          fundingSource: l.accountsDecision?.fundingSource || ('monthly_savings' as const),
           payoutChannel: l.decryptedSensitiveNotes?.channel || ('mfs' as const),
           provider: l.decryptedSensitiveNotes?.provider || '—',
           disbursementAccount: l.decryptedSensitiveNotes?.disbursementAccount || '',
           accountMasked: l.decryptedSensitiveNotes?.disbursementAccount || '—',
         };
       });
-    return [...apiTargets, ...fallbackLoans];
-  }, [p2pTargetsQuery.data?.targets, loans, contributions, p2pAssignments]);
+    return [...apiTargets, ...fallbackQardHasans];
+  }, [p2pTargetsQuery.data?.targets, qardHasans, savings, p2pAssignments]);
 
   const activeMemberOptions: ActiveMemberDirectoryItem[] = useMemo(
     () => activeMembersQuery.data?.members ?? [],
@@ -319,22 +319,22 @@ export function CommitteeDeskView({
     [payerDuesList]
   );
 
-  const selectedTargetLoan = useMemo(
-    () => eligibleP2pTargets.find((target) => target.loanId === p2pTargetLoanId) || null,
-    [eligibleP2pTargets, p2pTargetLoanId]
+  const selectedTargetQardHasan = useMemo(
+    () => eligibleP2pTargets.find((target) => target.qardHasanId === p2pTargetQardHasanId) || null,
+    [eligibleP2pTargets, p2pTargetQardHasanId]
   );
 
   const selectedTargetRemainingAssignable = useMemo(
     () =>
-      selectedTargetLoan
+      selectedTargetQardHasan
         ? round2(
             Math.max(
               0,
-              selectedTargetLoan.remainingAssignableAmount ?? selectedTargetLoan.remainingToFund
+              selectedTargetQardHasan.remainingAssignableAmount ?? selectedTargetQardHasan.remainingToFund
             )
           )
         : 0,
-    [selectedTargetLoan]
+    [selectedTargetQardHasan]
   );
 
   const selectedPayerDues = useMemo(
@@ -342,9 +342,9 @@ export function CommitteeDeskView({
     [payerDuesById, p2pPayerUserId]
   );
 
-  const selectableContribMonths = useMemo(
+  const selectableSavingMonths = useMemo(
     () =>
-      (selectedPayerDues?.unpaidContributionMonths ?? []).filter(
+      (selectedPayerDues?.unpaidSavingMonths ?? []).filter(
         (m) => m.remainingAssignableAmount > 0
       ),
     [selectedPayerDues]
@@ -358,27 +358,27 @@ export function CommitteeDeskView({
     [selectedPayerDues]
   );
 
-  const canPayerPayContrib =
-    (selectedPayerDues?.availableContributionAssignableDue ?? 0) > 0 &&
-    selectableContribMonths.length > 0;
+  const canPayerPaySaving =
+    (selectedPayerDues?.availableSavingAssignableDue ?? 0) > 0 &&
+    selectableSavingMonths.length > 0;
   const canPayerPayKisti =
     (selectedPayerDues?.availableKistiAssignableDue ?? 0) > 0 &&
     selectableDueInstallments.length > 0;
-  const canPayerPayBoth = canPayerPayContrib && canPayerPayKisti;
+  const canPayerPayBoth = canPayerPaySaving && canPayerPayKisti;
 
-  const isConsolidatedContrib =
-    selectableContribMonths.length > 1 && p2pBillingMonth === ALL_DUE_OPTION;
+  const isConsolidatedSaving =
+    selectableSavingMonths.length > 1 && p2pBillingMonth === ALL_DUE_OPTION;
   const isConsolidatedKisti =
     selectableDueInstallments.length > 1 && p2pInstallmentNumber === ALL_DUE_OPTION;
 
-  const selectedContribMonthItem = useMemo(
+  const selectedSavingMonthItem = useMemo(
     () =>
-      isConsolidatedContrib
+      isConsolidatedSaving
         ? null
-        : selectableContribMonths.find((m) => m.billingMonth === p2pBillingMonth) ||
-          selectableContribMonths[0] ||
+        : selectableSavingMonths.find((m) => m.billingMonth === p2pBillingMonth) ||
+          selectableSavingMonths[0] ||
           null,
-    [isConsolidatedContrib, selectableContribMonths, p2pBillingMonth]
+    [isConsolidatedSaving, selectableSavingMonths, p2pBillingMonth]
   );
 
   const selectedKistiDueItem = useMemo(
@@ -393,13 +393,13 @@ export function CommitteeDeskView({
     [isConsolidatedKisti, selectableDueInstallments, p2pInstallmentNumber]
   );
 
-  const contribScopeMaxAmount = useMemo(() => {
+  const savingScopeMaxAmount = useMemo(() => {
     if (!selectedPayerDues) return 0;
-    if (isConsolidatedContrib) {
-      return round2(Math.max(0, selectedPayerDues.availableContributionAssignableDue));
+    if (isConsolidatedSaving) {
+      return round2(Math.max(0, selectedPayerDues.availableSavingAssignableDue));
     }
-    return round2(Math.max(0, selectedContribMonthItem?.remainingAssignableAmount ?? 0));
-  }, [selectedPayerDues, isConsolidatedContrib, selectedContribMonthItem]);
+    return round2(Math.max(0, selectedSavingMonthItem?.remainingAssignableAmount ?? 0));
+  }, [selectedPayerDues, isConsolidatedSaving, selectedSavingMonthItem]);
 
   const kistiScopeMaxAmount = useMemo(() => {
     if (!selectedPayerDues) return 0;
@@ -410,58 +410,58 @@ export function CommitteeDeskView({
   }, [selectedPayerDues, isConsolidatedKisti, selectedKistiDueItem]);
 
   useEffect(() => {
-    if (!p2pTargetLoanId && eligibleP2pTargets.length > 0) {
+    if (!p2pTargetQardHasanId && eligibleP2pTargets.length > 0) {
       const firstOpen =
         eligibleP2pTargets.find(
           (tItem) => (tItem.remainingAssignableAmount ?? tItem.remainingToFund) > 0
         ) || eligibleP2pTargets[0];
-      setP2pTargetLoanId(firstOpen.loanId);
+      setP2pTargetQardHasanId(firstOpen.qardHasanId);
     }
-  }, [eligibleP2pTargets, p2pTargetLoanId]);
+  }, [eligibleP2pTargets, p2pTargetQardHasanId]);
 
   useEffect(() => {
-    if (selectedTargetLoan && p2pPayerUserId === selectedTargetLoan.borrowerId) {
+    if (selectedTargetQardHasan && p2pPayerUserId === selectedTargetQardHasan.borrowerId) {
       setP2pPayerUserId('');
     }
-  }, [selectedTargetLoan, p2pPayerUserId]);
+  }, [selectedTargetQardHasan, p2pPayerUserId]);
 
   // Synchronize mode, unpaid billing month, due installment, and full defaults whenever payer or dues change
   useEffect(() => {
     if (!selectedPayerDues) return;
 
     if (p2pMode === 'both' && !canPayerPayBoth) {
-      if (canPayerPayContrib) setP2pMode('contribution');
+      if (canPayerPaySaving) setP2pMode('saving');
       else if (canPayerPayKisti) setP2pMode('installment');
-    } else if (p2pMode === 'contribution' && !canPayerPayContrib && canPayerPayKisti) {
+    } else if (p2pMode === 'saving' && !canPayerPaySaving && canPayerPayKisti) {
       setP2pMode('installment');
-    } else if (p2pMode === 'installment' && !canPayerPayKisti && canPayerPayContrib) {
-      setP2pMode('contribution');
+    } else if (p2pMode === 'installment' && !canPayerPayKisti && canPayerPaySaving) {
+      setP2pMode('saving');
     }
 
-    if (selectableContribMonths.length > 1) {
-      if (p2pContribAmountMode === 'full') {
+    if (selectableSavingMonths.length > 1) {
+      if (p2pSavingAmountMode === 'full') {
         if (p2pBillingMonth !== ALL_DUE_OPTION) {
           setP2pBillingMonth(ALL_DUE_OPTION);
         }
-        setP2pContribAmount(String(selectedPayerDues.availableContributionAssignableDue));
+        setP2pSavingAmount(String(selectedPayerDues.availableSavingAssignableDue));
       } else {
         const matched =
           p2pBillingMonth === ALL_DUE_OPTION ||
-          selectableContribMonths.some((m) => m.billingMonth === p2pBillingMonth);
+          selectableSavingMonths.some((m) => m.billingMonth === p2pBillingMonth);
         if (!matched) {
           setP2pBillingMonth(ALL_DUE_OPTION);
         }
       }
-    } else if (selectableContribMonths.length === 1) {
-      const onlyMonth = selectableContribMonths[0];
+    } else if (selectableSavingMonths.length === 1) {
+      const onlyMonth = selectableSavingMonths[0];
       if (p2pBillingMonth !== onlyMonth.billingMonth) {
         setP2pBillingMonth(onlyMonth.billingMonth);
       }
-      if (p2pContribAmountMode === 'full') {
-        setP2pContribAmount(String(onlyMonth.remainingAssignableAmount));
+      if (p2pSavingAmountMode === 'full') {
+        setP2pSavingAmount(String(onlyMonth.remainingAssignableAmount));
       }
     } else {
-      setP2pContribAmount('0');
+      setP2pSavingAmount('0');
     }
 
     if (selectableDueInstallments.length > 1) {
@@ -496,38 +496,38 @@ export function CommitteeDeskView({
     selectedPayerDues,
     p2pMode,
     canPayerPayBoth,
-    canPayerPayContrib,
+    canPayerPaySaving,
     canPayerPayKisti,
-    selectableContribMonths,
+    selectableSavingMonths,
     selectableDueInstallments,
     p2pBillingMonth,
     p2pRelevantMonth,
     p2pInstallmentNumber,
-    p2pContribAmountMode,
+    p2pSavingAmountMode,
     p2pKistiAmountMode,
   ]);
 
-  const includeContribInForm = p2pMode === 'contribution' || p2pMode === 'both';
+  const includeSavingInForm = p2pMode === 'saving' || p2pMode === 'both';
   const includeKistiInForm = p2pMode === 'installment' || p2pMode === 'both';
 
-  const plannedContribAmount = includeContribInForm
-    ? p2pContribAmountMode === 'full'
-      ? contribScopeMaxAmount
-      : round2(Number(p2pContribAmount) || 0)
+  const plannedSavingAmount = includeSavingInForm
+    ? p2pSavingAmountMode === 'full'
+      ? savingScopeMaxAmount
+      : round2(Number(p2pSavingAmount) || 0)
     : 0;
   const plannedKistiAmount = includeKistiInForm
     ? p2pKistiAmountMode === 'full'
       ? kistiScopeMaxAmount
       : round2(Number(p2pKistiAmount) || 0)
     : 0;
-  const plannedTotalAmount = round2(plannedContribAmount + plannedKistiAmount);
+  const plannedTotalAmount = round2(plannedSavingAmount + plannedKistiAmount);
 
   const p2pValidationError = useMemo(() => {
-    if (!selectedTargetLoan) return t('p2pSelectRequiredError');
+    if (!selectedTargetQardHasan) return t('p2pSelectRequiredError');
     if (selectedTargetRemainingAssignable <= 0) {
       return t('p2pTargetFullyAssignedError', {
-        name: selectedTargetLoan.borrowerName,
-        amount: formatMoney(selectedTargetLoan.amount, ccy),
+        name: selectedTargetQardHasan.borrowerName,
+        amount: formatMoney(selectedTargetQardHasan.amount, ccy),
       });
     }
     if (!p2pPayerUserId) return null;
@@ -535,25 +535,25 @@ export function CommitteeDeskView({
     if (selectedPayerDues.remainingAssignableTotalDue <= 0) {
       return t('p2pNoRemainingDueError', { name: selectedPayerDues.memberName });
     }
-    if (includeContribInForm) {
-      if (!canPayerPayContrib || (!isConsolidatedContrib && !selectedContribMonthItem)) {
-        return t('p2pNoContribDueError', { name: selectedPayerDues.memberName });
+    if (includeSavingInForm) {
+      if (!canPayerPaySaving || (!isConsolidatedSaving && !selectedSavingMonthItem)) {
+        return t('p2pNoSavingDueError', { name: selectedPayerDues.memberName });
       }
-      if (!Number.isFinite(plannedContribAmount) || plannedContribAmount <= 0) {
+      if (!Number.isFinite(plannedSavingAmount) || plannedSavingAmount <= 0) {
         return t('p2pInvalidAmountError');
       }
-      if (plannedContribAmount > contribScopeMaxAmount) {
-        return t('p2pContribExceedsCapError', {
-          cap: formatMoney(contribScopeMaxAmount, ccy),
-          month: isConsolidatedContrib
-            ? t('p2pAllUnpaidMonthsShort', { count: selectableContribMonths.length })
-            : formatBillingMonth(selectedContribMonthItem?.billingMonth || p2pRelevantMonth),
+      if (plannedSavingAmount > savingScopeMaxAmount) {
+        return t('p2pSavingExceedsCapError', {
+          cap: formatMoney(savingScopeMaxAmount, ccy),
+          month: isConsolidatedSaving
+            ? t('p2pAllUnpaidMonthsShort', { count: selectableSavingMonths.length })
+            : formatBillingMonth(selectedSavingMonthItem?.billingMonth || p2pRelevantMonth),
         });
       }
     }
     if (includeKistiInForm) {
-      if (!selectedPayerDues.hasActiveLoan) {
-        return t('p2pPayerNoActiveLoanHint');
+      if (!selectedPayerDues.hasActiveQardHasan) {
+        return t('p2pPayerNoActiveQardHasanHint');
       }
       if (!canPayerPayKisti || (!isConsolidatedKisti && !selectedKistiDueItem)) {
         return t('p2pNoKistiDueError', { name: selectedPayerDues.memberName });
@@ -580,32 +580,32 @@ export function CommitteeDeskView({
       });
     }
     if (plannedTotalAmount > selectedTargetRemainingAssignable) {
-      return t('p2pExceedsTargetLoanHardError', {
+      return t('p2pExceedsTargetQardHasanHardError', {
         planned: formatMoney(plannedTotalAmount, ccy),
         remaining: formatMoney(selectedTargetRemainingAssignable, ccy),
-        demanded: formatMoney(selectedTargetLoan.amount, ccy),
+        demanded: formatMoney(selectedTargetQardHasan.amount, ccy),
       });
     }
     return null;
   }, [
-    selectedTargetLoan,
+    selectedTargetQardHasan,
     selectedTargetRemainingAssignable,
     p2pPayerUserId,
     selectedPayerDues,
-    includeContribInForm,
+    includeSavingInForm,
     includeKistiInForm,
-    canPayerPayContrib,
+    canPayerPaySaving,
     canPayerPayKisti,
-    isConsolidatedContrib,
+    isConsolidatedSaving,
     isConsolidatedKisti,
-    selectedContribMonthItem,
+    selectedSavingMonthItem,
     selectedKistiDueItem,
-    contribScopeMaxAmount,
+    savingScopeMaxAmount,
     kistiScopeMaxAmount,
-    selectableContribMonths,
+    selectableSavingMonths,
     selectableDueInstallments,
     p2pRelevantMonth,
-    plannedContribAmount,
+    plannedSavingAmount,
     plannedKistiAmount,
     plannedTotalAmount,
     ccy,
@@ -632,11 +632,11 @@ export function CommitteeDeskView({
     }
   }, [activeRoleKey, requestedTab?.tab]);
 
-  const pendingContributions = contributions.filter(
+  const pendingSavings = savings.filter(
     (c) => c.status === 'pending' && c.settlementChannel !== 'p2p'
   );
-  const filteredPendingContributions = pendingContributions.filter((c) => {
-    const q = contribSearch.trim().toLowerCase();
+  const filteredPendingSavings = pendingSavings.filter((c) => {
+    const q = savingSearch.trim().toLowerCase();
     if (!q) return true;
     const txNo = (c.decryptedDetails?.referenceId || c.maskedReference).toLowerCase();
     return (
@@ -648,19 +648,19 @@ export function CommitteeDeskView({
     );
   });
 
-  const byPriorityDesc = (a: LoanRequest, b: LoanRequest) => {
+  const byPriorityDesc = (a: QardHasanRequest, b: QardHasanRequest) => {
     const scoreDiff = (b.priorityScore ?? 0) - (a.priorityScore ?? 0);
     if (scoreDiff !== 0) return scoreDiff;
     return String(a.requestedAt || '').localeCompare(String(b.requestedAt || ''));
   };
 
-  const shuraPendingLoans = loans
+  const shuraPendingQardHasans = qardHasans
     .filter((l) => l.status === 'pending_shura_review')
     .sort(byPriorityDesc);
-  const pendingReviewLoans = loans
+  const pendingReviewQardHasans = qardHasans
     .filter((l) => l.status === 'pending_manager_review')
     .sort(byPriorityDesc);
-  const pendingDisbursementLoans = loans
+  const pendingDisbursementQardHasans = qardHasans
     .filter(
       (l) =>
         l.status === 'pending_accounts_decision' ||
@@ -668,19 +668,19 @@ export function CommitteeDeskView({
         l.status === 'deferred_next_month'
     )
     .sort(byPriorityDesc);
-  const votingLoans = loans.filter((l) => l.status === 'pending_vote');
+  const votingQardHasans = qardHasans.filter((l) => l.status === 'pending_vote');
   const openPolls = polls.filter((p) => p.status === 'open');
   const openProjects = halalProjects.filter((p) => p.votingStatus === 'open');
-  const pendingInstallments = loans.flatMap((loan) =>
-    loan.installments.flatMap((inst) => {
+  const pendingInstallments = qardHasans.flatMap((qardHasan) =>
+    qardHasan.installments.flatMap((inst) => {
       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
       if (subs.length > 0) {
         return subs
           .filter((s) => s.status === 'pending_verification' && s.settlementChannel !== 'p2p')
-          .map((sub) => ({ loan, inst, submission: sub }));
+          .map((sub) => ({ qardHasan, inst, submission: sub }));
       }
       if (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p') {
-        return [{ loan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
+        return [{ qardHasan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
       }
       return [];
     })
@@ -696,32 +696,32 @@ export function CommitteeDeskView({
     !isAccountsMember &&
     !isShuraMember &&
     (isBankHolderMember || isSmsReceiver);
-  const shuraAcceptedThisMonthLoans = useMemo(
+  const shuraAcceptedThisMonthQardHasans = useMemo(
     () =>
-      loans
+      qardHasans
         .filter(
           (l) =>
             l.status === 'pending_accounts_decision' ||
             l.status === 'approved_pending_disbursement'
         )
         .sort(byPriorityDesc),
-    [loans]
+    [qardHasans]
   );
-  const returnedToShuraLoans = useMemo(
+  const returnedToShuraQardHasans = useMemo(
     () =>
-      shuraAcceptedThisMonthLoans.filter((l) => Boolean(l.shuraPriorityReview)),
-    [shuraAcceptedThisMonthLoans]
+      shuraAcceptedThisMonthQardHasans.filter((l) => Boolean(l.shuraPriorityReview)),
+    [shuraAcceptedThisMonthQardHasans]
   );
-  const returnableToShuraLoans = useMemo(
+  const returnableToShuraQardHasans = useMemo(
     () =>
-      shuraAcceptedThisMonthLoans.filter(
+      shuraAcceptedThisMonthQardHasans.filter(
         (l) => l.centralChequeDisbursement?.status !== 'pending_bank_entry'
       ),
-    [shuraAcceptedThisMonthLoans]
+    [shuraAcceptedThisMonthQardHasans]
   );
-  const chequePendingLoans = useMemo(
+  const chequePendingQardHasans = useMemo(
     () =>
-      loans
+      qardHasans
         .filter(
           (l) =>
             l.centralChequeDisbursement?.status === 'pending_bank_entry' &&
@@ -729,24 +729,24 @@ export function CommitteeDeskView({
               l.status === 'pending_accounts_decision')
         )
         .sort(byPriorityDesc),
-    [loans]
+    [qardHasans]
   );
-  const chequeDisbursedLoans = useMemo(
+  const chequeDisbursedQardHasans = useMemo(
     () =>
-      loans
+      qardHasans
         .filter((l) => l.centralChequeDisbursement?.status === 'disbursed')
         .sort((a, b) =>
           String(b.centralChequeDisbursement?.enteredAt || b.disbursedAt || '').localeCompare(
             String(a.centralChequeDisbursement?.enteredAt || a.disbursedAt || '')
           )
         ),
-    [loans]
+    [qardHasans]
   );
-  const thisMonthSavingsTarget = treasury?.thisMonthContributionTarget ?? 0;
+  const thisMonthSavingsTarget = treasury?.thisMonthSavingTarget ?? 0;
   const thisMonthKistiTarget = treasury?.thisMonthHasanInstallmentNeed ?? 0;
   const thisMonthCollectionGoal = Math.round((thisMonthSavingsTarget + thisMonthKistiTarget) * 100) / 100;
   const shuraAcceptedTotalDemand = Math.round(
-    shuraAcceptedThisMonthLoans.reduce((sum, l) => sum + l.amount, 0) * 100
+    shuraAcceptedThisMonthQardHasans.reduce((sum, l) => sum + l.amount, 0) * 100
   ) / 100;
   const collectionGoalOverage = Math.round(
     Math.max(0, shuraAcceptedTotalDemand - thisMonthCollectionGoal) * 100
@@ -760,19 +760,19 @@ export function CommitteeDeskView({
       : shuraAcceptedTotalDemand > 0
         ? 100
         : 0;
-  const processedCentralContributions = useMemo(
+  const processedCentralSavings = useMemo(
     () =>
-      contributions
+      savings
         .filter((c) => c.settlementChannel !== 'p2p' && c.status !== 'pending')
         .sort((a, b) =>
           String(b.reviewedAt || b.submittedAt || '').localeCompare(
             String(a.reviewedAt || a.submittedAt || '')
           )
         ),
-    [contributions]
+    [savings]
   );
-  const filteredProcessedCentralContributions = processedCentralContributions.filter((c) => {
-    const q = contribSearch.trim().toLowerCase();
+  const filteredProcessedCentralSavings = processedCentralSavings.filter((c) => {
+    const q = savingSearch.trim().toLowerCase();
     if (!q) return true;
     const txNo = (c.decryptedDetails?.referenceId || c.maskedReference).toLowerCase();
     return (
@@ -785,9 +785,9 @@ export function CommitteeDeskView({
   });
   const processedCentralInstallments = useMemo(
     () =>
-      loans
-        .flatMap((loan) =>
-          loan.installments.flatMap((inst) => {
+      qardHasans
+        .flatMap((qardHasan) =>
+          qardHasan.installments.flatMap((inst) => {
             const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
             if (subs.length > 0) {
               return subs
@@ -796,14 +796,14 @@ export function CommitteeDeskView({
                     s.settlementChannel !== 'p2p' &&
                     (s.status === 'paid' || s.status === 'rejected')
                 )
-                .map((sub) => ({ loan, inst, submission: sub }));
+                .map((sub) => ({ qardHasan, inst, submission: sub }));
             }
             if (
               inst.settlementChannel !== 'p2p' &&
               inst.status === 'paid' &&
               Boolean(inst.paidAt || inst.submittedAt)
             ) {
-              return [{ loan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
+              return [{ qardHasan, inst, submission: undefined as InstallmentSubmissionEntry | undefined }];
             }
             return [];
           })
@@ -827,20 +827,20 @@ export function CommitteeDeskView({
           );
           return dateB.localeCompare(dateA);
         }),
-    [loans]
+    [qardHasans]
   );
   const isGovernanceStaffRole =
     user.role === 'admin' || isAccountsMember || isShuraMember;
   const qardHasanActionCount =
     user.role === 'admin'
-      ? shuraPendingLoans.length +
-        pendingReviewLoans.length +
-        pendingDisbursementLoans.length +
-        votingLoans.length
+      ? shuraPendingQardHasans.length +
+        pendingReviewQardHasans.length +
+        pendingDisbursementQardHasans.length +
+        votingQardHasans.length
       : isShuraMember
-        ? shuraPendingLoans.length + pendingReviewLoans.length + votingLoans.length
+        ? shuraPendingQardHasans.length + pendingReviewQardHasans.length + votingQardHasans.length
         : isAccountsMember
-          ? pendingReviewLoans.length + pendingDisbursementLoans.length + votingLoans.length
+          ? pendingReviewQardHasans.length + pendingDisbursementQardHasans.length + votingQardHasans.length
           : 0;
   const pendingRescheduleRequests = useMemo(() => {
     const items: Array<{
@@ -860,7 +860,7 @@ export function CommitteeDeskView({
       (a, b) => Date.parse(b.request.requestedAt) - Date.parse(a.request.requestedAt)
     );
   }, [meetings, user.id, user.role]);
-  const ballotsCount = votingLoans.length + openPolls.length + openProjects.length;
+  const ballotsCount = votingQardHasans.length + openPolls.length + openProjects.length;
   const meetingsProfilesCount =
     scheduledMeetings.length +
     pendingProfileRequests.length +
@@ -873,8 +873,8 @@ export function CommitteeDeskView({
       return;
     }
     if (!isGovernanceStaffRole) {
-      if (pendingContributions.length > 0) {
-        setActiveTab('contributions');
+      if (pendingSavings.length > 0) {
+        setActiveTab('savings');
       } else if (pendingInstallments.length > 0) {
         setActiveTab('installments');
       }
@@ -887,8 +887,8 @@ export function CommitteeDeskView({
       setActiveTab('p2p-routing');
       return;
     }
-    if (canConfirmCentral && pendingContributions.length > 0) {
-      setActiveTab('contributions');
+    if (canConfirmCentral && pendingSavings.length > 0) {
+      setActiveTab('savings');
       return;
     }
     if (qardHasanActionCount > 0) {
@@ -908,8 +908,8 @@ export function CommitteeDeskView({
     isGovernanceStaffRole,
     canConfirmCentral,
     canActAsAccountsCommittee,
-    shuraPendingLoans.length,
-    pendingContributions.length,
+    shuraPendingQardHasans.length,
+    pendingSavings.length,
     qardHasanActionCount,
     pendingInstallments.length,
     ballotsCount,
@@ -941,14 +941,14 @@ export function CommitteeDeskView({
     }
   }
 
-  function confirmContributionDecision(c: Contribution, decision: 'approved' | 'rejected') {
+  function confirmSavingDecision(c: Saving, decision: 'approved' | 'rejected') {
     const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
     if (decision === 'approved') {
       setModal({
         mode: 'confirm',
         tone: 'emerald',
-        title: t('approveContribTitle', { name: c.memberName }),
-        description: t('approveContribDesc'),
+        title: t('approveSavingTitle', { name: c.memberName }),
+        description: t('approveSavingDesc'),
         details: [
           { label: t('member'), value: `${c.memberName} (${c.memberCode})` },
           { label: t('billingMonth'), value: formatBillingMonth(c.billingMonth) },
@@ -962,12 +962,12 @@ export function CommitteeDeskView({
         inputRequired: false,
         confirmLabel: t('approveCreditBtn'),
         run: async (note) => {
-          await api.reviewContribution(c.id, 'approved', note || undefined);
+          await api.reviewSaving(c.id, 'approved', note || undefined);
           setModal(null);
           await onRefresh();
           toast.success(
-            t('contribApprovedTitle'),
-            t('contribApprovedDesc', {
+            t('savingApprovedTitle'),
+            t('savingApprovedDesc', {
               amount: formatMoney(c.amount, ccy),
               name: c.memberName,
               txNo,
@@ -979,46 +979,46 @@ export function CommitteeDeskView({
       setModal({
         mode: 'confirm',
         tone: 'red',
-        title: t('denyContribTitle', { name: c.memberName }),
-        description: t('denyContribDesc'),
+        title: t('denySavingTitle', { name: c.memberName }),
+        description: t('denySavingDesc'),
         details: [
           { label: t('member'), value: `${c.memberName} (${c.memberCode})` },
           { label: t('amount'), value: formatMoney(c.amount, ccy) },
           { label: t('txNumber'), value: txNo },
         ],
         inputLabel: t('mandatoryNoteLabel'),
-        inputPlaceholder: t('denyContribNotePlaceholder'),
+        inputPlaceholder: t('denySavingNotePlaceholder'),
         inputRequired: true,
         inputMultiline: true,
         confirmLabel: t('denyNotifyBtn'),
         run: async (note) => {
-          await api.reviewContribution(c.id, 'rejected', note);
+          await api.reviewSaving(c.id, 'rejected', note);
           setModal(null);
           await onRefresh();
           toast.warning(
-            t('contribDeniedTitle'),
-            t('contribDeniedDesc', { name: c.memberName, code: c.memberCode })
+            t('savingDeniedTitle'),
+            t('savingDeniedDesc', { name: c.memberName, code: c.memberCode })
           );
         },
       });
     }
   }
 
-  function confirmInitiateLoanVote(loan: LoanRequest) {
-    const appId = loan.applicationId || loan.id;
+  function confirmInitiateQardHasanVote(qardHasan: QardHasanRequest) {
+    const appId = qardHasan.applicationId || qardHasan.id;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
       title: t('initiateVoteTitle', { id: appId }),
       description: t('initiateVoteDesc'),
       details: [
-        { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('principal'), value: formatMoney(loan.amount, ccy) },
+        { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+        { label: t('principal'), value: formatMoney(qardHasan.amount, ccy) },
         {
           label: t('repaymentPlan'),
-          value: t('repaymentPlanValue', { months: loan.installmentMonths }),
+          value: t('repaymentPlanValue', { months: qardHasan.installmentMonths }),
         },
-        { label: t('purpose'), value: loan.purpose },
+        { label: t('purpose'), value: qardHasan.purpose },
       ],
       inputLabel: t('votingWindowLabel'),
       inputPlaceholder: t('votingWindowPlaceholder'),
@@ -1027,7 +1027,7 @@ export function CommitteeDeskView({
       confirmLabel: t('openSecretBallotBtn'),
       run: async (hoursInput) => {
         const hours = Math.min(720, Math.max(1, Math.round(Number(hoursInput) || 48)));
-        await api.initiateLoanVote(loan.id, { durationHours: hours });
+        await api.initiateQardHasanVote(qardHasan.id, { durationHours: hours });
         setModal(null);
         await onRefresh();
         toast.success(
@@ -1038,66 +1038,66 @@ export function CommitteeDeskView({
     });
   }
 
-  function confirmDeclineLoanReview(loan: LoanRequest) {
-    const appId = loan.applicationId || loan.id;
+  function confirmDeclineQardHasanReview(qardHasan: QardHasanRequest) {
+    const appId = qardHasan.applicationId || qardHasan.id;
     setModal({
       mode: 'confirm',
       tone: 'red',
-      title: t('declineLoanTitle', { id: appId }),
-      description: t('declineLoanDesc'),
+      title: t('declineQardHasanTitle', { id: appId }),
+      description: t('declineQardHasanDesc'),
       details: [
-        { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('requestedAmount'), value: formatMoney(loan.amount, ccy) },
+        { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+        { label: t('requestedAmount'), value: formatMoney(qardHasan.amount, ccy) },
       ],
       inputLabel: t('reasonDecliningLabel'),
-      inputPlaceholder: t('reasonDecliningLoanPlaceholder'),
+      inputPlaceholder: t('reasonDecliningQardHasanPlaceholder'),
       inputRequired: true,
       inputMultiline: true,
       confirmLabel: t('declineRequestBtn'),
       run: async (note) => {
-        await api.adminReviewLoan(loan.id, 'reject', note);
+        await api.adminReviewQardHasan(qardHasan.id, 'reject', note);
         setModal(null);
         await onRefresh();
         toast.warning(
-          t('loanDeclinedTitle'),
-          t('loanDeclinedDesc', { id: appId, name: loan.borrowerName })
+          t('qardHasanDeclinedTitle'),
+          t('qardHasanDeclinedDesc', { id: appId, name: qardHasan.borrowerName })
         );
       },
     });
   }
 
-  function confirmShuraReview(loan: LoanRequest, decision: 'approve' | 'decline') {
-    const appId = loan.applicationId || loan.id;
-    const round = loan.shuraReviewRound || 1;
-    const signedCount = (loan.shuraReviews || []).filter(
+  function confirmShuraReview(qardHasan: QardHasanRequest, decision: 'approve' | 'decline') {
+    const appId = qardHasan.applicationId || qardHasan.id;
+    const round = qardHasan.shuraReviewRound || 1;
+    const signedCount = (qardHasan.shuraReviews || []).filter(
       (r) => r.decision === 'approve' && (r.round || 1) === round
     ).length;
-    const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
+    const requiredCount = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
     if (decision === 'approve') {
       setModal({
         mode: 'confirm',
         tone: 'emerald',
         title: t('shuraApproveTitle', { id: appId }),
         description: t('shuraApproveDesc', {
-          name: loan.borrowerName,
+          name: qardHasan.borrowerName,
           count: signedCount + 1,
           total: requiredCount,
         }),
         details: [
-          { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-          { label: t('requestedAmount'), value: formatMoney(loan.amount, ccy) },
+          { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+          { label: t('requestedAmount'), value: formatMoney(qardHasan.amount, ccy) },
           {
             label: t('shuraSignaturesLabel'),
             value: t('shuraSignaturesProgress', { count: signedCount, total: requiredCount }),
           },
-          { label: t('purpose'), value: loan.purpose },
+          { label: t('purpose'), value: qardHasan.purpose },
         ],
         inputLabel: t('shuraOptionalNoteLabel'),
         inputPlaceholder: t('shuraOptionalNotePlaceholder'),
         inputRequired: false,
         confirmLabel: t('shuraConfirmSignBtn'),
         run: async (note) => {
-          await api.shuraReviewLoan(loan.id, {
+          await api.shuraReviewQardHasan(qardHasan.id, {
             decision: 'approve',
             reason: note.trim() || undefined,
           });
@@ -1114,11 +1114,11 @@ export function CommitteeDeskView({
         mode: 'confirm',
         tone: 'red',
         title: t('shuraDeclineTitle', { id: appId }),
-        description: t('shuraDeclineDesc', { name: loan.borrowerName }),
+        description: t('shuraDeclineDesc', { name: qardHasan.borrowerName }),
         details: [
-          { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-          { label: t('requestedAmount'), value: formatMoney(loan.amount, ccy) },
-          { label: t('purpose'), value: loan.purpose },
+          { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+          { label: t('requestedAmount'), value: formatMoney(qardHasan.amount, ccy) },
+          { label: t('purpose'), value: qardHasan.purpose },
         ],
         inputLabel: t('shuraDeclineReasonLabel'),
         inputPlaceholder: t('shuraDeclineReasonPlaceholder'),
@@ -1126,7 +1126,7 @@ export function CommitteeDeskView({
         inputMultiline: true,
         confirmLabel: t('shuraConfirmDeclineBtn'),
         run: async (reason) => {
-          await api.shuraReviewLoan(loan.id, {
+          await api.shuraReviewQardHasan(qardHasan.id, {
             decision: 'decline',
             reason: reason.trim(),
           });
@@ -1141,15 +1141,15 @@ export function CommitteeDeskView({
     }
   }
 
-  async function handleUpdateLoanPriority(
-    loan: LoanRequest,
+  async function handleUpdateQardHasanPriority(
+    qardHasan: QardHasanRequest,
     urgencyLevel: 'normal' | 'high' | 'emergency'
   ) {
-    if (priorityUpdatingId === loan.id) return;
-    const appId = loan.applicationId || loan.id;
-    setPriorityUpdatingId(loan.id);
+    if (priorityUpdatingId === qardHasan.id) return;
+    const appId = qardHasan.applicationId || qardHasan.id;
+    setPriorityUpdatingId(qardHasan.id);
     try {
-      await api.updateLoanPriority(loan.id, { urgencyLevel });
+      await api.updateQardHasanPriority(qardHasan.id, { urgencyLevel });
       await onRefresh();
       toast.success(
         t('priorityUpdatedTitle'),
@@ -1169,27 +1169,27 @@ export function CommitteeDeskView({
     }
   }
 
-  function confirmDisbursement(loan: LoanRequest) {
-    const appId = loan.applicationId || loan.id;
-    const insufficient = loan.amount > availableLiquidity;
+  function confirmDisbursement(qardHasan: QardHasanRequest) {
+    const appId = qardHasan.applicationId || qardHasan.id;
+    const insufficient = qardHasan.amount > availableLiquidity;
     setModal({
       mode: 'confirm',
       tone: insufficient ? 'amber' : 'emerald',
       title: t('disburseTitle', { id: appId }),
       description: insufficient
         ? t('disburseWarnDesc', {
-            amount: formatMoney(loan.amount, ccy),
+            amount: formatMoney(qardHasan.amount, ccy),
             balance: formatMoney(availableLiquidity, ccy),
           })
-        : t('disburseOkDesc', { amount: formatMoney(loan.amount, ccy) }),
+        : t('disburseOkDesc', { amount: formatMoney(qardHasan.amount, ccy) }),
       details: [
-        { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('disbursementAmount'), value: formatMoney(loan.amount, ccy) },
+        { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+        { label: t('disbursementAmount'), value: formatMoney(qardHasan.amount, ccy) },
         { label: t('currentFundBalance'), value: formatMoney(availableLiquidity, ccy) },
         {
           label: t('payoutDestination'),
-          value: loan.decryptedSensitiveNotes
-            ? `${loan.decryptedSensitiveNotes.channel.toUpperCase()} · ${loan.decryptedSensitiveNotes.provider} (${loan.decryptedSensitiveNotes.disbursementAccount})`
+          value: qardHasan.decryptedSensitiveNotes
+            ? `${qardHasan.decryptedSensitiveNotes.channel.toUpperCase()} · ${qardHasan.decryptedSensitiveNotes.provider} (${qardHasan.decryptedSensitiveNotes.disbursementAccount})`
             : t('encryptedPayoutFallback'),
         },
       ],
@@ -1198,13 +1198,13 @@ export function CommitteeDeskView({
       inputRequired: false,
       confirmLabel: t('confirmDisburseBtn'),
       run: async (txNo) => {
-        await api.disburseLoan(loan.id, txNo ? { transactionNumber: txNo } : undefined);
+        await api.disburseQardHasan(qardHasan.id, txNo ? { transactionNumber: txNo } : undefined);
         setModal(null);
         await onRefresh();
         toast.success(
-          t('loanDisbursedTitle'),
-          t('loanDisbursedDesc', {
-            amount: formatMoney(loan.amount, ccy),
+          t('qardHasanDisbursedTitle'),
+          t('qardHasanDisbursedDesc', {
+            amount: formatMoney(qardHasan.amount, ccy),
             id: appId,
             txPart: txNo ? ` (Tx #${txNo})` : '',
           })
@@ -1225,48 +1225,48 @@ export function CommitteeDeskView({
       }),
       confirmLabel: t('batchDeferConfirmBtn'),
       run: async () => {
-        const res = await api.accountsPriorityDeferLoans();
+        const res = await api.accountsPriorityDeferQardHasans();
         setModal(null);
         await onRefresh();
         toast.warning(
           t('batchDeferredTitle'),
-          t('batchDeferredDesc', { count: res.deferredLoans.length })
+          t('batchDeferredDesc', { count: res.deferredQardHasans.length })
         );
       },
     });
   }
 
-  function confirmReactivateDeferred(loan: LoanRequest) {
-    const appId = loan.applicationId || loan.id;
+  function confirmReactivateDeferred(qardHasan: QardHasanRequest) {
+    const appId = qardHasan.applicationId || qardHasan.id;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
       title: t('reactivateDeferredTitle', { id: appId }),
-      description: t('reactivateDeferredDesc', { name: loan.borrowerName }),
+      description: t('reactivateDeferredDesc', { name: qardHasan.borrowerName }),
       confirmLabel: t('reactivateDeferredBtn'),
       run: async () => {
-        await api.accountsDecisionLoan(loan.id, { action: 'reactivate_deferred' });
+        await api.accountsDecisionQardHasan(qardHasan.id, { action: 'reactivate_deferred' });
         setModal(null);
         await onRefresh();
         toast.success(
-          t('loanReactivatedToastTitle'),
-          t('loanReactivatedToastDesc', { id: appId })
+          t('qardHasanReactivatedToastTitle'),
+          t('qardHasanReactivatedToastDesc', { id: appId })
         );
       },
     });
   }
 
-  function confirmReturnLoansToShura(targetLoans: LoanRequest[]) {
-    if (targetLoans.length === 0) return;
+  function confirmReturnQardHasansToShura(targetQardHasans: QardHasanRequest[]) {
+    if (targetQardHasans.length === 0) return;
     const targetDemand = Math.round(
-      targetLoans.reduce((sum, l) => sum + l.amount, 0) * 100
+      targetQardHasans.reduce((sum, l) => sum + l.amount, 0) * 100
     ) / 100;
     setModal({
       mode: 'confirm',
       tone: 'amber',
       title: t('returnToShuraTitle'),
       description: t('returnToShuraDesc', {
-        count: targetLoans.length,
+        count: targetQardHasans.length,
         demand: formatMoney(targetDemand, ccy),
         goal: formatMoney(thisMonthCollectionGoal, ccy),
       }),
@@ -1276,25 +1276,25 @@ export function CommitteeDeskView({
       inputMultiline: true,
       confirmLabel: t('returnToShuraConfirmBtn'),
       run: async (note) => {
-        const res = await api.accountsReturnLoansToShura({
-          loanIds: targetLoans.map((l) => l.id),
+        const res = await api.accountsReturnQardHasansToShura({
+          qardHasanIds: targetQardHasans.map((l) => l.id),
           note: note?.trim() || undefined,
         });
         setModal(null);
         await onRefresh();
         toast.warning(
           t('returnToShuraSuccessTitle'),
-          t('returnToShuraSuccessDesc', { count: res.returnedLoans.length })
+          t('returnToShuraSuccessDesc', { count: res.returnedQardHasans.length })
         );
       },
     });
   }
 
   function confirmShuraPriorityAction(
-    loan: LoanRequest,
+    qardHasan: QardHasanRequest,
     action: 'waitlist_next_month' | 'mark_central_cheque'
   ) {
-    const appId = loan.applicationId || loan.id;
+    const appId = qardHasan.applicationId || qardHasan.id;
     const isWaitlist = action === 'waitlist_next_month';
     setModal({
       mode: 'confirm',
@@ -1304,12 +1304,12 @@ export function CommitteeDeskView({
         : t('markChequeTitle', { id: appId }),
       description: isWaitlist
         ? t('waitlistNextMonthDesc', {
-            name: loan.borrowerName,
-            amount: formatMoney(loan.amount, ccy),
+            name: qardHasan.borrowerName,
+            amount: formatMoney(qardHasan.amount, ccy),
           })
         : t('markChequeDesc', {
-            name: loan.borrowerName,
-            amount: formatMoney(loan.amount, ccy),
+            name: qardHasan.borrowerName,
+            amount: formatMoney(qardHasan.amount, ccy),
           }),
       inputLabel: isWaitlist ? t('waitlistNoteLabel') : t('markChequeNoteLabel'),
       inputPlaceholder: isWaitlist
@@ -1319,7 +1319,7 @@ export function CommitteeDeskView({
       inputMultiline: true,
       confirmLabel: isWaitlist ? t('waitlistNextMonthBtn') : t('markCentralChequeBtn'),
       run: async (note) => {
-        await api.shuraPriorityActionLoan(loan.id, {
+        await api.shuraPriorityActionQardHasan(qardHasan.id, {
           action,
           note: note?.trim() || undefined,
         });
@@ -1335,16 +1335,16 @@ export function CommitteeDeskView({
     });
   }
 
-  function openChequeEntryModal(loan: LoanRequest) {
-    setChequeModalLoan(loan);
+  function openChequeEntryModal(qardHasan: QardHasanRequest) {
+    setChequeModalQardHasan(qardHasan);
     setChequeNumber('');
-    setChequeBankName(loan.decryptedSensitiveNotes?.provider || '');
+    setChequeBankName(qardHasan.decryptedSensitiveNotes?.provider || '');
     setChequeDate('');
     setChequeNotes('');
   }
 
   async function handleSubmitChequeDisbursement() {
-    if (!chequeModalLoan) return;
+    if (!chequeModalQardHasan) return;
     const cleanCheque = chequeNumber.trim();
     if (cleanCheque.length < 3) {
       toast.error(t('chequeNumberRequired'));
@@ -1352,14 +1352,14 @@ export function CommitteeDeskView({
     }
     setChequeBusy(true);
     try {
-      const appId = chequeModalLoan.applicationId || chequeModalLoan.id;
-      await api.bankChequeDisburseLoan(chequeModalLoan.id, {
+      const appId = chequeModalQardHasan.applicationId || chequeModalQardHasan.id;
+      await api.bankChequeDisburseQardHasan(chequeModalQardHasan.id, {
         chequeNumber: cleanCheque,
         bankName: chequeBankName.trim() || undefined,
         chequeDate: chequeDate.trim() || undefined,
         notes: chequeNotes.trim() || undefined,
       });
-      setChequeModalLoan(null);
+      setChequeModalQardHasan(null);
       await onRefresh();
       toast.success(
         t('chequeDisbursedTitle'),
@@ -1373,13 +1373,13 @@ export function CommitteeDeskView({
   }
 
   function confirmInstallmentDecision(
-    loan: LoanRequest,
+    qardHasan: QardHasanRequest,
     installmentNumber: number,
     decision: 'approve' | 'reject',
     submission?: InstallmentSubmissionEntry
   ) {
-    const appId = loan.applicationId || loan.id;
-    const inst = loan.installments.find((i) => i.installmentNumber === installmentNumber);
+    const appId = qardHasan.applicationId || qardHasan.id;
+    const inst = qardHasan.installments.find((i) => i.installmentNumber === installmentNumber);
     const txNo =
       submission?.decryptedReceipt?.referenceId ||
       submission?.maskedReference ||
@@ -1395,7 +1395,7 @@ export function CommitteeDeskView({
         title: t('acceptInstTitle', { num: installmentNumber, id: appId }),
         description: t('acceptInstDesc'),
         details: [
-          { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
+          { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
           { label: t('installmentAmount'), value: formatMoney(amountValue, ccy) },
           { label: t('provider'), value: providerLabel },
           { label: t('txNumber'), value: txNo },
@@ -1403,7 +1403,7 @@ export function CommitteeDeskView({
         confirmLabel: t('acceptRestoreBtn'),
         run: async () => {
           await api.verifyInstallmentRepayment(
-            loan.id,
+            qardHasan.id,
             installmentNumber,
             'approve',
             undefined,
@@ -1424,7 +1424,7 @@ export function CommitteeDeskView({
         title: t('denyInstTitle', { num: installmentNumber, id: appId }),
         description: t('denyInstDesc'),
         details: [
-          { label: t('borrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
+          { label: t('borrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
           { label: t('txNumber'), value: txNo },
         ],
         inputLabel: t('mandatoryNoteLabel'),
@@ -1434,7 +1434,7 @@ export function CommitteeDeskView({
         confirmLabel: t('denySendNoteBtn'),
         run: async (note) => {
           await api.verifyInstallmentRepayment(
-            loan.id,
+            qardHasan.id,
             installmentNumber,
             'reject',
             note,
@@ -1444,7 +1444,7 @@ export function CommitteeDeskView({
           await onRefresh();
           toast.warning(
             t('instDeniedTitle'),
-            t('instDeniedDesc', { name: loan.borrowerName, num: installmentNumber })
+            t('instDeniedDesc', { name: qardHasan.borrowerName, num: installmentNumber })
           );
         },
       });
@@ -1452,7 +1452,7 @@ export function CommitteeDeskView({
   }
 
   function confirmRevealBallot(
-    type: 'loan' | 'poll' | 'project',
+    type: 'qardHasan' | 'poll' | 'project',
     id: string,
     title: string,
     castCount: number
@@ -1468,8 +1468,8 @@ export function CommitteeDeskView({
       ],
       confirmLabel: t('stopRevealBtn'),
       run: async () => {
-        if (type === 'loan') {
-          await api.revealLoanVote(id);
+        if (type === 'qardHasan') {
+          await api.revealQardHasanVote(id);
         } else if (type === 'poll') {
           await api.revealPoll(id);
         } else {
@@ -1531,7 +1531,7 @@ export function CommitteeDeskView({
   async function handleCreateP2pAssignment(e: FormEvent) {
     e.preventDefault();
     if (!canActAsAccountsCommittee) return;
-    if (!p2pPayerUserId || !p2pTargetLoanId) {
+    if (!p2pPayerUserId || !p2pTargetQardHasanId) {
       showNotice('red', t('actionFailedTitle'), t('p2pSelectRequiredError'));
       return;
     }
@@ -1542,13 +1542,13 @@ export function CommitteeDeskView({
     setP2pSubmitting(true);
     try {
       const noteTrimmed = p2pNote.trim() || undefined;
-      const contribMonthsPayload = isConsolidatedContrib
+      const savingMonthsPayload = isConsolidatedSaving
         ? {
             consolidated: true,
-            billingMonths: selectableContribMonths.map((m) => m.billingMonth),
+            billingMonths: selectableSavingMonths.map((m) => m.billingMonth),
           }
         : {
-            billingMonth: selectedContribMonthItem?.billingMonth || undefined,
+            billingMonth: selectedSavingMonthItem?.billingMonth || undefined,
           };
       const kistiInstsPayload = isConsolidatedKisti
         ? {
@@ -1565,15 +1565,15 @@ export function CommitteeDeskView({
         await api.createP2pAssignment({
           mode: 'both',
           payerUserId: p2pPayerUserId,
-          targetLoanId: p2pTargetLoanId,
-          contributionAmount: plannedContribAmount,
-          ...(isConsolidatedContrib
+          targetQardHasanId: p2pTargetQardHasanId,
+          savingAmount: plannedSavingAmount,
+          ...(isConsolidatedSaving
             ? {
-                contributionConsolidated: true,
-                billingMonths: contribMonthsPayload.billingMonths,
+                savingConsolidated: true,
+                billingMonths: savingMonthsPayload.billingMonths,
               }
             : {
-                billingMonth: contribMonthsPayload.billingMonth,
+                billingMonth: savingMonthsPayload.billingMonth,
               }),
           installmentAmount: plannedKistiAmount,
           ...(isConsolidatedKisti
@@ -1588,13 +1588,13 @@ export function CommitteeDeskView({
           relevantMonth: p2pRelevantMonth,
           note: noteTrimmed,
         });
-      } else if (p2pMode === 'contribution') {
+      } else if (p2pMode === 'saving') {
         await api.createP2pAssignment({
-          paymentType: 'contribution',
+          paymentType: 'saving',
           payerUserId: p2pPayerUserId,
-          targetLoanId: p2pTargetLoanId,
-          assignedAmount: plannedContribAmount,
-          ...contribMonthsPayload,
+          targetQardHasanId: p2pTargetQardHasanId,
+          assignedAmount: plannedSavingAmount,
+          ...savingMonthsPayload,
           relevantMonth: p2pRelevantMonth,
           note: noteTrimmed,
         });
@@ -1602,7 +1602,7 @@ export function CommitteeDeskView({
         await api.createP2pAssignment({
           paymentType: 'installment',
           payerUserId: p2pPayerUserId,
-          targetLoanId: p2pTargetLoanId,
+          targetQardHasanId: p2pTargetQardHasanId,
           assignedAmount: plannedKistiAmount,
           ...kistiInstsPayload,
           relevantMonth: p2pRelevantMonth,
@@ -1610,7 +1610,7 @@ export function CommitteeDeskView({
         });
       }
       setP2pNote('');
-      setP2pContribAmountMode('full');
+      setP2pSavingAmountMode('full');
       setP2pKistiAmountMode('full');
       setP2pBillingMonth(ALL_DUE_OPTION);
       setP2pInstallmentNumber(ALL_DUE_OPTION);
@@ -1693,11 +1693,11 @@ export function CommitteeDeskView({
           onRefresh(),
         ]);
         toast.info(t('p2pCancelledToastTitle'), tP2pResp('reassignModalToastDesc'));
-        setP2pTargetLoanId(item.targetLoanId);
+        setP2pTargetQardHasanId(item.targetQardHasanId);
         setP2pPayerUserId('');
         setP2pBillingMonth(ALL_DUE_OPTION);
         setP2pInstallmentNumber(ALL_DUE_OPTION);
-        setP2pContribAmountMode('full');
+        setP2pSavingAmountMode('full');
         setP2pKistiAmountMode('full');
         setP2pNote(item.note || '');
         setAssignModalOpen(true);
@@ -1713,9 +1713,9 @@ export function CommitteeDeskView({
     });
   }, [p2pAssignments, p2pStatusFilter, p2pTypeFilter]);
 
-  const otherLoanApplications = useMemo(() => {
-    const eligibleIds = new Set(eligibleP2pTargets.map((target) => target.loanId));
-    return loans
+  const otherQardHasanApplications = useMemo(() => {
+    const eligibleIds = new Set(eligibleP2pTargets.map((target) => target.qardHasanId));
+    return qardHasans
       .filter(
         (l) =>
           !eligibleIds.has(l.id) &&
@@ -1727,7 +1727,7 @@ export function CommitteeDeskView({
             l.status === 'approved_pending_disbursement')
       )
       .sort(byPriorityDesc);
-  }, [loans, eligibleP2pTargets]);
+  }, [qardHasans, eligibleP2pTargets]);
 
   const tabs: Array<{
     id: CommitteeDeskTab;
@@ -1752,9 +1752,9 @@ export function CommitteeDeskView({
       hoverClass: 'hover:border-sky-400 dark:hover:border-sky-700',
     },
     {
-      id: 'contributions',
-      label: t('tabs.contributions'),
-      count: pendingContributions.length,
+      id: 'savings',
+      label: t('tabs.savings'),
+      count: pendingSavings.length,
       Icon: CreditCard,
       activeClass: 'border-emerald-500 dark:border-emerald-500/80 bg-emerald-50/85 dark:bg-emerald-950/40 shadow-xs',
       idleClass: 'amanah-card-emerald border-emerald-200/85 dark:border-emerald-800/60',
@@ -1946,7 +1946,7 @@ export function CommitteeDeskView({
       {canActAsAccountsCommittee &&
         activeTab !== 'qard-hasan' &&
         collectionGoalOverage > 0 &&
-        returnableToShuraLoans.length > 0 && (
+        returnableToShuraQardHasans.length > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/85 dark:bg-amber-950/35 text-xs text-amber-900 dark:text-amber-200">
             <div className="flex items-center gap-2 min-w-0">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
@@ -1957,7 +1957,7 @@ export function CommitteeDeskView({
             <button
               type="button"
               disabled={modalBusy}
-              onClick={() => confirmReturnLoansToShura(returnableToShuraLoans)}
+              onClick={() => confirmReturnQardHasansToShura(returnableToShuraQardHasans)}
               className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 transition-colors"
             >
               {t('returnAllToShuraBtn')}
@@ -1977,16 +1977,16 @@ export function CommitteeDeskView({
               </h3>
               <p className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {t('goalCollectedSoFar', {
-                  savings: formatMoney(treasury?.thisMonthContributionCollected ?? 0, ccy),
+                  savings: formatMoney(treasury?.thisMonthSavingCollected ?? 0, ccy),
                   kisti: formatMoney(treasury?.thisMonthHasanInstallmentCollected ?? 0, ccy),
                 })}
               </p>
             </div>
-            {returnableToShuraLoans.length > 0 && collectionGoalOverage > 0 && (
+            {returnableToShuraQardHasans.length > 0 && collectionGoalOverage > 0 && (
               <button
                 type="button"
                 disabled={modalBusy}
-                onClick={() => confirmReturnLoansToShura(returnableToShuraLoans)}
+                onClick={() => confirmReturnQardHasansToShura(returnableToShuraQardHasans)}
                 className="min-h-[38px] sm:min-h-[34px] px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors whitespace-nowrap"
               >
                 <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2028,7 +2028,7 @@ export function CommitteeDeskView({
                     : 'text-teal-700 dark:text-teal-400'
                 }`}
               >
-                {t('goalShuraAcceptedLabel', { count: shuraAcceptedThisMonthLoans.length })}
+                {t('goalShuraAcceptedLabel', { count: shuraAcceptedThisMonthQardHasans.length })}
               </div>
               <div
                 className={`mt-1 text-base sm:text-lg font-bold font-mono tabular-nums ${
@@ -2072,38 +2072,38 @@ export function CommitteeDeskView({
           <div className="space-y-0.5">
             <h3 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <HandCoins className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
-              <span>{t('chequeSectionTitle', { count: chequePendingLoans.length })}</span>
+              <span>{t('chequeSectionTitle', { count: chequePendingQardHasans.length })}</span>
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
               {t('chequeSectionSubtitle')}
             </p>
           </div>
 
-          {chequePendingLoans.length === 0 ? (
+          {chequePendingQardHasans.length === 0 ? (
             <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
               {t('chequeSectionEmpty')}
             </div>
           ) : (
             <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-              {chequePendingLoans.map((loan) => {
-                const isSelf = loan.borrowerId === user.id;
-                const chequeMeta = loan.centralChequeDisbursement;
+              {chequePendingQardHasans.map((qardHasan) => {
+                const isSelf = qardHasan.borrowerId === user.id;
+                const chequeMeta = qardHasan.centralChequeDisbursement;
                 return (
                   <div
-                    key={`cheque-pending-${loan.id}`}
+                    key={`cheque-pending-${qardHasan.id}`}
                     className="px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                   >
                     <div className="space-y-1 text-xs min-w-0">
                       <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono">{loan.applicationId || loan.id}</span>
+                        <span className="font-mono">{qardHasan.applicationId || qardHasan.id}</span>
                         <span>·</span>
-                        <span>{loan.borrowerName}</span>
+                        <span>{qardHasan.borrowerName}</span>
                         <span className="font-mono text-slate-500 dark:text-slate-400">
-                          ({loan.borrowerCode})
+                          ({qardHasan.borrowerCode})
                         </span>
                         <span>·</span>
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(loan.amount, ccy)}
+                          {formatMoney(qardHasan.amount, ccy)}
                         </span>
                       </div>
                       {chequeMeta && (
@@ -2118,7 +2118,7 @@ export function CommitteeDeskView({
                         <button
                           type="button"
                           disabled={chequeBusy}
-                          onClick={() => openChequeEntryModal(loan)}
+                          onClick={() => openChequeEntryModal(qardHasan)}
                           className="min-h-[42px] sm:min-h-0 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2136,27 +2136,27 @@ export function CommitteeDeskView({
             </div>
           )}
 
-          {chequeDisbursedLoans.length > 0 && (
+          {chequeDisbursedQardHasans.length > 0 && (
             <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {t('chequeHistoryHeading', { count: chequeDisbursedLoans.length })}
+                {t('chequeHistoryHeading', { count: chequeDisbursedQardHasans.length })}
               </h4>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {chequeDisbursedLoans.map((loan) => {
-                  const meta = loan.centralChequeDisbursement!;
+                {chequeDisbursedQardHasans.map((qardHasan) => {
+                  const meta = qardHasan.centralChequeDisbursement!;
                   return (
                     <div
-                      key={`cheque-done-${loan.id}`}
+                      key={`cheque-done-${qardHasan.id}`}
                       className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs"
                     >
                       <div className="space-y-0.5 min-w-0">
                         <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono">{loan.applicationId || loan.id}</span>
+                          <span className="font-mono">{qardHasan.applicationId || qardHasan.id}</span>
                           <span>·</span>
-                          <span>{loan.borrowerName}</span>
+                          <span>{qardHasan.borrowerName}</span>
                           <span>·</span>
                           <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                            {formatMoney(loan.amount, ccy)}
+                            {formatMoney(qardHasan.amount, ccy)}
                           </span>
                         </div>
                         <div className="text-slate-600 dark:text-slate-400 font-mono">
@@ -2167,7 +2167,7 @@ export function CommitteeDeskView({
                           })}
                         </div>
                       </div>
-                      <StatusText status={loan.status} />
+                      <StatusText status={qardHasan.status} />
                     </div>
                   );
                 })}
@@ -2179,9 +2179,9 @@ export function CommitteeDeskView({
 
       <AnimatePresence mode="wait" initial={false}>
       {/* TAB 1: Pending Monthly Contributions */}
-      {activeTab === 'contributions' && (
+      {activeTab === 'savings' && (
         <motion.section
-          key="tab-contributions"
+          key="tab-savings"
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -3 }}
@@ -2191,7 +2191,7 @@ export function CommitteeDeskView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
-                {t('pendingContribHeading', { count: pendingContributions.length })}
+                {t('pendingSavingHeading', { count: pendingSavings.length })}
               </h3>
             </div>
             <div className="relative w-full sm:w-64">
@@ -2201,9 +2201,9 @@ export function CommitteeDeskView({
               />
               <input
                 type="search"
-                value={contribSearch}
-                onChange={(e) => setContribSearch(e.target.value)}
-                placeholder={t('searchContribPlaceholder')}
+                value={savingSearch}
+                onChange={(e) => setSavingSearch(e.target.value)}
+                placeholder={t('searchSavingPlaceholder')}
                 className="w-full min-h-[44px] sm:min-h-0 pl-8 pr-3 py-1.5 text-sm sm:text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors"
               />
             </div>
@@ -2242,15 +2242,15 @@ export function CommitteeDeskView({
                 </div>
               ))}
             </div>
-          ) : filteredPendingContributions.length === 0 ? (
+          ) : filteredPendingSavings.length === 0 ? (
             <div className="p-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
-              {pendingContributions.length === 0
-                ? t('allContribProcessed')
-                : t('noContribMatch')}
+              {pendingSavings.length === 0
+                ? t('allSavingProcessed')
+                : t('noSavingMatch')}
             </div>
           ) : (
             <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredPendingContributions.map((c) => {
+              {filteredPendingSavings.map((c) => {
                 const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
                 return (
                   <div
@@ -2312,7 +2312,7 @@ export function CommitteeDeskView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmContributionDecision(c, 'approved')}
+                            onClick={() => confirmSavingDecision(c, 'approved')}
                             className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                           >
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2321,7 +2321,7 @@ export function CommitteeDeskView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmContributionDecision(c, 'rejected')}
+                            onClick={() => confirmSavingDecision(c, 'rejected')}
                             className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2343,17 +2343,17 @@ export function CommitteeDeskView({
           {isBankDeskRole && (
             <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
               <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                {t('centralContribHistoryHeading', {
-                  count: filteredProcessedCentralContributions.length,
+                {t('centralSavingHistoryHeading', {
+                  count: filteredProcessedCentralSavings.length,
                 })}
               </h4>
-              {filteredProcessedCentralContributions.length === 0 ? (
+              {filteredProcessedCentralSavings.length === 0 ? (
                 <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-center text-slate-500 dark:text-slate-400">
-                  {t('centralContribHistoryEmpty')}
+                  {t('centralSavingHistoryEmpty')}
                 </div>
               ) : (
                 <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredProcessedCentralContributions.map((c) => {
+                  {filteredProcessedCentralSavings.map((c) => {
                     const txNo = c.decryptedDetails?.referenceId || c.maskedReference;
                     return (
                       <div
@@ -2413,44 +2413,44 @@ export function CommitteeDeskView({
             <div className="space-y-1">
               <h3 className="text-base font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-                <span>{t('shuraQueueHeading', { count: shuraPendingLoans.length })}</span>
+                <span>{t('shuraQueueHeading', { count: shuraPendingQardHasans.length })}</span>
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 {t('shuraFiveSignaturesHint')}
               </p>
             </div>
 
-            {shuraPendingLoans.length === 0 ? (
+            {shuraPendingQardHasans.length === 0 ? (
               <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                 {t('shuraQueueEmpty')}
               </div>
             ) : (
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {shuraPendingLoans.map((loan) => {
-                  const round = loan.shuraReviewRound || 1;
-                  const approvals = (loan.shuraReviews || []).filter(
+                {shuraPendingQardHasans.map((qardHasan) => {
+                  const round = qardHasan.shuraReviewRound || 1;
+                  const approvals = (qardHasan.shuraReviews || []).filter(
                     (r) => r.decision === 'approve' && (r.round || 1) === round
                   );
-                  const votesCastCount = loan.shuraVotesCount ?? approvals.length;
-                  const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
+                  const votesCastCount = qardHasan.shuraVotesCount ?? approvals.length;
+                  const requiredCount = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
                   const alreadySigned =
-                    Boolean(loan.hasCurrentUserShuraReviewed) ||
-                    (loan.shuraReviews || []).some(
+                    Boolean(qardHasan.hasCurrentUserShuraReviewed) ||
+                    (qardHasan.shuraReviews || []).some(
                       (r) => (r.isSelf || r.memberId === user.id) && (r.round || 1) === round
                     );
-                  const isSelfBorrower = loan.borrowerId === user.id && user.role !== 'admin';
-                  const urgency = loan.urgencyLevel || 'normal';
+                  const isSelfBorrower = qardHasan.borrowerId === user.id && user.role !== 'admin';
+                  const urgency = qardHasan.urgencyLevel || 'normal';
                   return (
                     <div
-                      key={loan.id}
+                      key={qardHasan.id}
                       className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-amber-50/25 dark:bg-amber-950/10"
                     >
                       <div className="space-y-1.5 text-xs min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                            {loan.applicationId || loan.id}
+                            {qardHasan.applicationId || qardHasan.id}
                           </span>
-                          <StatusText status={loan.status} />
+                          <StatusText status={qardHasan.status} />
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-semibold ${
                               urgency === 'emergency'
@@ -2474,23 +2474,23 @@ export function CommitteeDeskView({
                           {onViewMemberProfile ? (
                             <button
                               type="button"
-                              onClick={() => onViewMemberProfile(loan.borrowerId)}
+                              onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                               className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
                             >
-                              {loan.borrowerName}
+                              {qardHasan.borrowerName}
                             </button>
                           ) : (
-                            loan.borrowerName
+                            qardHasan.borrowerName
                           )}{' '}
-                          ({loan.borrowerCode}) ·{' '}
-                          <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>{' '}
-                          {t('monthsInline', { months: loan.installmentMonths })}
+                          ({qardHasan.borrowerCode}) ·{' '}
+                          <span className="font-mono">{formatMoney(qardHasan.amount, ccy)}</span>{' '}
+                          {t('monthsInline', { months: qardHasan.installmentMonths })}
                         </div>
-                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{loan.purpose}</p>
-                        {loan.appealNote && (
+                        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{qardHasan.purpose}</p>
+                        {qardHasan.appealNote && (
                           <p className="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-100/70 dark:bg-amber-950/45 border border-amber-200/80 dark:border-amber-800/60 rounded-lg px-2.5 py-1.5 leading-relaxed">
                             <strong className="font-semibold">Appeal Note (Round {round}):</strong>{' '}
-                            “{loan.appealNote}”
+                            “{qardHasan.appealNote}”
                           </p>
                         )}
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
@@ -2511,11 +2511,11 @@ export function CommitteeDeskView({
                             <span>{t('priorityControlLabel')}:</span>
                             <select
                               aria-label={t('priorityControlLabel')}
-                              disabled={priorityUpdatingId === loan.id}
+                              disabled={priorityUpdatingId === qardHasan.id}
                               value={urgency}
                               onChange={(e) =>
-                                void handleUpdateLoanPriority(
-                                  loan,
+                                void handleUpdateQardHasanPriority(
+                                  qardHasan,
                                   e.target.value as 'normal' | 'high' | 'emergency'
                                 )
                               }
@@ -2529,7 +2529,7 @@ export function CommitteeDeskView({
                         )}
                         <button
                           type="button"
-                          onClick={() => setDossierLoan(loan)}
+                          onClick={() => setDossierQardHasan(qardHasan)}
                           className="min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <FileText className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
@@ -2551,7 +2551,7 @@ export function CommitteeDeskView({
                               <button
                                 type="button"
                                 disabled={modalBusy}
-                                onClick={() => confirmShuraReview(loan, 'approve')}
+                                onClick={() => confirmShuraReview(qardHasan, 'approve')}
                                 className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 shadow-sm shadow-emerald-600/20 transition-colors"
                               >
                                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2560,7 +2560,7 @@ export function CommitteeDeskView({
                               <button
                                 type="button"
                                 disabled={modalBusy}
-                                onClick={() => confirmShuraReview(loan, 'decline')}
+                                onClick={() => confirmShuraReview(qardHasan, 'decline')}
                                 className="min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                               >
                                 <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2585,60 +2585,60 @@ export function CommitteeDeskView({
           <section className="amanah-card-sky border border-sky-200/85 dark:border-sky-800/60 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {t('stage1Heading', { count: pendingReviewLoans.length })}
+                {t('stage1Heading', { count: pendingReviewQardHasans.length })}
               </h3>
             </div>
 
-            {pendingReviewLoans.length === 0 ? (
+            {pendingReviewQardHasans.length === 0 ? (
               <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                 {t('stage1Empty')}
               </div>
             ) : (
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {pendingReviewLoans.map((loan) => (
+                {pendingReviewQardHasans.map((qardHasan) => (
                   <div
-                    key={loan.id}
+                    key={qardHasan.id}
                     className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-1 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                          {loan.applicationId || loan.id}
+                          {qardHasan.applicationId || qardHasan.id}
                         </span>
-                        <StatusText status={loan.status} />
+                        <StatusText status={qardHasan.status} />
                       </div>
                       <div className="font-semibold text-slate-900 dark:text-white text-sm">
                         {onViewMemberProfile ? (
                           <button
                             type="button"
-                            onClick={() => onViewMemberProfile(loan.borrowerId)}
+                            onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                             className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
                           >
-                            {loan.borrowerName}
+                            {qardHasan.borrowerName}
                           </button>
                         ) : (
-                          loan.borrowerName
+                          qardHasan.borrowerName
                         )}{' '}
-                        ({loan.borrowerCode}) ·{' '}
-                        <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>{' '}
-                        {t('monthsInline', { months: loan.installmentMonths })}
+                        ({qardHasan.borrowerCode}) ·{' '}
+                        <span className="font-mono">{formatMoney(qardHasan.amount, ccy)}</span>{' '}
+                        {t('monthsInline', { months: qardHasan.installmentMonths })}
                       </div>
-                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{loan.purpose}</p>
-                      {loan.decryptedSensitiveNotes && (
+                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{qardHasan.purpose}</p>
+                      {qardHasan.decryptedSensitiveNotes && (
                         <div className="font-mono text-slate-500 dark:text-slate-400">
                           {t('payoutPrefix', {
-                            details: `${loan.decryptedSensitiveNotes.channel.toUpperCase()} · ${loan.decryptedSensitiveNotes.provider} · ${loan.decryptedSensitiveNotes.disbursementAccount}`,
+                            details: `${qardHasan.decryptedSensitiveNotes.channel.toUpperCase()} · ${qardHasan.decryptedSensitiveNotes.provider} · ${qardHasan.decryptedSensitiveNotes.disbursementAccount}`,
                           })}
                         </div>
                       )}
                     </div>
                     <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
-                      {user.role === 'admin' || loan.borrowerId !== user.id ? (
+                      {user.role === 'admin' || qardHasan.borrowerId !== user.id ? (
                         <>
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmInitiateLoanVote(loan)}
+                            onClick={() => confirmInitiateQardHasanVote(qardHasan)}
                             className="min-h-[44px] sm:min-h-0 justify-center px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                           >
                             <Vote className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2647,7 +2647,7 @@ export function CommitteeDeskView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmDeclineLoanReview(loan)}
+                            onClick={() => confirmDeclineQardHasanReview(qardHasan)}
                             className="min-h-[44px] sm:min-h-0 justify-center px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 hover:bg-rose-600 hover:text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
                           >
                             {t('decline')}
@@ -2668,42 +2668,42 @@ export function CommitteeDeskView({
           <section className="amanah-card-teal backdrop-blur-xl border border-teal-200/85 dark:border-teal-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {t('stage2Heading', { count: votingLoans.length })}
+                {t('stage2Heading', { count: votingQardHasans.length })}
               </h3>
             </div>
 
-            {votingLoans.length === 0 ? (
+            {votingQardHasans.length === 0 ? (
               <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                 {t('stage2Empty')}
               </div>
             ) : (
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {votingLoans.map((loan) => (
+                {votingQardHasans.map((qardHasan) => (
                   <div
-                    key={loan.id}
+                    key={qardHasan.id}
                     className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
-                        {loan.applicationId || loan.id} ·{' '}
+                        {qardHasan.applicationId || qardHasan.id} ·{' '}
                         {onViewMemberProfile ? (
                           <button
                             type="button"
-                            onClick={() => onViewMemberProfile(loan.borrowerId)}
+                            onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                             className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
                           >
-                            {loan.borrowerName}
+                            {qardHasan.borrowerName}
                           </button>
                         ) : (
-                          loan.borrowerName
+                          qardHasan.borrowerName
                         )}{' '}
-                        ({loan.borrowerCode}) ·{' '}
-                        <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
+                        ({qardHasan.borrowerCode}) ·{' '}
+                        <span className="font-mono">{formatMoney(qardHasan.amount, ccy)}</span>
                       </div>
                       <div className="text-slate-500 dark:text-slate-400 font-mono">
-                        {t('pollOngoingLoanCount', {
-                          cast: loan.totalVotesCast ?? loan.votes.length,
-                          eligible: loan.totalEligibleVoters,
+                        {t('pollOngoingQardHasanCount', {
+                          cast: qardHasan.totalVotesCast ?? qardHasan.votes.length,
+                          eligible: qardHasan.totalEligibleVoters,
                         })}
                       </div>
                     </div>
@@ -2712,13 +2712,13 @@ export function CommitteeDeskView({
                       disabled={modalBusy}
                       onClick={() =>
                         confirmRevealBallot(
-                          'loan',
-                          loan.id,
+                          'qardHasan',
+                          qardHasan.id,
                           t('qardHasanBallotTitle', {
-                            id: loan.applicationId || loan.id,
-                            name: loan.borrowerName,
+                            id: qardHasan.applicationId || qardHasan.id,
+                            name: qardHasan.borrowerName,
                           }),
-                          loan.totalVotesCast ?? loan.votes.length
+                          qardHasan.totalVotesCast ?? qardHasan.votes.length
                         )
                       }
                       className="min-h-[44px] sm:min-h-0 w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
@@ -2733,38 +2733,38 @@ export function CommitteeDeskView({
           </section>
 
       {/* Shura Desk: Applications Returned by Accounts for Priority Re-Order */}
-          {isShuraMember && returnedToShuraLoans.length > 0 && (
+          {isShuraMember && returnedToShuraQardHasans.length > 0 && (
             <section className="amanah-card-amber border border-amber-300/90 dark:border-amber-700/70 backdrop-blur-xl ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
               <div className="space-y-1">
                 <h3 className="text-base font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{t('returnedByAccountsHeading', { count: returnedToShuraLoans.length })}</span>
+                  <span>{t('returnedByAccountsHeading', { count: returnedToShuraQardHasans.length })}</span>
                 </h3>
                 <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
                   {t('returnedByAccountsDesc')}
                 </p>
               </div>
               <div className="-mx-4 sm:-mx-5 border-t border-amber-200/70 dark:border-amber-800/60 divide-y divide-amber-200/60 dark:divide-amber-800/50">
-                {returnedToShuraLoans.map((loan) => {
-                  const isSelf = loan.borrowerId === user.id;
+                {returnedToShuraQardHasans.map((qardHasan) => {
+                  const isSelf = qardHasan.borrowerId === user.id;
                   return (
                     <div
-                      key={`returned-shura-${loan.id}`}
+                      key={`returned-shura-${qardHasan.id}`}
                       className="px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                          <span className="font-mono">{loan.applicationId || loan.id}</span>
+                          <span className="font-mono">{qardHasan.applicationId || qardHasan.id}</span>
                           <span>·</span>
-                          <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                          <span>{qardHasan.borrowerName} ({qardHasan.borrowerCode})</span>
                           <span>·</span>
                           <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                            {formatMoney(loan.amount, ccy)}
+                            {formatMoney(qardHasan.amount, ccy)}
                           </span>
                         </div>
-                        {loan.shuraPriorityReview?.reason && (
+                        {qardHasan.shuraPriorityReview?.reason && (
                           <div className="text-amber-900 dark:text-amber-200">
-                            {loan.shuraPriorityReview.reason}
+                            {qardHasan.shuraPriorityReview.reason}
                           </div>
                         )}
                       </div>
@@ -2773,7 +2773,7 @@ export function CommitteeDeskView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmShuraPriorityAction(loan, 'waitlist_next_month')}
+                            onClick={() => confirmShuraPriorityAction(qardHasan, 'waitlist_next_month')}
                             className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-semibold cursor-pointer disabled:opacity-50"
                           >
                             {t('waitlistNextMonthBtn')}
@@ -2781,7 +2781,7 @@ export function CommitteeDeskView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmShuraPriorityAction(loan, 'mark_central_cheque')}
+                            onClick={() => confirmShuraPriorityAction(qardHasan, 'mark_central_cheque')}
                             className="min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                           >
                             {t('markCentralChequeBtn')}
@@ -2799,7 +2799,7 @@ export function CommitteeDeskView({
           <section className="amanah-card-emerald backdrop-blur-xl border border-emerald-200/85 dark:border-emerald-800/60 ring-1 ring-inset ring-white/75 dark:ring-white/5 rounded-2xl p-4 sm:p-5 space-y-4 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)] dark:shadow-[0_10px_30px_-14px_rgba(0,0,0,0.45)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                {t('stage3Heading', { count: pendingDisbursementLoans.length })}
+                {t('stage3Heading', { count: pendingDisbursementQardHasans.length })}
               </h3>
               {canActAsAccountsCommittee && (treasury?.monthlyLiquidityPlan?.shortfallAmount ?? 0) > 0 && (
                 <button
@@ -2818,7 +2818,7 @@ export function CommitteeDeskView({
                 {treasury?.fundSources && (
                   <p>
                     {t('poolBreakdownRow', {
-                      savings: formatMoney(treasury.fundSources.monthlyContributionsAvailable, ccy),
+                      savings: formatMoney(treasury.fundSources.monthlySavingsAvailable, ccy),
                       refunds: formatMoney(treasury.fundSources.installmentRefundsAvailable, ccy),
                       central: formatMoney(treasury.fundSources.centralAccountCashBalance, ccy),
                       p2p: formatMoney(treasury.fundSources.p2pDirectSettledTotal, ccy),
@@ -2838,30 +2838,30 @@ export function CommitteeDeskView({
               </div>
             )}
 
-            {pendingDisbursementLoans.length === 0 ? (
+            {pendingDisbursementQardHasans.length === 0 ? (
               <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
                 {t('stage3Empty')}
               </div>
             ) : (
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {pendingDisbursementLoans.map((loan) => {
-                  const shortLiquidity = loan.amount > availableLiquidity;
-                  const isDeferred = loan.status === 'deferred_next_month';
-                  const urgency = loan.urgencyLevel || 'normal';
+                {pendingDisbursementQardHasans.map((qardHasan) => {
+                  const shortLiquidity = qardHasan.amount > availableLiquidity;
+                  const isDeferred = qardHasan.status === 'deferred_next_month';
+                  const urgency = qardHasan.urgencyLevel || 'normal';
                   const canAdjustPriority =
                     (isShuraMember || user.role === 'admin') &&
-                    (user.role === 'admin' || loan.borrowerId !== user.id);
+                    (user.role === 'admin' || qardHasan.borrowerId !== user.id);
                   return (
                     <div
-                      key={loan.id}
+                      key={qardHasan.id}
                       className="px-4 py-4 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-emerald-50/30 dark:bg-emerald-950/10"
                     >
                       <div className="space-y-1 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                            {loan.applicationId || loan.id}
+                            {qardHasan.applicationId || qardHasan.id}
                           </span>
-                          <StatusText status={loan.status} />
+                          <StatusText status={qardHasan.status} />
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-semibold ${
                               urgency === 'emergency'
@@ -2877,19 +2877,19 @@ export function CommitteeDeskView({
                           {isDeferred && (
                             <span className="font-mono text-amber-700 dark:text-amber-400 font-medium">
                               {t('deferredToMonthBadge', {
-                                month: loan.deferredToMonth
-                                  ? formatBillingMonth(loan.deferredToMonth)
+                                month: qardHasan.deferredToMonth
+                                  ? formatBillingMonth(qardHasan.deferredToMonth)
                                   : t('nextMonthFallback'),
                               })}
                             </span>
                           )}
-                          {loan.shuraPriorityReview && (
+                          {qardHasan.shuraPriorityReview && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-semibold">
                               <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                               <span>{t('returnedToShuraBadge')}</span>
                             </span>
                           )}
-                          {loan.centralChequeDisbursement?.status === 'pending_bank_entry' && (
+                          {qardHasan.centralChequeDisbursement?.status === 'pending_bank_entry' && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-[11px] font-semibold">
                               <span>{t('markedCentralChequeBadge')}</span>
                             </span>
@@ -2905,41 +2905,41 @@ export function CommitteeDeskView({
                           {onViewMemberProfile ? (
                             <button
                               type="button"
-                              onClick={() => onViewMemberProfile(loan.borrowerId)}
+                              onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                               className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
                             >
-                              {loan.borrowerName}
+                              {qardHasan.borrowerName}
                             </button>
                           ) : (
-                            loan.borrowerName
+                            qardHasan.borrowerName
                           )}{' '}
-                          ({loan.borrowerCode}) ·{' '}
-                          <span className="font-mono tabular-nums">{formatMoney(loan.amount, ccy)}</span>
+                          ({qardHasan.borrowerCode}) ·{' '}
+                          <span className="font-mono tabular-nums">{formatMoney(qardHasan.amount, ccy)}</span>
                         </div>
-                        {loan.decryptedSensitiveNotes && (
+                        {qardHasan.decryptedSensitiveNotes && (
                           <div className="font-mono text-slate-600 dark:text-slate-400">
                             {t('payoutPrefix', {
-                              details: `${loan.decryptedSensitiveNotes.channel.toUpperCase()} · ${loan.decryptedSensitiveNotes.provider} · ${loan.decryptedSensitiveNotes.disbursementAccount}`,
+                              details: `${qardHasan.decryptedSensitiveNotes.channel.toUpperCase()} · ${qardHasan.decryptedSensitiveNotes.provider} · ${qardHasan.decryptedSensitiveNotes.disbursementAccount}`,
                             })}
                           </div>
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
-                      {isShuraMember && !isDeferred && loan.borrowerId !== user.id && (
+                      {isShuraMember && !isDeferred && qardHasan.borrowerId !== user.id && (
                         <>
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmShuraPriorityAction(loan, 'waitlist_next_month')}
+                            onClick={() => confirmShuraPriorityAction(qardHasan, 'waitlist_next_month')}
                             className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium cursor-pointer disabled:opacity-50"
                           >
                             {t('waitlistNextMonthBtn')}
                           </button>
-                          {loan.centralChequeDisbursement?.status !== 'pending_bank_entry' && (
+                          {qardHasan.centralChequeDisbursement?.status !== 'pending_bank_entry' && (
                             <button
                               type="button"
                               disabled={modalBusy}
-                              onClick={() => confirmShuraPriorityAction(loan, 'mark_central_cheque')}
+                              onClick={() => confirmShuraPriorityAction(qardHasan, 'mark_central_cheque')}
                               className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-teal-300 dark:border-teal-700 bg-teal-50/70 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 hover:bg-teal-100 text-xs font-medium cursor-pointer disabled:opacity-50"
                             >
                               {t('markCentralChequeBtn')}
@@ -2949,11 +2949,11 @@ export function CommitteeDeskView({
                       )}
                       {canActAsAccountsCommittee &&
                         !isDeferred &&
-                        loan.centralChequeDisbursement?.status !== 'pending_bank_entry' && (
+                        qardHasan.centralChequeDisbursement?.status !== 'pending_bank_entry' && (
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmReturnLoansToShura([loan])}
+                            onClick={() => confirmReturnQardHasansToShura([qardHasan])}
                             className="min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium cursor-pointer disabled:opacity-50"
                           >
                             {t('returnOneToShuraBtn')}
@@ -2964,11 +2964,11 @@ export function CommitteeDeskView({
                           <span>{t('priorityControlLabel')}:</span>
                           <select
                             aria-label={t('priorityControlLabel')}
-                            disabled={priorityUpdatingId === loan.id}
+                            disabled={priorityUpdatingId === qardHasan.id}
                             value={urgency}
                             onChange={(e) =>
-                              void handleUpdateLoanPriority(
-                                loan,
+                              void handleUpdateQardHasanPriority(
+                                qardHasan,
                                 e.target.value as 'normal' | 'high' | 'emergency'
                               )
                             }
@@ -2984,7 +2984,7 @@ export function CommitteeDeskView({
                         <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
                           {t('accountsCommitteeOnlyNote')}
                         </span>
-                      ) : user.role !== 'admin' && loan.borrowerId === user.id ? (
+                      ) : user.role !== 'admin' && qardHasan.borrowerId === user.id ? (
                         <span className="text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 shrink-0">
                           {t('selfSubmittedPayoutNote')}
                         </span>
@@ -2992,20 +2992,20 @@ export function CommitteeDeskView({
                         <button
                           type="button"
                           disabled={modalBusy}
-                          onClick={() => confirmReactivateDeferred(loan)}
+                          onClick={() => confirmReactivateDeferred(qardHasan)}
                           className="min-h-[44px] sm:min-h-0 w-full lg:w-auto justify-center px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
                         >
                           <span>{t('reactivateDeferredBtn')}</span>
                         </button>
                       ) : (
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full lg:w-auto">
-                          {loan.accountsDecision?.settlementChannel !== 'central_account' && (
+                          {qardHasan.accountsDecision?.settlementChannel !== 'central_account' && (
                             <button
                               type="button"
                               disabled={modalBusy}
                               onClick={() => {
                                 hasUserSelectedTabRef.current = true;
-                                setP2pTargetLoanId(loan.id);
+                                setP2pTargetQardHasanId(qardHasan.id);
                                 setActiveTab('p2p-routing');
                                 onTabChange?.('p2p-routing');
                               }}
@@ -3018,7 +3018,7 @@ export function CommitteeDeskView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmDisbursement(loan)}
+                            onClick={() => confirmDisbursement(qardHasan)}
                             className="min-h-[44px] sm:min-h-0 justify-center px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 shadow-sm shadow-emerald-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
                           >
                             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3058,7 +3058,7 @@ export function CommitteeDeskView({
             duesError={p2pPayerDuesQuery.isError}
             onRetryDues={() => void p2pPayerDuesQuery.refetch()}
             eligibleTargets={eligibleP2pTargets}
-            otherLoanApplications={otherLoanApplications}
+            otherQardHasanApplications={otherQardHasanApplications}
             assignments={p2pAssignments}
             canActAsAccountsCommittee={canActAsAccountsCommittee}
             modalBusy={modalBusy}
@@ -3071,15 +3071,15 @@ export function CommitteeDeskView({
                     target.borrowerId !== memberId &&
                     (target.remainingAssignableAmount ?? target.remainingToFund) > 0
                 ) || eligibleP2pTargets.find((target) => target.borrowerId !== memberId);
-              if (firstOpen) setP2pTargetLoanId(firstOpen.loanId);
+              if (firstOpen) setP2pTargetQardHasanId(firstOpen.qardHasanId);
               setP2pBillingMonth(ALL_DUE_OPTION);
               setP2pInstallmentNumber(ALL_DUE_OPTION);
-              setP2pContribAmountMode('full');
+              setP2pSavingAmountMode('full');
               setP2pKistiAmountMode('full');
               setAssignModalOpen(true);
             }}
-            onAssignForLoan={(loanId) => {
-              setMultiAssignLoanId(loanId);
+            onAssignForQardHasan={(qardHasanId) => {
+              setMultiAssignQardHasanId(qardHasanId);
             }}
             onCancelAssignment={confirmCancelP2pAssignment}
             onReassignAssignment={confirmReassignP2pAssignment}
@@ -3116,7 +3116,7 @@ export function CommitteeDeskView({
                       className="min-h-[36px] sm:min-h-[32px] px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                     >
                       <option value="all">{t('p2pFilterAllTypes')}</option>
-                      <option value="contribution">{t('p2pTypeContribution')}</option>
+                      <option value="saving">{t('p2pTypeSaving')}</option>
                       <option value="installment">{t('p2pTypeInstallment')}</option>
                     </select>
                     <select
@@ -3174,13 +3174,13 @@ export function CommitteeDeskView({
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span
                                 className={`font-medium ${
-                                  item.paymentType === 'contribution'
+                                  item.paymentType === 'saving'
                                     ? 'text-emerald-700 dark:text-emerald-400'
                                     : 'text-teal-700 dark:text-teal-400'
                                 }`}
                               >
-                                {item.paymentType === 'contribution'
-                                  ? t('p2pTypeContribution')
+                                {item.paymentType === 'saving'
+                                  ? t('p2pTypeSaving')
                                   : t('p2pTypeInstallment')}
                               </span>
                               <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
@@ -3250,7 +3250,7 @@ export function CommitteeDeskView({
                             </div>
 
                             <div className="font-mono text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span>{item.targetApplicationId || item.targetLoanId}</span>
+                              <span>{item.targetApplicationId || item.targetQardHasanId}</span>
                               {item.billingMonths && item.billingMonths.length > 1 ? (
                                 <span>
                                   · {item.billingMonths.map((bm) => formatBillingMonth(bm)).join(', ')}
@@ -3458,20 +3458,20 @@ export function CommitteeDeskView({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-8">
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      {t('p2pTargetLoanLabel')}
+                      {t('p2pTargetQardHasanLabel')}
                     </label>
                     <select
                       required
-                      value={p2pTargetLoanId}
-                      onChange={(e) => setP2pTargetLoanId(e.target.value)}
+                      value={p2pTargetQardHasanId}
+                      onChange={(e) => setP2pTargetQardHasanId(e.target.value)}
                       className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
                     >
                       <option value="">{t('p2pSelectTargetPlaceholder')}</option>
                       {eligibleP2pTargets.map((target) => {
                         const rem = target.remainingAssignableAmount ?? target.remainingToFund;
                         return (
-                          <option key={target.loanId} value={target.loanId} disabled={rem <= 0}>
-                            {target.borrowerName} ({target.borrowerCode}) · {target.applicationId || target.loanId} ·{' '}
+                          <option key={target.qardHasanId} value={target.qardHasanId} disabled={rem <= 0}>
+                            {target.borrowerName} ({target.borrowerCode}) · {target.applicationId || target.qardHasanId} ·{' '}
                             {rem <= 0
                               ? t('p2pTargetFullyAssignedBadge')
                               : t('p2pRemainingInline', {
@@ -3504,38 +3504,38 @@ export function CommitteeDeskView({
                   </div>
                 </div>
 
-                {selectedTargetLoan && (
+                {selectedTargetQardHasan && (
                   <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1">
                     <div className="font-semibold text-slate-900 dark:text-white flex items-center justify-between gap-2">
                       <span>
-                        {selectedTargetLoan.borrowerName} ({selectedTargetLoan.borrowerCode}) ·{' '}
+                        {selectedTargetQardHasan.borrowerName} ({selectedTargetQardHasan.borrowerCode}) ·{' '}
                         <span className="font-mono text-sky-700 dark:text-sky-400">
-                          {selectedTargetLoan.applicationId || selectedTargetLoan.loanId}
+                          {selectedTargetQardHasan.applicationId || selectedTargetQardHasan.qardHasanId}
                         </span>
                       </span>
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
                         {formatMoney(selectedTargetRemainingAssignable, ccy)} /{' '}
-                        {formatMoney(selectedTargetLoan.amount, ccy)}
+                        {formatMoney(selectedTargetQardHasan.amount, ccy)}
                       </span>
                     </div>
                     <div className="font-mono text-slate-600 dark:text-slate-400">
-                      {selectedTargetLoan.payoutChannel.toUpperCase()} · {selectedTargetLoan.provider} ·{' '}
-                      {selectedTargetLoan.disbursementAccount || selectedTargetLoan.accountMasked}
+                      {selectedTargetQardHasan.payoutChannel.toUpperCase()} · {selectedTargetQardHasan.provider} ·{' '}
+                      {selectedTargetQardHasan.disbursementAccount || selectedTargetQardHasan.accountMasked}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono text-slate-600 dark:text-slate-400 pt-0.5">
                       <span>
-                        {t('p2pTargetSettledLabel')}: {formatMoney(selectedTargetLoan.p2pFundedAmount, ccy)}
+                        {t('p2pTargetSettledLabel')}: {formatMoney(selectedTargetQardHasan.p2pFundedAmount, ccy)}
                       </span>
-                      {(selectedTargetLoan.p2pInFlightSubmittedAmount ?? 0) > 0 && (
+                      {(selectedTargetQardHasan.p2pInFlightSubmittedAmount ?? 0) > 0 && (
                         <span className="text-sky-700 dark:text-sky-400">
                           {t('p2pTargetSubmittedLabel')}:{' '}
-                          {formatMoney(selectedTargetLoan.p2pInFlightSubmittedAmount ?? 0, ccy)}
+                          {formatMoney(selectedTargetQardHasan.p2pInFlightSubmittedAmount ?? 0, ccy)}
                         </span>
                       )}
-                      {(selectedTargetLoan.p2pOpenAssignedAmount ?? 0) > 0 && (
+                      {(selectedTargetQardHasan.p2pOpenAssignedAmount ?? 0) > 0 && (
                         <span className="text-amber-700 dark:text-amber-300">
                           {t('p2pTargetOpenAssignedLabel')}:{' '}
-                          {formatMoney(selectedTargetLoan.p2pOpenAssignedAmount ?? 0, ccy)}
+                          {formatMoney(selectedTargetQardHasan.p2pOpenAssignedAmount ?? 0, ccy)}
                         </span>
                       )}
                     </div>
@@ -3553,7 +3553,7 @@ export function CommitteeDeskView({
                       setP2pPayerUserId(e.target.value);
                       setP2pBillingMonth(ALL_DUE_OPTION);
                       setP2pInstallmentNumber(ALL_DUE_OPTION);
-                      setP2pContribAmountMode('full');
+                      setP2pSavingAmountMode('full');
                       setP2pKistiAmountMode('full');
                     }}
                     className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-sky-500/35"
@@ -3561,7 +3561,7 @@ export function CommitteeDeskView({
                     <option value="">{t('p2pSelectPayerPlaceholder')}</option>
                     {payerDuesList.length > 0
                       ? payerDuesList
-                          .filter((m) => m.memberId !== selectedTargetLoan?.borrowerId)
+                          .filter((m) => m.memberId !== selectedTargetQardHasan?.borrowerId)
                           .map((memberDues) => {
                             const noDueLeft = memberDues.remainingAssignableTotalDue <= 0;
                             return (
@@ -3576,24 +3576,24 @@ export function CommitteeDeskView({
                                   : t('p2pOptionDueLabel', {
                                       amount: formatMoney(memberDues.remainingAssignableTotalDue, ccy),
                                     })}
-                                {memberDues.hasActiveLoan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
+                                {memberDues.hasActiveQardHasan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
                               </option>
                             );
                           })
                       : activeMemberOptions
                           .filter(
                             (m) =>
-                              m.id !== selectedTargetLoan?.borrowerId &&
+                              m.id !== selectedTargetQardHasan?.borrowerId &&
                               m.role !== 'admin'
                           )
                           .map((member) => {
-                            const hasActiveLoan = loans.some(
+                            const hasActiveQardHasan = qardHasans.some(
                               (l) => l.borrowerId === member.id && l.status === 'active'
                             );
                             return (
                               <option key={member.id} value={member.id}>
                                 {member.name} ({member.memberCode})
-                                {hasActiveLoan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
+                                {hasActiveQardHasan ? ` · ${t('p2pActiveBorrowerTag')}` : ''}
                               </option>
                             );
                           })}
@@ -3686,25 +3686,25 @@ export function CommitteeDeskView({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                       <div className="p-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/45 dark:bg-emerald-950/20 space-y-1">
                         <div className="flex items-center justify-between gap-2 font-semibold text-emerald-900 dark:text-emerald-200">
-                          <span>{t('p2pTypeContribution')}</span>
+                          <span>{t('p2pTypeSaving')}</span>
                           <span className="font-mono">
-                            {formatMoney(selectedPayerDues.availableContributionAssignableDue, ccy)}
+                            {formatMoney(selectedPayerDues.availableSavingAssignableDue, ccy)}
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5 font-mono">
                           <div className="flex justify-between gap-2">
                             <span>{t('p2pMonthTargetShort')}:</span>
-                            <span>{formatMoney(selectedPayerDues.currentMonthContributionTarget, ccy)}</span>
+                            <span>{formatMoney(selectedPayerDues.currentMonthSavingTarget, ccy)}</span>
                           </div>
                           <div className="flex justify-between gap-2">
                             <span>{t('p2pUnpaidMonthsCountShort')}:</span>
-                            <span>{selectedPayerDues.unpaidContributionMonths.length}</span>
+                            <span>{selectedPayerDues.unpaidSavingMonths.length}</span>
                           </div>
-                          {selectedPayerDues.openAssignedContributionAmount > 0 && (
+                          {selectedPayerDues.openAssignedSavingAmount > 0 && (
                             <div className="flex justify-between gap-2 text-amber-700 dark:text-amber-300">
                               <span>{t('p2pAlreadyAssignedShort')}:</span>
                               <span>
-                                -{formatMoney(selectedPayerDues.openAssignedContributionAmount, ccy)}
+                                -{formatMoney(selectedPayerDues.openAssignedSavingAmount, ccy)}
                               </span>
                             </div>
                           )}
@@ -3718,10 +3718,10 @@ export function CommitteeDeskView({
                             {formatMoney(selectedPayerDues.availableKistiAssignableDue, ccy)}
                           </span>
                         </div>
-                        {selectedPayerDues.hasActiveLoan ? (
+                        {selectedPayerDues.hasActiveQardHasan ? (
                           <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5 font-mono">
                             <div className="flex justify-between gap-2">
-                              <span>{selectedPayerDues.activeLoanApplicationId || selectedPayerDues.activeLoanId}:</span>
+                              <span>{selectedPayerDues.activeQardHasanApplicationId || selectedPayerDues.activeQardHasanId}:</span>
                               <span>{t('p2pDueKistiCountShort', { count: selectedPayerDues.dueInstallments.length })}</span>
                             </div>
                             {selectedPayerDues.dueInstallments.length === 0 &&
@@ -3744,7 +3744,7 @@ export function CommitteeDeskView({
                           </div>
                         ) : (
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {t('p2pNoActiveLoanBadge')}
+                            {t('p2pNoActiveQardHasanBadge')}
                           </div>
                         )}
                       </div>
@@ -3765,13 +3765,13 @@ export function CommitteeDeskView({
                               className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/70 dark:border-amber-900/50 text-[11px]"
                             >
                               <span className="text-slate-700 dark:text-slate-300 truncate">
-                                → {c.recipientName} ({c.targetApplicationId || c.targetLoanId}) ·{' '}
-                                {c.paymentType === 'contribution'
+                                → {c.recipientName} ({c.targetApplicationId || c.targetQardHasanId}) ·{' '}
+                                {c.paymentType === 'saving'
                                   ? c.billingMonths && c.billingMonths.length > 1
                                     ? c.billingMonths.map((bm) => formatBillingMonth(bm)).join(', ')
                                     : c.billingMonth
                                       ? formatBillingMonth(c.billingMonth)
-                                      : t('p2pTypeContribution')
+                                      : t('p2pTypeSaving')
                                   : c.installmentNumbers && c.installmentNumbers.length > 1
                                     ? c.installmentNumbers.map((n) => `#${n}`).join(', ')
                                     : t('p2pInstallmentNumInline', { num: c.installmentNumber || 1 })}
@@ -3796,15 +3796,15 @@ export function CommitteeDeskView({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
-                      disabled={Boolean(selectedPayerDues && !canPayerPayContrib)}
-                      onClick={() => setP2pMode('contribution')}
+                      disabled={Boolean(selectedPayerDues && !canPayerPaySaving)}
+                      onClick={() => setP2pMode('saving')}
                       className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                        p2pMode === 'contribution'
+                        p2pMode === 'saving'
                           ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 hover:border-emerald-400'
                       }`}
                     >
-                      {t('p2pModeContribOnly')}
+                      {t('p2pModeSavingOnly')}
                     </button>
                     <button
                       type="button"
@@ -3834,28 +3834,28 @@ export function CommitteeDeskView({
                 </div>
 
                 {/* Contribution Component Section */}
-                {includeContribInForm && (
+                {includeSavingInForm && (
                   <div className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/35 dark:bg-emerald-950/15 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-                        {t('p2pContribSectionTitle')}
+                        {t('p2pSavingSectionTitle')}
                       </span>
                       <div className="inline-flex rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white/90 dark:bg-slate-950 p-0.5 text-[11px]">
                         <button
                           type="button"
                           onClick={() => {
-                            setP2pContribAmountMode('full');
-                            if (selectableContribMonths.length > 1 && selectedPayerDues) {
+                            setP2pSavingAmountMode('full');
+                            if (selectableSavingMonths.length > 1 && selectedPayerDues) {
                               setP2pBillingMonth(ALL_DUE_OPTION);
-                              setP2pContribAmount(
-                                String(selectedPayerDues.availableContributionAssignableDue)
+                              setP2pSavingAmount(
+                                String(selectedPayerDues.availableSavingAssignableDue)
                               );
                             } else {
-                              setP2pContribAmount(String(contribScopeMaxAmount));
+                              setP2pSavingAmount(String(savingScopeMaxAmount));
                             }
                           }}
                           className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
-                            p2pContribAmountMode === 'full'
+                            p2pSavingAmountMode === 'full'
                               ? 'bg-emerald-600 text-white'
                               : 'text-slate-600 dark:text-slate-300'
                           }`}
@@ -3865,23 +3865,23 @@ export function CommitteeDeskView({
                         <button
                           type="button"
                           onClick={() => {
-                            setP2pContribAmountMode('partial');
+                            setP2pSavingAmountMode('partial');
                             if (
-                              contribScopeMaxAmount > 0 &&
-                              (!Number(p2pContribAmount) ||
-                                Number(p2pContribAmount) >= contribScopeMaxAmount)
+                              savingScopeMaxAmount > 0 &&
+                              (!Number(p2pSavingAmount) ||
+                                Number(p2pSavingAmount) >= savingScopeMaxAmount)
                             ) {
                               const suggested =
-                                selectedTargetLoan &&
+                                selectedTargetQardHasan &&
                                 selectedTargetRemainingAssignable > 0 &&
-                                selectedTargetRemainingAssignable < contribScopeMaxAmount
+                                selectedTargetRemainingAssignable < savingScopeMaxAmount
                                   ? selectedTargetRemainingAssignable
-                                  : Math.max(1, Math.round(contribScopeMaxAmount / 2));
-                              setP2pContribAmount(String(suggested));
+                                  : Math.max(1, Math.round(savingScopeMaxAmount / 2));
+                              setP2pSavingAmount(String(suggested));
                             }
                           }}
                           className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer ${
-                            p2pContribAmountMode === 'partial'
+                            p2pSavingAmountMode === 'partial'
                               ? 'bg-amber-600 text-white'
                               : 'text-slate-600 dark:text-slate-300'
                           }`}
@@ -3896,51 +3896,51 @@ export function CommitteeDeskView({
                         <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                           {t('billingMonth')}
                         </label>
-                        {selectableContribMonths.length > 0 ? (
+                        {selectableSavingMonths.length > 0 ? (
                           <select
                             disabled={
-                              p2pContribAmountMode === 'full' &&
-                              selectableContribMonths.length > 1
+                              p2pSavingAmountMode === 'full' &&
+                              selectableSavingMonths.length > 1
                             }
                             value={
-                              isConsolidatedContrib ||
-                              (p2pContribAmountMode === 'full' &&
-                                selectableContribMonths.length > 1)
+                              isConsolidatedSaving ||
+                              (p2pSavingAmountMode === 'full' &&
+                                selectableSavingMonths.length > 1)
                                 ? ALL_DUE_OPTION
-                                : selectedContribMonthItem?.billingMonth || ''
+                                : selectedSavingMonthItem?.billingMonth || ''
                             }
                             onChange={(e) => {
                               const bm = e.target.value;
                               setP2pBillingMonth(bm);
-                              if (p2pContribAmountMode === 'full') {
+                              if (p2pSavingAmountMode === 'full') {
                                 if (bm === ALL_DUE_OPTION && selectedPayerDues) {
-                                  setP2pContribAmount(
-                                    String(selectedPayerDues.availableContributionAssignableDue)
+                                  setP2pSavingAmount(
+                                    String(selectedPayerDues.availableSavingAssignableDue)
                                   );
                                 } else {
-                                  const matched = selectableContribMonths.find(
+                                  const matched = selectableSavingMonths.find(
                                     (m) => m.billingMonth === bm
                                   );
                                   if (matched) {
-                                    setP2pContribAmount(String(matched.remainingAssignableAmount));
+                                    setP2pSavingAmount(String(matched.remainingAssignableAmount));
                                   }
                                 }
                               }
                             }}
                             className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:bg-slate-100/80 disabled:dark:bg-slate-900/70 disabled:text-slate-700 disabled:dark:text-slate-300 disabled:cursor-not-allowed"
                           >
-                            {selectableContribMonths.length > 1 && selectedPayerDues && (
+                            {selectableSavingMonths.length > 1 && selectedPayerDues && (
                               <option value={ALL_DUE_OPTION}>
                                 {t('p2pAllUnpaidMonthsOption', {
-                                  count: selectableContribMonths.length,
+                                  count: selectableSavingMonths.length,
                                   amount: formatMoney(
-                                    selectedPayerDues.availableContributionAssignableDue,
+                                    selectedPayerDues.availableSavingAssignableDue,
                                     ccy
                                   ),
                                 })}
                               </option>
                             )}
-                            {selectableContribMonths.map((m) => (
+                            {selectableSavingMonths.map((m) => (
                               <option key={m.billingMonth} value={m.billingMonth}>
                                 {formatBillingMonth(m.billingMonth)} ·{' '}
                                 {t('p2pDueShortInline', {
@@ -3961,10 +3961,10 @@ export function CommitteeDeskView({
                           <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
                             {t('p2pAmountLabel', { currency: ccy })}
                           </label>
-                          {contribScopeMaxAmount > 0 && (
+                          {savingScopeMaxAmount > 0 && (
                             <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
                               {t('p2pMaxCapShort', {
-                                amount: formatMoney(contribScopeMaxAmount, ccy),
+                                amount: formatMoney(savingScopeMaxAmount, ccy),
                               })}
                             </span>
                           )}
@@ -3972,20 +3972,20 @@ export function CommitteeDeskView({
                         <input
                           type="number"
                           min={1}
-                          max={contribScopeMaxAmount || undefined}
+                          max={savingScopeMaxAmount || undefined}
                           step="any"
-                          readOnly={p2pContribAmountMode === 'full'}
+                          readOnly={p2pSavingAmountMode === 'full'}
                           value={
-                            p2pContribAmountMode === 'full'
-                              ? String(contribScopeMaxAmount || '')
-                              : p2pContribAmount
+                            p2pSavingAmountMode === 'full'
+                              ? String(savingScopeMaxAmount || '')
+                              : p2pSavingAmount
                           }
                           onChange={(e) => {
-                            setP2pContribAmountMode('partial');
-                            setP2pContribAmount(e.target.value);
+                            setP2pSavingAmountMode('partial');
+                            setP2pSavingAmount(e.target.value);
                           }}
                           className={`w-full min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 ${
-                            p2pContribAmountMode === 'full'
+                            p2pSavingAmountMode === 'full'
                               ? 'bg-slate-100/80 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300'
                               : 'bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-emerald-500/35'
                           }`}
@@ -3993,16 +3993,16 @@ export function CommitteeDeskView({
                       </div>
                     </div>
 
-                    {isConsolidatedContrib && (
+                    {isConsolidatedSaving && (
                       <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium space-y-0.5">
                         <div>
                           {t('p2pConsolidatedMonthsHint', {
-                            months: selectableContribMonths
+                            months: selectableSavingMonths
                               .map((m) => formatBillingMonth(m.billingMonth))
                               .join(', '),
                           })}
                         </div>
-                        {p2pContribAmountMode === 'full' && (
+                        {p2pSavingAmountMode === 'full' && (
                           <div className="text-slate-600 dark:text-slate-400 font-normal">
                             {t('p2pSingleOrderFullDueHint')}
                           </div>
@@ -4010,15 +4010,15 @@ export function CommitteeDeskView({
                       </div>
                     )}
 
-                    {selectedTargetLoan &&
+                    {selectedTargetQardHasan &&
                       selectedTargetRemainingAssignable > 0 &&
-                      selectedTargetRemainingAssignable < contribScopeMaxAmount &&
-                      plannedContribAmount > selectedTargetRemainingAssignable && (
+                      selectedTargetRemainingAssignable < savingScopeMaxAmount &&
+                      plannedSavingAmount > selectedTargetRemainingAssignable && (
                         <button
                           type="button"
                           onClick={() => {
-                            setP2pContribAmountMode('partial');
-                            setP2pContribAmount(String(selectedTargetRemainingAssignable));
+                            setP2pSavingAmountMode('partial');
+                            setP2pSavingAmount(String(selectedTargetRemainingAssignable));
                           }}
                           className="text-[11px] font-medium text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
                         >
@@ -4069,7 +4069,7 @@ export function CommitteeDeskView({
                                 Number(p2pKistiAmount) >= kistiScopeMaxAmount)
                             ) {
                               const suggested =
-                                selectedTargetLoan &&
+                                selectedTargetQardHasan &&
                                 selectedTargetRemainingAssignable > 0 &&
                                 selectedTargetRemainingAssignable < kistiScopeMaxAmount
                                   ? selectedTargetRemainingAssignable
@@ -4147,9 +4147,9 @@ export function CommitteeDeskView({
                           </select>
                         ) : (
                           <div className="px-2.5 py-2 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                            {selectedPayerDues?.hasActiveLoan
+                            {selectedPayerDues?.hasActiveQardHasan
                               ? t('p2pNoDueKistiNowHint')
-                              : t('p2pPayerNoActiveLoanHint')}
+                              : t('p2pPayerNoActiveQardHasanHint')}
                           </div>
                         )}
                       </div>
@@ -4208,7 +4208,7 @@ export function CommitteeDeskView({
                       </div>
                     )}
 
-                    {selectedTargetLoan &&
+                    {selectedTargetQardHasan &&
                       selectedTargetRemainingAssignable > 0 &&
                       selectedTargetRemainingAssignable < kistiScopeMaxAmount &&
                       plannedKistiAmount > selectedTargetRemainingAssignable && (
@@ -4295,7 +4295,7 @@ export function CommitteeDeskView({
                   disabled={
                     p2pSubmitting ||
                     !p2pPayerUserId ||
-                    !p2pTargetLoanId ||
+                    !p2pTargetQardHasanId ||
                     Boolean(p2pValidationError)
                   }
                   className="w-full min-h-[44px] sm:min-h-0 py-2.5 px-4 rounded-xl bg-sky-700 hover:bg-sky-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-sky-600/20 hover:shadow-md transition-all duration-150 active:scale-[0.98]"
@@ -4358,8 +4358,8 @@ export function CommitteeDeskView({
             </div>
           ) : (
             <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-              {pendingInstallments.map(({ loan, inst, submission }) => {
-                const key = `${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
+              {pendingInstallments.map(({ qardHasan, inst, submission }) => {
+                const key = `${qardHasan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
                 const txNo =
                   submission?.decryptedReceipt?.referenceId ||
                   submission?.maskedReference ||
@@ -4380,18 +4380,18 @@ export function CommitteeDeskView({
                         {onViewMemberProfile ? (
                           <button
                             type="button"
-                            onClick={() => onViewMemberProfile(loan.borrowerId)}
+                            onClick={() => onViewMemberProfile(qardHasan.borrowerId)}
                             className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer"
                           >
-                            {loan.borrowerName}
+                            {qardHasan.borrowerName}
                           </button>
                         ) : (
-                          <span>{loan.borrowerName}</span>
+                          <span>{qardHasan.borrowerName}</span>
                         )}{' '}
-                        <span>({loan.borrowerCode})</span> ·{' '}
+                        <span>({qardHasan.borrowerCode})</span> ·{' '}
                         <span>
                           {t('installmentRowLabel', {
-                            id: loan.applicationId || loan.id,
+                            id: qardHasan.applicationId || qardHasan.id,
                             num: inst.installmentNumber,
                           })}
                         </span>{' '}
@@ -4427,14 +4427,14 @@ export function CommitteeDeskView({
                         <span className="col-span-2 text-xs font-medium text-amber-700 dark:text-amber-400 px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 text-center">
                           {centralVerifierOnlyNote}
                         </span>
-                      ) : user.role === 'admin' || canVerifyOwnAsSmsReceiver || loan.borrowerId !== user.id ? (
+                      ) : user.role === 'admin' || canVerifyOwnAsSmsReceiver || qardHasan.borrowerId !== user.id ? (
                         <>
                           <button
                             type="button"
                             disabled={modalBusy}
                             onClick={() =>
                               confirmInstallmentDecision(
-                                loan,
+                                qardHasan,
                                 inst.installmentNumber,
                                 'approve',
                                 submission
@@ -4450,7 +4450,7 @@ export function CommitteeDeskView({
                             disabled={modalBusy}
                             onClick={() =>
                               confirmInstallmentDecision(
-                                loan,
+                                qardHasan,
                                 inst.installmentNumber,
                                 'reject',
                                 submission
@@ -4487,8 +4487,8 @@ export function CommitteeDeskView({
                 </div>
               ) : (
                 <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                  {processedCentralInstallments.map(({ loan, inst, submission }) => {
-                    const key = `hist-${loan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
+                  {processedCentralInstallments.map(({ qardHasan, inst, submission }) => {
+                    const key = `hist-${qardHasan.id}#${inst.installmentNumber}#${submission?.id || 'main'}`;
                     const txNo =
                       submission?.decryptedReceipt?.referenceId ||
                       submission?.maskedReference ||
@@ -4513,9 +4513,9 @@ export function CommitteeDeskView({
                       >
                         <div className="space-y-0.5 min-w-0">
                           <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                            <span>{loan.borrowerName}</span>
+                            <span>{qardHasan.borrowerName}</span>
                             <span className="font-mono text-slate-500 dark:text-slate-400">
-                              ({loan.borrowerCode})
+                              ({qardHasan.borrowerCode})
                             </span>
                             <span>·</span>
                             <span className="font-mono text-teal-700 dark:text-teal-400">
@@ -4597,22 +4597,22 @@ export function CommitteeDeskView({
               </div>
             ) : (
               <div className="-mx-4 sm:-mx-5 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                {votingLoans.map((loan) => (
+                {votingQardHasans.map((qardHasan) => (
                   <div
-                    key={loan.id}
+                    key={qardHasan.id}
                     className="px-4 py-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="text-xs space-y-1">
                       <div className="font-semibold text-slate-900 dark:text-white">
                         {t('qardHasanBallotPrefix', {
-                          name: loan.borrowerName,
-                          id: loan.applicationId || loan.id,
+                          name: qardHasan.borrowerName,
+                          id: qardHasan.applicationId || qardHasan.id,
                         })}{' '}
                         ·{' '}
-                        <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
+                        <span className="font-mono">{formatMoney(qardHasan.amount, ccy)}</span>
                       </div>
                       <div className="text-slate-500 dark:text-slate-400 font-mono">
-                        {t('ballotsCastSecret', { cast: loan.totalVotesCast ?? loan.votes.length })}
+                        {t('ballotsCastSecret', { cast: qardHasan.totalVotesCast ?? qardHasan.votes.length })}
                       </div>
                     </div>
                     <button
@@ -4620,13 +4620,13 @@ export function CommitteeDeskView({
                       disabled={modalBusy}
                       onClick={() =>
                         confirmRevealBallot(
-                          'loan',
-                          loan.id,
+                          'qardHasan',
+                          qardHasan.id,
                           t('qardHasanBallotTitle', {
-                            id: loan.applicationId || loan.id,
-                            name: loan.borrowerName,
+                            id: qardHasan.applicationId || qardHasan.id,
+                            name: qardHasan.borrowerName,
                           }),
-                          loan.totalVotesCast ?? loan.votes.length
+                          qardHasan.totalVotesCast ?? qardHasan.votes.length
                         )
                       }
                       className="min-h-[44px] sm:min-h-0 w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 transition-colors"
@@ -4912,9 +4912,9 @@ export function CommitteeDeskView({
       </AnimatePresence>
 
       {/* Monthly Collection Progress shown only on Contributions tab where savings collection is verified */}
-      {activeTab === 'contributions' && (
+      {activeTab === 'savings' && (
         <CollectionGoalChart
-          contributions={contributions}
+          savings={savings}
           config={config}
           treasury={treasury}
           loading={loading}
@@ -4944,21 +4944,21 @@ export function CommitteeDeskView({
       />
 
       <ActionModal
-        open={Boolean(chequeModalLoan)}
+        open={Boolean(chequeModalQardHasan)}
         mode="confirm"
         tone="emerald"
         title={
-          chequeModalLoan
+          chequeModalQardHasan
             ? t('chequeModalTitle', {
-                id: chequeModalLoan.applicationId || chequeModalLoan.id,
+                id: chequeModalQardHasan.applicationId || chequeModalQardHasan.id,
               })
             : ''
         }
         description={
-          chequeModalLoan
+          chequeModalQardHasan
             ? t('chequeModalDesc', {
-                name: chequeModalLoan.borrowerName,
-                amount: formatMoney(chequeModalLoan.amount, ccy),
+                name: chequeModalQardHasan.borrowerName,
+                amount: formatMoney(chequeModalQardHasan.amount, ccy),
               })
             : ''
         }
@@ -5019,31 +5019,31 @@ export function CommitteeDeskView({
           void handleSubmitChequeDisbursement();
         }}
         onClose={() => {
-          if (!chequeBusy) setChequeModalLoan(null);
+          if (!chequeBusy) setChequeModalQardHasan(null);
         }}
       />
 
-      <SignedLoanDossierModal
-        open={Boolean(dossierLoan)}
-        loan={dossierLoan}
+      <SignedQardHasanDossierModal
+        open={Boolean(dossierQardHasan)}
+        qardHasan={dossierQardHasan}
         fundName={config?.fundName}
-        onClose={() => setDossierLoan(null)}
+        onClose={() => setDossierQardHasan(null)}
       />
 
       <MultiMemberP2pAssignModal
-        open={Boolean(multiAssignLoanId)}
-        targetLoan={
-          multiAssignLoanId
-            ? eligibleP2pTargets.find((item) => item.loanId === multiAssignLoanId) || null
+        open={Boolean(multiAssignQardHasanId)}
+        targetQardHasan={
+          multiAssignQardHasanId
+            ? eligibleP2pTargets.find((item) => item.qardHasanId === multiAssignQardHasanId) || null
             : null
         }
         payerDuesList={payerDuesList}
         loadingDues={p2pPayerDuesQuery.isPending}
         relevantMonth={p2pRelevantMonth}
         ccy={ccy}
-        onClose={() => setMultiAssignLoanId(null)}
+        onClose={() => setMultiAssignQardHasanId(null)}
         onAssigned={async (summary) => {
-          setMultiAssignLoanId(null);
+          setMultiAssignQardHasanId(null);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.p2pAssignments() }),
             queryClient.invalidateQueries({ queryKey: ['dashboard', 'p2p-targets'] }),

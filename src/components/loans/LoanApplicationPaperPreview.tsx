@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Clock, Landmark, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
 import type {
   InstallmentItem,
-  LoanRequest,
-  SignedLoanApplicationDocument,
+  QardHasanRequest,
+  SignedQardHasanApplicationDocument,
 } from '../../types/cooperative.ts';
 import { generateAgreementQrDataUrl } from '../../utils/agreementQr.ts';
 import { formatDateOnly, formatDateTime, formatMoney } from '../../utils/format.ts';
@@ -15,9 +15,9 @@ import {
 } from '../../utils/loanDossierPdf.ts';
 import { AmanahLogo } from '../layout/AmanahLogo.tsx';
 
-export interface LoanApplicationPaperPreviewProps {
-  docData: SignedLoanApplicationDocument;
-  loan?: LoanRequest | null;
+export interface QardHasanApplicationPaperPreviewProps {
+  docData: SignedQardHasanApplicationDocument;
+  qardHasan?: QardHasanRequest | null;
   fundName?: string;
 }
 
@@ -71,7 +71,7 @@ function PaperCell({
 }
 
 function formatOfficialStatus(
-  status: LoanRequest['status'],
+  status: QardHasanRequest['status'],
   approveCount: number,
   requiredSigs: number
 ): string {
@@ -97,14 +97,14 @@ function formatOfficialStatus(
   }
 }
 
-export function LoanApplicationPaperPreview({
+export function QardHasanApplicationPaperPreview({
   docData,
-  loan,
+  qardHasan,
   fundName: fundNameProp,
-}: LoanApplicationPaperPreviewProps) {
+}: QardHasanApplicationPaperPreviewProps) {
   const fundName = docData.fundName || fundNameProp || 'Jiran Housing Fund';
   const ccy = docData.request.currency || 'BDT';
-  const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
+  const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
   const requiredSigs = Math.max(5, docData.shuraRequiredSignatures || 5);
   const approveCount = useMemo(
     () =>
@@ -128,17 +128,17 @@ export function LoanApplicationPaperPreview({
       docData.status === 'repaid');
 
   const isConfidentialBallot = useMemo(
-    () => isShuraMatrixConfidential(docData, loan),
-    [docData, loan]
+    () => isShuraMatrixConfidential(docData, qardHasan),
+    [docData, qardHasan]
   );
 
   const roundReviews = useMemo(() => {
     const allReviews =
       docData.shuraReviews && docData.shuraReviews.length > 0
         ? docData.shuraReviews
-        : loan?.shuraReviews || [];
+        : qardHasan?.shuraReviews || [];
     return allReviews.filter((r) => (r.round || 1) === round);
-  }, [docData.shuraReviews, loan?.shuraReviews, round]);
+  }, [docData.shuraReviews, qardHasan?.shuraReviews, round]);
 
   const totalVotesCast = useMemo(
     () => Math.min(requiredSigs, new Set(roundReviews.map((r) => r.memberId)).size),
@@ -152,19 +152,19 @@ export function LoanApplicationPaperPreview({
 
   const declineReason =
     docData.shuraDeclineSummary?.reason ||
-    loan?.shuraDeclineSummary?.reason ||
+    qardHasan?.shuraDeclineSummary?.reason ||
     roundReviews.find((r) => r.decision === 'decline' && r.reason)?.reason;
 
   const seatRows = useMemo(
-    () => (isConfidentialBallot ? [] : buildOfficialShuraSeatRows(docData, loan)),
-    [docData, isConfidentialBallot, loan]
+    () => (isConfidentialBallot ? [] : buildOfficialShuraSeatRows(docData, qardHasan)),
+    [docData, isConfidentialBallot, qardHasan]
   );
 
   const installmentsList: Array<
     Pick<InstallmentItem, 'installmentNumber' | 'dueDate' | 'amount' | 'paidAmount' | 'status'>
   > =
-    loan?.installments && loan.installments.length > 0
-      ? loan.installments
+    qardHasan?.installments && qardHasan.installments.length > 0
+      ? qardHasan.installments
       : docData.installments || [];
 
   const firstDueDayMatch = /^\d{4}-\d{2}-(\d{2})/.exec(installmentsList[0]?.dueDate || '');
@@ -172,8 +172,8 @@ export function LoanApplicationPaperPreview({
 
   const qrPayload = useMemo(
     () =>
-      `AMANAH-QARD-HASAN|APP:${docData.applicationId}|LOAN:${docData.loanId}|SHA256:${docData.documentSha256}`,
-    [docData.applicationId, docData.loanId, docData.documentSha256]
+      `AMANAH-QARD-HASAN|APP:${docData.applicationId}|QARD_HASAN:${docData.qardHasanId}|SHA256:${docData.documentSha256}`,
+    [docData.applicationId, docData.qardHasanId, docData.documentSha256]
   );
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
@@ -206,7 +206,7 @@ export function LoanApplicationPaperPreview({
                 {fundName}
               </div>
               <div className="text-[11px] sm:text-xs font-bold tracking-wide text-emerald-800 uppercase">
-                OFFICIAL QARD HASAN LOAN APPLICATION &amp; SHURA CLEARANCE FORM
+                OFFICIAL QARD HASAN APPLICATION &amp; SHURA CLEARANCE FORM
               </div>
               <div className="text-[11px] text-slate-600">
                 Shariah-Compliant · 0% Interest · 5-of-5 Shura Signatures Required · 1 Decline Declines Application
@@ -218,13 +218,13 @@ export function LoanApplicationPaperPreview({
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-500">App Ref:</span>
               <span className="font-mono font-bold text-slate-900 tabular-nums">
-                {docData.applicationId || docData.loanId}
+                {docData.applicationId || docData.qardHasanId}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500">Loan ID:</span>
+              <span className="text-slate-500">Qard Hasan ID:</span>
               <span className="font-mono font-bold text-slate-900 tabular-nums">
-                {docData.loanId}
+                {docData.qardHasanId}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -363,7 +363,7 @@ export function LoanApplicationPaperPreview({
               />
               <PaperCell
                 label="Approved Borrowing Limit"
-                value={formatMoney(docData.eligibilitySnapshot.effectiveMaxLoanAmount, ccy)}
+                value={formatMoney(docData.eligibilitySnapshot.effectiveMaxQardHasanAmount, ccy)}
                 mono
               />
               <PaperCell
@@ -763,7 +763,7 @@ export function LoanApplicationPaperPreview({
         {/* Paper Footer */}
         <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
           <span>
-            {fundName} · Official Qard Hasan Application ({docData.applicationId || docData.loanId})
+            {fundName} · Official Qard Hasan Application ({docData.applicationId || docData.qardHasanId})
           </span>
           <span className="font-mono">A4 Official Format</span>
         </div>

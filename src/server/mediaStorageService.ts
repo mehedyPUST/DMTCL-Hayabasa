@@ -82,8 +82,8 @@ const CATEGORY_DEFAULT_SLUG: Record<UploadDocumentCategory, string> = {
   'nominee-kyc-photo': 'nominee-kyc-photo',
   'nominee-identity-front': 'nominee-identity-front',
   'nominee-identity-back': 'nominee-identity-back',
-  'contribution-receipt': 'contribution-receipt',
-  'loan-repayment-slip': 'loan-repayment-slip',
+  'saving-receipt': 'saving-receipt',
+  'qard-hasan-repayment-slip': 'qard-hasan-repayment-slip',
   'meeting-agenda': 'meeting-agenda',
   document: 'cooperative-document',
 };
@@ -98,8 +98,8 @@ const CATEGORY_SUBFOLDER: Record<UploadDocumentCategory, string> = {
   'nominee-kyc-photo': 'kyc',
   'nominee-identity-front': 'kyc',
   'nominee-identity-back': 'kyc',
-  'contribution-receipt': 'receipts',
-  'loan-repayment-slip': 'receipts',
+  'saving-receipt': 'receipts',
+  'qard-hasan-repayment-slip': 'receipts',
   'meeting-agenda': 'meetings',
   document: 'documents',
 };

@@ -234,9 +234,9 @@ export function buildMonthlyPaymentOrdersReport(
     const isCurrentUser = Boolean(viewerUserId && member.id === viewerUserId);
     const canSeeMemberDetails = includeDetails || isCurrentUser;
 
-    const savingsDueBeforeP2p = round2(dues.totalContributionDueBeforeP2p);
-    const savingsP2pAssigned = round2(dues.openAssignedContributionAmount);
-    const savingsCentralDue = round2(dues.remainingCentralContributionPayable);
+    const savingsDueBeforeP2p = round2(dues.totalSavingDueBeforeP2p);
+    const savingsP2pAssigned = round2(dues.openAssignedSavingAmount);
+    const savingsCentralDue = round2(dues.remainingCentralSavingPayable);
 
     const kistiDueBeforeP2p = round2(dues.totalKistiDueBeforeP2p);
     const kistiP2pAssigned = round2(dues.openAssignedKistiAmount);
@@ -261,7 +261,7 @@ export function buildMonthlyPaymentOrdersReport(
     else membersCentralDue += 1;
 
     totalSavingsTargetCurrentMonth = round2(
-      totalSavingsTargetCurrentMonth + dues.currentMonthContributionTarget
+      totalSavingsTargetCurrentMonth + dues.currentMonthSavingTarget
     );
     totalSavingsDueBeforeP2p = round2(totalSavingsDueBeforeP2p + savingsDueBeforeP2p);
     totalKistiDueBeforeP2p = round2(totalKistiDueBeforeP2p + kistiDueBeforeP2p);
@@ -297,7 +297,7 @@ export function buildMonthlyPaymentOrdersReport(
     });
 
     const isConsolidatedOrder =
-      (dues.unpaidContributionMonths.length > 1 || dues.dueInstallments.length > 1) &&
+      (dues.unpaidSavingMonths.length > 1 || dues.dueInstallments.length > 1) &&
       !p2pDestinations.some((d) => d.isPartial);
 
     rows.push({
@@ -311,14 +311,14 @@ export function buildMonthlyPaymentOrdersReport(
       orderKind: resolveOrderKind(savingsDueBeforeP2p, kistiDueBeforeP2p),
       route,
       status,
-      currentMonthTarget: round2(dues.currentMonthContributionTarget),
-      currentMonthPaidOrPending: round2(dues.currentMonthContributionPaidOrPending),
-      savingsDueMonthsCount: dues.unpaidContributionMonths.length,
+      currentMonthTarget: round2(dues.currentMonthSavingTarget),
+      currentMonthPaidOrPending: round2(dues.currentMonthSavingPaidOrPending),
+      savingsDueMonthsCount: dues.unpaidSavingMonths.length,
       savingsDueBeforeP2p,
       savingsP2pAssigned,
       savingsCentralDue,
-      hasActiveLoan: dues.hasActiveLoan,
-      activeLoanApplicationId: dues.activeLoanApplicationId,
+      hasActiveQardHasan: dues.hasActiveQardHasan,
+      activeQardHasanApplicationId: dues.activeQardHasanApplicationId,
       kistiDueCount: dues.dueInstallments.length,
       kistiDueBeforeP2p,
       kistiP2pAssigned,
@@ -328,7 +328,7 @@ export function buildMonthlyPaymentOrdersReport(
       totalCentralDue: memberTotalCentral,
       totalInFlightSubmitted: memberInFlight,
       isConsolidatedOrder,
-      unpaidMonths: dues.unpaidContributionMonths.map((m) => ({
+      unpaidMonths: dues.unpaidSavingMonths.map((m) => ({
         billingMonth: m.billingMonth,
         targetAmount: round2(m.targetAmount),
         remainingDueBeforeP2p: round2(m.remainingDueBeforeP2p),

@@ -1,19 +1,19 @@
 import type {
-  Contribution,
-  LoanRequest,
+  Saving,
+  QardHasanRequest,
   P2pPaymentAssignment,
 } from '../types/cooperative.ts';
 import { round2 } from './format.ts';
 import {
-  isContributionOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
 } from './projectDates.ts';
 
 export interface IncomingP2pAckItem {
   key: string;
-  kind: 'contribution' | 'installment';
-  contributionId?: string;
-  loanId?: string;
+  kind: 'saving' | 'installment';
+  savingId?: string;
+  qardHasanId?: string;
   installmentNumber?: number;
   installmentNumbers?: number[];
   submissionId?: string;
@@ -37,14 +37,14 @@ export interface IncomingP2pAckItem {
 }
 
 export function countPendingP2pInstallmentAcks(
-  loans: ReadonlyArray<LoanRequest>,
+  qardHasans: ReadonlyArray<QardHasanRequest>,
   recipientUserId: string
 ): number {
   if (!recipientUserId) return 0;
   let count = 0;
   const seenBatchKeys = new Set<string>();
-  for (const loan of loans) {
-    for (const inst of loan.installments || []) {
+  for (const qardHasan of qardHasans) {
+    for (const inst of qardHasan.installments || []) {
       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
       if (subs.length > 0) {
         for (const s of subs) {
@@ -52,7 +52,7 @@ export function countPendingP2pInstallmentAcks(
             continue;
           }
           if (s.batchGroupId) {
-            const batchKey = `${loan.id}:${s.batchGroupId}`;
+            const batchKey = `${qardHasan.id}:${s.batchGroupId}`;
             if (seenBatchKeys.has(batchKey)) continue;
             seenBatchKeys.add(batchKey);
           }
@@ -70,13 +70,13 @@ export function countPendingP2pInstallmentAcks(
 }
 
 export function collectIncomingP2pAckItems(params: {
-  contributions: ReadonlyArray<Contribution>;
-  loans: ReadonlyArray<LoanRequest>;
+  savings: ReadonlyArray<Saving>;
+  qardHasans: ReadonlyArray<QardHasanRequest>;
   recipientUserId: string;
   projectStartDate?: string;
   p2pAssignments?: ReadonlyArray<P2pPaymentAssignment>;
 }): IncomingP2pAckItem[] {
-  const { contributions, loans, recipientUserId, projectStartDate, p2pAssignments } = params;
+  const { savings, qardHasans, recipientUserId, projectStartDate, p2pAssignments } = params;
   if (!recipientUserId) return [];
 
   const assignmentById = new Map<string, P2pPaymentAssignment>();
@@ -87,13 +87,13 @@ export function collectIncomingP2pAckItems(params: {
   }
 
   const items: IncomingP2pAckItem[] = [];
-  const contribBatchIndex = new Map<string, number>();
+  const savingBatchIndex = new Map<string, number>();
 
-  for (const c of contributions) {
+  for (const c of savings) {
     if (c.status !== 'awaiting_recipient_ack' || c.p2pRecipientUserId !== recipientUserId) {
       continue;
     }
-    if (projectStartDate && !isContributionOnOrAfterProjectStart(c, projectStartDate)) {
+    if (projectStartDate && !isSavingOnOrAfterProjectStart(c, projectStartDate)) {
       continue;
     }
     const txNo = c.decryptedDetails?.referenceId || c.maskedReference || '—';
@@ -104,8 +104,8 @@ export function collectIncomingP2pAckItems(params: {
       : undefined;
 
     if (c.batchGroupId) {
-      const batchKey = `${c.userId}:${c.batchGroupId}:${c.p2pAssignmentId || c.p2pTargetLoanId || ''}`;
-      const existingIdx = contribBatchIndex.get(batchKey);
+      const batchKey = `${c.userId}:${c.batchGroupId}:${c.p2pAssignmentId || c.p2pTargetQardHasanId || ''}`;
+      const existingIdx = savingBatchIndex.get(batchKey);
       if (existingIdx !== undefined) {
         const existing = items[existingIdx];
         existing.amount = round2(existing.amount + c.amount);
@@ -116,13 +116,13 @@ export function collectIncomingP2pAckItems(params: {
         existing.billingMonths = Array.from(months).sort();
         continue;
       }
-      contribBatchIndex.set(batchKey, items.length);
+      savingBatchIndex.set(batchKey, items.length);
     }
 
     items.push({
-      key: c.batchGroupId ? `contrib-batch:${c.batchGroupId}:${c.id}` : `contrib:${c.id}`,
-      kind: 'contribution',
-      contributionId: c.id,
+      key: c.batchGroupId ? `saving-batch:${c.batchGroupId}:${c.id}` : `saving:${c.id}`,
+      kind: 'saving',
+      savingId: c.id,
       batchGroupId: c.batchGroupId,
       p2pAssignmentId: c.p2pAssignmentId,
       payerName: c.memberName,
@@ -144,11 +144,11 @@ export function collectIncomingP2pAckItems(params: {
 
   const instBatchIndex = new Map<string, number>();
 
-  for (const loan of loans) {
-    if (projectStartDate && !isLoanOnOrAfterProjectStart(loan, projectStartDate)) {
+  for (const qardHasan of qardHasans) {
+    if (projectStartDate && !isQardHasanOnOrAfterProjectStart(qardHasan, projectStartDate)) {
       continue;
     }
-    for (const inst of loan.installments || []) {
+    for (const inst of qardHasan.installments || []) {
       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
       if (subs.length > 0) {
         for (const sub of subs) {
@@ -160,7 +160,7 @@ export function collectIncomingP2pAckItems(params: {
           }
 
           if (sub.batchGroupId) {
-            const batchKey = `${loan.id}:${sub.batchGroupId}:${sub.p2pAssignmentId || sub.p2pTargetLoanId || ''}`;
+            const batchKey = `${qardHasan.id}:${sub.batchGroupId}:${sub.p2pAssignmentId || sub.p2pTargetQardHasanId || ''}`;
             const existingIdx = instBatchIndex.get(batchKey);
             if (existingIdx !== undefined) {
               const existing = items[existingIdx];
@@ -182,17 +182,17 @@ export function collectIncomingP2pAckItems(params: {
 
           items.push({
             key: sub.batchGroupId
-              ? `inst-batch:${loan.id}#${sub.batchGroupId}`
-              : `inst:${loan.id}#${inst.installmentNumber}#${sub.id}`,
+              ? `inst-batch:${qardHasan.id}#${sub.batchGroupId}`
+              : `inst:${qardHasan.id}#${inst.installmentNumber}#${sub.id}`,
             kind: 'installment',
-            loanId: loan.id,
+            qardHasanId: qardHasan.id,
             installmentNumber: inst.installmentNumber,
             installmentNumbers: [inst.installmentNumber],
             submissionId: sub.id,
             batchGroupId: sub.batchGroupId,
             p2pAssignmentId: sub.p2pAssignmentId,
-            payerName: loan.borrowerName,
-            payerCode: loan.borrowerCode,
+            payerName: qardHasan.borrowerName,
+            payerCode: qardHasan.borrowerCode,
             amount: sub.amount,
             channel: sub.repaymentChannel || inst.repaymentChannel || 'mfs',
             providerName: sub.repaymentProvider || inst.repaymentProvider || '—',
@@ -214,13 +214,13 @@ export function collectIncomingP2pAckItems(params: {
         inst.p2pRecipientUserId === recipientUserId
       ) {
         items.push({
-          key: `inst:${loan.id}#${inst.installmentNumber}#main`,
+          key: `inst:${qardHasan.id}#${inst.installmentNumber}#main`,
           kind: 'installment',
-          loanId: loan.id,
+          qardHasanId: qardHasan.id,
           installmentNumber: inst.installmentNumber,
           installmentNumbers: [inst.installmentNumber],
-          payerName: loan.borrowerName,
-          payerCode: loan.borrowerCode,
+          payerName: qardHasan.borrowerName,
+          payerCode: qardHasan.borrowerCode,
           amount: inst.amount,
           channel: inst.repaymentChannel || 'mfs',
           providerName: inst.repaymentProvider || '—',

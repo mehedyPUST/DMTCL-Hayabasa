@@ -5,7 +5,7 @@ import {
   buildGoogleSheetsBlueprint,
   buildMemberPublicProfile,
   buildMonthlySheetData,
-  evaluateLoanEligibility,
+  evaluateQardHasanEligibility,
   validateAndNormalizeNominees,
 } from '../src/server/cooperativeService.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
@@ -17,7 +17,7 @@ import {
   isMonthlyPdfScheduleDue,
 } from '../src/server/monthlyReportService.ts';
 import type { PublicUser } from '../src/types/cooperative.ts';
-import { computeAnnualContributionGoalSummary } from '../src/utils/contributionSchedule.ts';
+import { computeAnnualSavingGoalSummary } from '../src/utils/contributionSchedule.ts';
 import {
   computeInstallmentDueDate,
   getDhakaCurrentYearMonth,
@@ -25,7 +25,7 @@ import {
   getDhakaYearMonthFromIso,
   round2,
 } from '../src/utils/format.ts';
-import { allocateContributionAmountFifo } from '../src/utils/p2pDues.ts';
+import { allocateSavingAmountFifo } from '../src/utils/p2pDues.ts';
 
 function makeCalculationState(): DatabaseState {
   return {
@@ -69,9 +69,9 @@ function makeCalculationState(): DatabaseState {
       fundName: 'Amanah',
       currency: 'BDT',
       projectStartDate: '2026-01-01',
-      monthlyContributionAmount: 5000,
+      monthlySavingAmount: 5000,
       monthlyDueDay: 15,
-      maxLoanAmount: 50000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -80,8 +80,8 @@ function makeCalculationState(): DatabaseState {
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'Pure Admin',
     },
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -123,7 +123,7 @@ describe('Calculation fixes & financial precision', () => {
 
   it('evaluateLoanEligibility caps effectiveMaxInstallmentMonths to 1 in the maturity calendar month', () => {
     const state = makeCalculationState();
-    state.contributions.push({
+    state.savings.push({
       id: 'c-1',
       userId: 'u-m2',
       memberName: 'Bilal Hasan',
@@ -140,7 +140,7 @@ describe('Calculation fixes & financial precision', () => {
     });
 
     // Reference date is in 2026-12 before maturityDate 2026-12-31
-    const res = evaluateLoanEligibility(
+    const res = evaluateQardHasanEligibility(
       state,
       'u-m2',
       new Date('2026-12-10T00:00:00.000Z'),
@@ -152,7 +152,7 @@ describe('Calculation fixes & financial precision', () => {
 
   it('buildGoogleSheetsBlueprint does not deduct approved_pending_disbursement loans from Central Fund Balance', () => {
     const state = makeCalculationState();
-    state.contributions.push({
+    state.savings.push({
       id: 'c-1',
       userId: 'u-m2',
       memberName: 'Bilal Hasan',
@@ -167,9 +167,9 @@ describe('Calculation fixes & financial precision', () => {
       submittedAt: '2026-05-05T00:00:00.000Z',
       entryHash: 'h-c1',
     });
-    state.loans.push(
+    state.qardHasans.push(
       {
-        id: 'loan-pending-disb',
+        id: 'qard-hasan-pending-disb',
         borrowerId: 'u-m2',
         borrowerName: 'Bilal Hasan',
         borrowerCode: 'AC-002',
@@ -192,7 +192,7 @@ describe('Calculation fixes & financial precision', () => {
         totalRepaid: 0,
         remainingBalance: 20000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -202,7 +202,7 @@ describe('Calculation fixes & financial precision', () => {
         entryHash: 'h-l1',
       },
       {
-        id: 'loan-active',
+        id: 'qard-hasan-active',
         borrowerId: 'u-dual',
         borrowerName: 'Dual Role Member',
         borrowerCode: 'AC-001',
@@ -242,7 +242,7 @@ describe('Calculation fixes & financial precision', () => {
         totalRepaid: 5000,
         remainingBalance: 5000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -274,7 +274,7 @@ describe('Calculation fixes & financial precision', () => {
     state.fundConfig.projectStartDate = `${prevYm}-01`;
     state.fundConfig.maturityDate = `${now.getUTCFullYear() + 2}-12-31`;
 
-    state.contributions.push(
+    state.savings.push(
       {
         id: 'c-1',
         userId: 'u-m2',
@@ -309,8 +309,8 @@ describe('Calculation fixes & financial precision', () => {
 
     // Active loan missing disbursedAt (uses approvedAt fallback in monthlySeries)
     // and has a prior-month overdue installment paid in currentYm
-    state.loans.push({
-      id: 'loan-1',
+    state.qardHasans.push({
+      id: 'qard-hasan-1',
       borrowerId: 'u-m2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -349,7 +349,7 @@ describe('Calculation fixes & financial precision', () => {
       totalRepaid: 5000,
       remainingBalance: 5000,
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         overdueCount: 0,
         beforeMaturityDate: true,
@@ -362,7 +362,7 @@ describe('Calculation fixes & financial precision', () => {
     const dualUser = toPublic(state.users[1]);
     const overview = buildDashboardOverview(state, dualUser);
 
-    expect(overview.treasury.totalContributionsPool).toBe(25000.3);
+    expect(overview.treasury.totalSavingsPool).toBe(25000.3);
     expect(overview.treasury.thisMonthHasanInstallmentCollected).toBe(5000);
     expect(overview.treasury.thisMonthHasanInstallmentNeed).toBe(10000);
     expect(overview.treasury.thisMonthHasanInstallmentCollected).toBeLessThanOrEqual(
@@ -370,22 +370,22 @@ describe('Calculation fixes & financial precision', () => {
     );
 
     // Dual-role user (`role: 'admin', roles: ['admin', 'member']`) should still have personal contribution dues computed
-    expect(overview.treasury.contributingMembersCount).toBe(2);
-    expect(overview.personal.dueContributionMonths).toBeGreaterThanOrEqual(1);
-    expect(overview.personal.dueContributionAmount).toBe(
-      overview.personal.dueContributionMonths * 5000
+    expect(overview.treasury.savingMembersCount).toBe(2);
+    expect(overview.personal.dueSavingMonths).toBeGreaterThanOrEqual(1);
+    expect(overview.personal.dueSavingAmount).toBe(
+      overview.personal.dueSavingMonths * 5000
     );
 
     // monthlySeries disbursed total should reconcile with treasury.totalLoansDisbursed even without disbursedAt
     const seriesDisbursed = round2(
       overview.monthlySeries.reduce((sum, pt) => sum + pt.disbursed, 0)
     );
-    expect(seriesDisbursed).toBe(overview.treasury.totalLoansDisbursed);
+    expect(seriesDisbursed).toBe(overview.treasury.totalQardHasansDisbursed);
   });
 
   it('buildMonthlyFundSummaryData includes dual-role members and requires full target for clearedMembersCount', () => {
     const state = makeCalculationState();
-    state.contributions.push(
+    state.savings.push(
       // Dual-role member makes two partial deposits in 2026-04 totaling 5000 (cleared)
       {
         id: 'c-dual-1',
@@ -436,17 +436,17 @@ describe('Calculation fixes & financial precision', () => {
     );
 
     const summary = buildMonthlyFundSummaryData(state, '2026-04');
-    expect(summary.contributingMembersCount).toBe(2);
-    expect(summary.monthContributionsTarget).toBe(10000);
-    expect(summary.monthContributionsCollected).toBe(6500);
+    expect(summary.savingMembersCount).toBe(2);
+    expect(summary.monthSavingsTarget).toBe(10000);
+    expect(summary.monthSavingsCollected).toBe(6500);
     expect(summary.clearedMembersCount).toBe(1);
   });
 
   it('buildMemberPublicProfile only counts active and repaid loans in takenLoans', () => {
     const state = makeCalculationState();
-    state.loans.push(
+    state.qardHasans.push(
       {
-        id: 'loan-pending',
+        id: 'qard-hasan-pending',
         borrowerId: 'u-m2',
         borrowerName: 'Bilal Hasan',
         borrowerCode: 'AC-002',
@@ -468,7 +468,7 @@ describe('Calculation fixes & financial precision', () => {
         totalRepaid: 0,
         remainingBalance: 15000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -478,7 +478,7 @@ describe('Calculation fixes & financial precision', () => {
         entryHash: 'hp1',
       },
       {
-        id: 'loan-repaid',
+        id: 'qard-hasan-repaid',
         borrowerId: 'u-m2',
         borrowerName: 'Bilal Hasan',
         borrowerCode: 'AC-002',
@@ -501,7 +501,7 @@ describe('Calculation fixes & financial precision', () => {
         totalRepaid: 12000,
         remainingBalance: 0,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -514,8 +514,8 @@ describe('Calculation fixes & financial precision', () => {
 
     const profile = buildMemberPublicProfile(state, 'u-m2', toPublic(state.users[0]));
     expect(profile).not.toBeNull();
-    expect(profile!.fundSummary.totalLoansTakenCount).toBe(1);
-    expect(profile!.fundSummary.loansRepaidCount).toBe(1);
+    expect(profile!.fundSummary.totalQardHasansTakenCount).toBe(1);
+    expect(profile!.fundSummary.qardHasansRepaidCount).toBe(1);
     expect(profile!.fundSummary.totalRepaid).toBe(12000);
   });
 
@@ -560,7 +560,7 @@ describe('Calculation fixes & financial precision', () => {
     // Reference date in 2026-04 (Asia/Dhaka)
     const refDate = new Date('2026-04-05T10:00:00.000Z');
 
-    state.contributions.push(
+    state.savings.push(
       // Dual-role member overpays in 2026-03 (15,000 vs 5,000 target), pays nothing in 2026-04
       {
         id: 'c-over-1',
@@ -614,10 +614,10 @@ describe('Calculation fixes & financial precision', () => {
     // Unpaid dues: Dual owes 5,000 in 2026-04 + Bilal owes 3,000 in 2026-04 = 8,000
     expect(overviewM2.treasury.thisMonthDueRemaining).toBe(8000);
     // Partial deposit must NOT advance deadline to May
-    expect(overviewM2.personal.nextContributionDeadline).toBe('2026-04-15');
+    expect(overviewM2.personal.nextSavingDeadline).toBe('2026-04-15');
 
     // Once Bilal finishes 2026-04 (+3,000 pending), deadline advances to May
-    state.contributions.push({
+    state.savings.push({
       id: 'c-part-3',
       userId: 'u-m2',
       memberName: 'Bilal Hasan',
@@ -634,7 +634,7 @@ describe('Calculation fixes & financial precision', () => {
     });
 
     const overviewM2After = buildDashboardOverview(state, toPublic(state.users[2]), refDate);
-    expect(overviewM2After.personal.nextContributionDeadline).toBe('2026-05-15');
+    expect(overviewM2After.personal.nextSavingDeadline).toBe('2026-05-15');
   });
 
   it('uses each billing month own due day (Nov -> Nov 10, Dec -> Dec 10) instead of shifting Nov to Dec 10', () => {
@@ -648,10 +648,10 @@ describe('Calculation fixes & financial precision', () => {
 
     // Case 1: Both Nov & Dec unpaid -> earliest unpaid is Nov (deadline Nov 10, not Dec 10)
     const bothUnpaid = buildDashboardOverview(state, member, refDate);
-    expect(bothUnpaid.personal.nextContributionDeadline).toBe('2026-11-10');
+    expect(bothUnpaid.personal.nextSavingDeadline).toBe('2026-11-10');
 
     // Case 2: Nov unpaid, Dec paid -> earliest unpaid is still Nov (Nov 10, not Dec 10 or Jan 10)
-    state.contributions.push({
+    state.savings.push({
       id: 'c-dec-only',
       userId: member.id,
       memberName: member.name,
@@ -667,10 +667,10 @@ describe('Calculation fixes & financial precision', () => {
       entryHash: 'hd12',
     });
     const novUnpaidDecPaid = buildDashboardOverview(state, member, refDate);
-    expect(novUnpaidDecPaid.personal.nextContributionDeadline).toBe('2026-11-10');
+    expect(novUnpaidDecPaid.personal.nextSavingDeadline).toBe('2026-11-10');
 
     // Case 3: Nov paid, Dec unpaid -> Dec deadline is Dec 10
-    state.contributions = [
+    state.savings = [
       {
         id: 'c-nov-only',
         userId: member.id,
@@ -688,10 +688,10 @@ describe('Calculation fixes & financial precision', () => {
       },
     ];
     const novPaidDecUnpaid = buildDashboardOverview(state, member, refDate);
-    expect(novPaidDecUnpaid.personal.nextContributionDeadline).toBe('2026-12-10');
+    expect(novPaidDecUnpaid.personal.nextSavingDeadline).toBe('2026-12-10');
 
     // Case 4: Both Nov & Dec paid -> next deadline is Jan 10
-    state.contributions.push({
+    state.savings.push({
       id: 'c-dec-too',
       userId: member.id,
       memberName: member.name,
@@ -707,7 +707,7 @@ describe('Calculation fixes & financial precision', () => {
       entryHash: 'hd13',
     });
     const bothPaid = buildDashboardOverview(state, member, refDate);
-    expect(bothPaid.personal.nextContributionDeadline).toBe('2027-01-10');
+    expect(bothPaid.personal.nextSavingDeadline).toBe('2027-01-10');
   });
 
   it('buildMonthlySheetData aggregates multiple loans, zeroes pre-start targets, and preserves float precision', () => {
@@ -715,7 +715,7 @@ describe('Calculation fixes & financial precision', () => {
     state.fundConfig.projectStartDate = '2026-03-01';
     state.fundConfig.maturityDate = '2027-12-31';
 
-    state.contributions.push(
+    state.savings.push(
       {
         id: 'c-pre',
         userId: 'u-m2',
@@ -763,9 +763,9 @@ describe('Calculation fixes & financial precision', () => {
       }
     );
 
-    state.loans.push(
+    state.qardHasans.push(
       {
-        id: 'loan-a',
+        id: 'qard-hasan-a',
         borrowerId: 'u-m2',
         borrowerName: 'Bilal Hasan',
         borrowerCode: 'AC-002',
@@ -798,7 +798,7 @@ describe('Calculation fixes & financial precision', () => {
         totalRepaid: 6000,
         remainingBalance: 0,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -808,7 +808,7 @@ describe('Calculation fixes & financial precision', () => {
         entryHash: 'hla',
       },
       {
-        id: 'loan-b',
+        id: 'qard-hasan-b',
         borrowerId: 'u-m2',
         borrowerName: 'Bilal Hasan',
         borrowerCode: 'AC-002',
@@ -846,7 +846,7 @@ describe('Calculation fixes & financial precision', () => {
         totalRepaid: 0,
         remainingBalance: 10000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -858,12 +858,12 @@ describe('Calculation fixes & financial precision', () => {
     );
 
     const preSheet = buildMonthlySheetData(state, '2026-02');
-    expect(preSheet.rows[1].contributionTarget).toBe(0);
+    expect(preSheet.rows[1].savingTarget).toBe(0);
 
     const aprilSheet = buildMonthlySheetData(state, '2026-04');
     const bilalRow = aprilSheet.rows.find((r) => r.userId === 'u-m2')!;
-    expect(bilalRow.contributionAmount).toBe(5000);
-    expect(bilalRow.contributionStatus).toBe('paid');
+    expect(bilalRow.savingAmount).toBe(5000);
+    expect(bilalRow.savingStatus).toBe('paid');
     expect(bilalRow.hasQardHasan).toBe(true);
     // Sum of both completed-in-month (6,000) and active (10,000) loans
     expect(bilalRow.qardHasanAmount).toBe(16000);
@@ -877,8 +877,8 @@ describe('Calculation fixes & financial precision', () => {
 
     const state = makeCalculationState();
     state.fundConfig.projectStartDate = '2026-01-01';
-    state.loans.push({
-      id: 'loan-tz',
+    state.qardHasans.push({
+      id: 'qard-hasan-tz',
       borrowerId: 'u-m2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -909,7 +909,7 @@ describe('Calculation fixes & financial precision', () => {
       totalRepaid: 0,
       remainingBalance: 5000,
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         overdueCount: 0,
         beforeMaturityDate: true,
@@ -921,7 +921,7 @@ describe('Calculation fixes & financial precision', () => {
 
     const overdueRes = applyOverdueChecksToState(state, dhakaMidnightBoundary);
     expect(overdueRes.changed).toBe(true);
-    expect(state.loans[0].installments[0].status).toBe('overdue');
+    expect(state.qardHasans[0].installments[0].status).toBe('overdue');
 
     const overview = buildDashboardOverview(state, toPublic(state.users[2]), dhakaMidnightBoundary);
     expect(overview.treasury.thisMonthKey).toBe('2026-05');
@@ -933,7 +933,7 @@ describe('Calculation fixes & financial precision', () => {
   it('buildMonthlyFundSummaryData handles fractional totals and pre-project-start zero targets', () => {
     const state = makeCalculationState();
     state.fundConfig.projectStartDate = '2026-03-01';
-    state.contributions.push(
+    state.savings.push(
       {
         id: 'c-frac-a',
         userId: 'u-dual',
@@ -967,30 +967,30 @@ describe('Calculation fixes & financial precision', () => {
     );
 
     const aprilSummary = buildMonthlyFundSummaryData(state, '2026-04');
-    expect(aprilSummary.contributingMembersCount).toBe(2);
-    expect(aprilSummary.monthContributionsTarget).toBe(10000);
-    expect(aprilSummary.monthContributionsCollected).toBe(4000);
+    expect(aprilSummary.savingMembersCount).toBe(2);
+    expect(aprilSummary.monthSavingsTarget).toBe(10000);
+    expect(aprilSummary.monthSavingsCollected).toBe(4000);
     expect(aprilSummary.monthDueRemaining).toBe(6000);
     expect(aprilSummary.clearedMembersCount).toBe(0);
 
     const febSummary = buildMonthlyFundSummaryData(state, '2026-02');
-    expect(febSummary.monthContributionsTarget).toBe(0);
+    expect(febSummary.monthSavingsTarget).toBe(0);
     expect(febSummary.monthDueRemaining).toBe(0);
   });
 
   it('computeAnnualContributionGoalSummary excludes pre-project-start months and anchors all members to projectStartDate', () => {
     const state = makeCalculationState();
-    state.fundConfig.monthlyContributionAmount = 3000;
-    state.fundConfig.monthlyContributionSchedule = [
+    state.fundConfig.monthlySavingAmount = 3000;
+    state.fundConfig.monthlySavingSchedule = [
       { effectiveFromMonth: '2026-01', amount: 5000 },
       { effectiveFromMonth: '2026-12', amount: 3000 },
     ];
 
     // Case 1: Project starts in Jan 2027, viewing Dec 2026 -> 0 goal, 0 current month target, 0% complete
     state.fundConfig.projectStartDate = '2027-01-01';
-    const preStartSummary = computeAnnualContributionGoalSummary({
+    const preStartSummary = computeAnnualSavingGoalSummary({
       user: { id: 'u-m2', joinedAt: '2026-12-15T00:00:00.000Z' },
-      contributions: [],
+      savings: [],
       config: state.fundConfig,
       selectedYear: 2026,
       currentYear: 2026,
@@ -1009,9 +1009,9 @@ describe('Calculation fixes & financial precision', () => {
 
     // Case 2: Project starts Jan 2026, member joins Dec 2026 -> full project year (11 * 5000 + 3000 = 58000) still applies
     state.fundConfig.projectStartDate = '2026-01-01';
-    const lateJoinSummary = computeAnnualContributionGoalSummary({
+    const lateJoinSummary = computeAnnualSavingGoalSummary({
       user: { id: 'u-m2', joinedAt: '2026-12-15T00:00:00.000Z' },
-      contributions: [],
+      savings: [],
       config: state.fundConfig,
       selectedYear: 2026,
       currentYear: 2026,
@@ -1030,9 +1030,9 @@ describe('Calculation fixes & financial precision', () => {
     expect(lateJoinSummary.monthlyBuckets[11].targetAmount).toBe(3000);
 
     // Case 3: Full-year member since Jan 2026 with tiered schedule (11 * 5000 + 3000 = 58000)
-    const fullYearSummary = computeAnnualContributionGoalSummary({
+    const fullYearSummary = computeAnnualSavingGoalSummary({
       user: { id: 'u-m2', joinedAt: '2026-01-01T00:00:00.000Z' },
-      contributions: [],
+      savings: [],
       config: state.fundConfig,
       selectedYear: 2026,
       currentYear: 2026,
@@ -1066,7 +1066,7 @@ describe('Calculation fixes & financial precision', () => {
     state.fundConfig.projectStartDate = `${prevYm}-01`;
 
     // Pure admin somehow has a deposit — must not count in clearedMembersCount
-    state.contributions.push(
+    state.savings.push(
       {
         id: 'c-admin-test',
         userId: 'u-admin',
@@ -1102,8 +1102,8 @@ describe('Calculation fixes & financial precision', () => {
     );
 
     // Undisbursed loan with 2000 pre-funded P2P already recorded in approved contributions
-    state.loans.push({
-      id: 'loan-prefund',
+    state.qardHasans.push({
+      id: 'qard-hasan-prefund',
       borrowerId: 'u-m2',
       borrowerName: 'Bilal Hasan',
       borrowerCode: 'AC-002',
@@ -1126,7 +1126,7 @@ describe('Calculation fixes & financial precision', () => {
       totalRepaid: 0,
       remainingBalance: 0,
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         overdueCount: 0,
         beforeMaturityDate: true,
@@ -1139,8 +1139,8 @@ describe('Calculation fixes & financial precision', () => {
     // Active loan with:
     // - inst #1 overdue partially paid (1500 of 5000 paid) -> missedInstallmentsAmount should be 3500
     // - inst #2 due nextYm paid early in prevYm -> must NOT appear in currentYm or nextYm double-counted
-    state.loans.push({
-      id: 'loan-active-math',
+    state.qardHasans.push({
+      id: 'qard-hasan-active-math',
       borrowerId: 'u-dual',
       borrowerName: 'Dual Role Member',
       borrowerCode: 'AC-001',
@@ -1180,7 +1180,7 @@ describe('Calculation fixes & financial precision', () => {
       totalRepaid: 6500,
       remainingBalance: 3500,
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         overdueCount: 0,
         beforeMaturityDate: true,
@@ -1210,7 +1210,7 @@ describe('Calculation fixes & financial precision', () => {
     state.fundConfig.projectStartDate = '2026-01-01';
     state.users[2].joinedAt = '2026-03-01T00:00:00.000Z';
 
-    state.contributions.push({
+    state.savings.push({
       id: 'c-1',
       userId: 'u-dual',
       memberName: 'Dual Role Member',
@@ -1228,7 +1228,7 @@ describe('Calculation fixes & financial precision', () => {
 
     // Loan funded 10,000 from monthly_contributions (creates 5,000 deficit on monthly pool)
     // and repaid with mixed partialSubmissions (2,000 central in Jan, 3,000 p2p in Feb)
-    state.loans.push({
+    state.qardHasans.push({
       id: 'l-split',
       borrowerId: 'u-dual',
       borrowerName: 'Dual Role Member',
@@ -1254,7 +1254,7 @@ describe('Calculation fixes & financial precision', () => {
         transactionNumber: 'TXN-1',
         signatureHash: 'sig-1',
         settlementChannel: 'central_account',
-        fundingSource: 'monthly_contributions',
+        fundingSource: 'monthly_savings',
       },
       votes: [],
       requiredApprovals: 1,
@@ -1304,7 +1304,7 @@ describe('Calculation fixes & financial precision', () => {
       totalRepaid: 5000,
       remainingBalance: 5000,
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         overdueCount: 0,
         beforeMaturityDate: true,
@@ -1317,7 +1317,7 @@ describe('Calculation fixes & financial precision', () => {
     const pools = computeSeparatedFundPools(state);
     expect(pools.p2pDirectSettledTotal).toBe(3000);
     // Monthly net = 5000 - 10000 = -5000, refund net = 5000 - 0 = +5000 => combined available = 0
-    expect(pools.monthlyContributionsAvailable).toBe(0);
+    expect(pools.monthlySavingsAvailable).toBe(0);
     expect(pools.installmentRefundsAvailable).toBe(0);
 
     const janSheet = buildMonthlySheetData(state, '2026-01');
@@ -1325,11 +1325,11 @@ describe('Calculation fixes & financial precision', () => {
     const janLateJoiner = janSheet.rows.find((r) => r.userId === 'u-m2');
     expect(janDual?.thisMonth.repaidAmount).toBe(2000);
     expect(janDual?.dueHasanaAmount).toBe(8000);
-    expect(janLateJoiner?.contributionStatus).toBe('due');
+    expect(janLateJoiner?.savingStatus).toBe('due');
   });
 
   it('skips already-settled months in FIFO allocation and sums custom annual goal buckets exactly', () => {
-    const allocs = allocateContributionAmountFifo(
+    const allocs = allocateSavingAmountFifo(
       5000,
       ['2026-01', '2026-02', '2026-03'],
       new Map([
@@ -1345,9 +1345,9 @@ describe('Calculation fixes & financial precision', () => {
 
     const state = makeCalculationState();
     state.fundConfig.projectStartDate = '2026-01-01';
-    const customGoalSummary = computeAnnualContributionGoalSummary({
+    const customGoalSummary = computeAnnualSavingGoalSummary({
       user: { id: 'u-m2', joinedAt: '2026-01-01T00:00:00.000Z' },
-      contributions: [],
+      savings: [],
       config: state.fundConfig,
       customGoal: 10000,
       selectedYear: 2026,

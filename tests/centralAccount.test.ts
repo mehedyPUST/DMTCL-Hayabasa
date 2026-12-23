@@ -58,13 +58,13 @@ describe('centralAccount helpers', () => {
     const bnHisabKeys = Object.keys(bnMessages.ManagerDesk.hisabDesk).sort();
     expect(enHisabKeys).toEqual(bnHisabKeys);
 
-    const enContribCentral = Object.keys(enMessages.Contributions)
+    const enSavingCentral = Object.keys(enMessages.Savings)
       .filter((k) => k.startsWith('centralAccount'))
       .sort();
-    const bnContribCentral = Object.keys(bnMessages.Contributions)
+    const bnSavingCentral = Object.keys(bnMessages.Savings)
       .filter((k) => k.startsWith('centralAccount'))
       .sort();
-    expect(enContribCentral).toEqual(bnContribCentral);
+    expect(enSavingCentral).toEqual(bnSavingCentral);
 
     const enAdminCentral = Object.keys(enMessages.Admin.siteSettings)
       .filter((k) => k.startsWith('centralAccount') || k === 'detailCentralAccount')

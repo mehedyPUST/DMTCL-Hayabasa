@@ -40,7 +40,7 @@ interface MemberOutstandingSheetProps {
   error?: boolean;
   onRetry?: () => void;
   canActAsAccountsCommittee: boolean;
-  hasOpenTargetLoan: boolean;
+  hasOpenTargetQardHasan: boolean;
   onViewMemberProfile?: (memberId: string) => void;
   onAssignForMember?: (memberId: string) => void;
 }
@@ -68,7 +68,7 @@ export function MemberOutstandingSheet({
   error = false,
   onRetry,
   canActAsAccountsCommittee,
-  hasOpenTargetLoan,
+  hasOpenTargetQardHasan,
   onViewMemberProfile,
   onAssignForMember,
 }: MemberOutstandingSheetProps) {
@@ -80,7 +80,7 @@ export function MemberOutstandingSheet({
   const [sortDir, setSortDir] = useState<OutstandingSheetSortDir>('desc');
   const [copiedTsv, setCopiedTsv] = useState(false);
 
-  const showActionCol = Boolean(canActAsAccountsCommittee && hasOpenTargetLoan && onAssignForMember);
+  const showActionCol = Boolean(canActAsAccountsCommittee && hasOpenTargetQardHasan && onAssignForMember);
 
   const allRows = useMemo(
     () => buildOutstandingSheetRows(payerDuesList),
@@ -152,8 +152,8 @@ export function MemberOutstandingSheet({
       savingsDue: t('colSavingsDue'),
       unpaidMonths: t('colUnpaidMonths'),
       kistiDue: t('colKistiDue'),
-      loanId: t('colLoanId'),
-      loanBalance: t('colLoanBalance'),
+      qardHasanId: t('colQardHasanId'),
+      qardHasanBalance: t('colQardHasanBalance'),
       totalOutstanding: t('colTotalOutstanding'),
       p2pAssigned: t('colP2pAssigned'),
       inFlightSent: t('colInFlight'),
@@ -192,7 +192,7 @@ export function MemberOutstandingSheet({
     { id: 'all', label: t('filterAll'), count: overallTotals.memberCount },
     { id: 'has_due', label: t('filterHasDue'), count: overallTotals.withDueCount },
     { id: 'overdue', label: t('filterOverdue'), count: overallTotals.overdueCount },
-    { id: 'active_loan', label: t('filterActiveLoan'), count: overallTotals.activeLoanCount },
+    { id: 'active_qard_hasan', label: t('filterActiveQardHasan'), count: overallTotals.activeQardHasanCount },
     { id: 'has_p2p', label: t('filterHasP2p') },
     { id: 'cleared', label: t('filterCleared'), count: overallTotals.clearedCount },
   ];
@@ -414,17 +414,17 @@ export function MemberOutstandingSheet({
                 <th
                   scope="col"
                   aria-sort={
-                    sortKey === 'activeLoanBalance' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
+                    sortKey === 'activeQardHasanBalance' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
                   }
                   className="border-r border-b border-emerald-700/70 dark:border-emerald-800/80 p-0 text-xs font-semibold whitespace-nowrap min-w-[122px]"
                 >
                   <button
                     type="button"
-                    onClick={() => handleSort('activeLoanBalance')}
+                    onClick={() => handleSort('activeQardHasanBalance')}
                     className="group w-full px-3 py-2.5 flex items-center justify-end gap-1 cursor-pointer hover:bg-emerald-800/45 transition-colors"
                   >
-                    <span>{t('colLoanBalance')}</span>
-                    {renderSortIcon('activeLoanBalance')}
+                    <span>{t('colQardHasanBalance')}</span>
+                    {renderSortIcon('activeQardHasanBalance')}
                   </button>
                 </th>
 
@@ -610,9 +610,9 @@ export function MemberOutstandingSheet({
                             row.memberName
                           )}
                         </div>
-                        {row.hasActiveLoan && row.activeLoanApplicationId && (
+                        {row.hasActiveQardHasan && row.activeQardHasanApplicationId && (
                           <div className="mt-0.5 font-mono text-[11px] text-teal-700 dark:text-teal-400">
-                            {row.activeLoanApplicationId}
+                            {row.activeQardHasanApplicationId}
                           </div>
                         )}
                       </td>
@@ -657,12 +657,12 @@ export function MemberOutstandingSheet({
                       <td className="border-r border-b border-slate-200/85 dark:border-slate-800 px-3 py-2 text-right font-mono tabular-nums whitespace-nowrap">
                         <span
                           className={
-                            row.activeLoanBalance > 0
+                            row.activeQardHasanBalance > 0
                               ? 'text-teal-800 dark:text-teal-300 font-medium'
                               : 'text-slate-300 dark:text-slate-600'
                           }
                         >
-                          {row.activeLoanBalance > 0 ? formatMoney(row.activeLoanBalance, ccy) : '—'}
+                          {row.activeQardHasanBalance > 0 ? formatMoney(row.activeQardHasanBalance, ccy) : '—'}
                         </span>
                       </td>
 
@@ -776,7 +776,7 @@ export function MemberOutstandingSheet({
                     {formatMoney(visibleTotals.kistiTotalDue, ccy)}
                   </td>
                   <td className="border-r border-slate-200 dark:border-slate-700 px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap text-teal-800 dark:text-teal-300">
-                    {formatMoney(visibleTotals.activeLoanBalance, ccy)}
+                    {formatMoney(visibleTotals.activeQardHasanBalance, ccy)}
                   </td>
                   <td className="border-r border-slate-200 dark:border-slate-700 px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap bg-slate-200/70 dark:bg-slate-700/60">
                     {formatMoney(visibleTotals.totalOutstanding, ccy)}
@@ -822,7 +822,7 @@ export function MemberOutstandingSheet({
             </span>
           )}
           <span className="font-medium text-teal-700 dark:text-teal-400">
-            {t('summaryActiveLoan', { count: visibleTotals.activeLoanCount })}
+            {t('summaryActiveQardHasan', { count: visibleTotals.activeQardHasanCount })}
           </span>
           <span className="font-medium text-emerald-700 dark:text-emerald-400">
             {t('summaryCleared', { count: visibleTotals.clearedCount })}

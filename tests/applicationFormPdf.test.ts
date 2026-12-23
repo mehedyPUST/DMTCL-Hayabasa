@@ -241,13 +241,13 @@ describe('Membership Application & Digital Agreement PDF single-page layout', ()
         { memberCode: 'ac001', applicantName: 'Md. Mehedy Hasan' },
         fixedDate
       )
-    ).toBe('Amanah-Digital-Agreement-AC001-2026-12-15.pdf');
+    ).toBe('Jiran-Digital-Agreement-AC001-2026-12-15.pdf');
 
     expect(
       buildMembershipApplicationPdfFileName(
         { applicantName: 'md. mehedy hasan' },
         fixedDate
       )
-    ).toBe('Amanah-Digital-Agreement-Md-Mehedy-Hasan-2026-12-15.pdf');
+    ).toBe('Jiran-Digital-Agreement-Md-Mehedy-Hasan-2026-12-15.pdf');
   });
 });

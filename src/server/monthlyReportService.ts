@@ -1,10 +1,10 @@
 import { jsPDF } from 'jspdf';
 import type { PublicUser } from '../types/cooperative.ts';
-import { resolveMonthlyContributionTarget } from '../utils/contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from '../utils/contributionSchedule.ts';
 import { buildSemanticDownloadFileName } from '../utils/fileNames.ts';
 import {
   computeEffectiveMemberStartMonth,
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../utils/projectDates.ts';
 import { getDhakaCurrentYearMonth, getDhakaTodayYmd, round2 } from '../utils/format.ts';
@@ -22,13 +22,13 @@ export interface MonthlyFundSummaryData {
   amanahHeight: number;
   currentBalance: number;
   activeQardHasanTotal: number;
-  monthContributionsTarget: number;
-  monthContributionsCollected: number;
+  monthSavingsTarget: number;
+  monthSavingsCollected: number;
   monthDueRemaining: number;
   clearedMembersCount: number;
-  contributingMembersCount: number;
+  savingMembersCount: number;
   activeMembersCount: number;
-  activeLoans: Array<{
+  activeQardHasans: Array<{
     id: string;
     borrowerName: string;
     borrowerCode: string;
@@ -36,7 +36,7 @@ export interface MonthlyFundSummaryData {
     remainingBalance: number;
     totalRepaid: number;
   }>;
-  monthContributions: Array<{
+  monthSavings: Array<{
     memberCode: string;
     memberName: string;
     amount: number;
@@ -88,22 +88,22 @@ export function buildMonthlyFundSummaryData(
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
   const overview = buildDashboardOverview(state, syntheticViewer);
   const projectStartYm = projectStartDate.slice(0, 7);
-  const contributingMembers = state.users.filter(
+  const savingMembers = state.users.filter(
     (u) => u.status === 'active' && !isAdminOnlyUser(u)
   );
-  const eligibleMembersForMonth = contributingMembers.filter(
+  const eligibleMembersForMonth = savingMembers.filter(
     (u) => computeEffectiveMemberStartMonth(u.joinedAt, projectStartYm, targetMonth) <= targetMonth
   );
-  const monthContribs = state.contributions.filter(
+  const monthSavings = state.savings.filter(
     (c) =>
       c.billingMonth === targetMonth &&
-      isContributionOnOrAfterProjectStart(c, projectStartDate)
+      isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
-  const approvedForMonth = monthContribs.filter((c) => c.status === 'approved');
+  const approvedForMonth = monthSavings.filter((c) => c.status === 'approved');
 
   const perMemberTarget =
     targetMonth >= projectStartYm
-      ? round2(resolveMonthlyContributionTarget(state.fundConfig, targetMonth))
+      ? round2(resolveMonthlySavingTarget(state.fundConfig, targetMonth))
       : 0;
   const approvedByMember = new Map<string, number>();
   approvedForMonth.forEach((c) => {
@@ -118,8 +118,8 @@ export function buildMonthlyFundSummaryData(
   const collected = round2(approvedForMonth.reduce((sum, c) => sum + c.amount, 0));
   const target = round2(eligibleMembersForMonth.length * perMemberTarget);
 
-  const activeLoans = (overview.treasury.activeBorrowers || []).map((item) => ({
-    id: item.loanId,
+  const activeQardHasans = (overview.treasury.activeBorrowers || []).map((item) => ({
+    id: item.qardHasanId,
     borrowerName: item.borrowerName,
     borrowerCode: item.borrowerCode,
     principal: item.mainAmount,
@@ -137,15 +137,15 @@ export function buildMonthlyFundSummaryData(
     generatedAt: new Date().toISOString(),
     amanahHeight: overview.treasury.amanahHeight,
     currentBalance: overview.treasury.currentBalance,
-    activeQardHasanTotal: overview.treasury.activeLoansOutstanding,
-    monthContributionsTarget: target,
-    monthContributionsCollected: collected,
+    activeQardHasanTotal: overview.treasury.activeQardHasansOutstanding,
+    monthSavingsTarget: target,
+    monthSavingsCollected: collected,
     monthDueRemaining: Math.max(0, round2(target - collected)),
     clearedMembersCount,
-    contributingMembersCount: contributingMembers.length,
+    savingMembersCount: savingMembers.length,
     activeMembersCount: state.users.filter((u) => u.status === 'active').length,
-    activeLoans,
-    monthContributions: monthContribs.map((c) => ({
+    activeQardHasans,
+    monthSavings: monthSavings.map((c) => ({
       memberCode: c.memberCode,
       memberName: c.memberName,
       amount: c.amount,
@@ -209,11 +209,11 @@ export function generateMonthlyFundSummaryPdfBuffer(
     ['Active Qard Hasan Principal', fmtMoney(summary.activeQardHasanTotal, summary.currency)],
     [
       `Month Savings (${summary.monthKey})`,
-      `${fmtMoney(summary.monthContributionsCollected, summary.currency)} / ${fmtMoney(summary.monthContributionsTarget, summary.currency)}`,
+      `${fmtMoney(summary.monthSavingsCollected, summary.currency)} / ${fmtMoney(summary.monthSavingsTarget, summary.currency)}`,
     ],
     [
       'Member Clearance Standing',
-      `${summary.clearedMembersCount} / ${summary.contributingMembersCount} members cleared`,
+      `${summary.clearedMembersCount} / ${summary.savingMembersCount} members cleared`,
     ],
     ['Accounts Committee', summary.currentManagerName],
   ];
@@ -244,10 +244,10 @@ export function generateMonthlyFundSummaryPdfBuffer(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(15, 118, 110);
-  doc.text(`Active Qard Hasan Portfolio (${summary.activeLoans.length})`, margin, y);
+  doc.text(`Active Qard Hasan Portfolio (${summary.activeQardHasans.length})`, margin, y);
   y += 4;
 
-  if (summary.activeLoans.length === 0) {
+  if (summary.activeQardHasans.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(100, 116, 139);
@@ -265,17 +265,17 @@ export function generateMonthlyFundSummaryPdfBuffer(
     doc.text('Remaining Due', margin + 136, y + 4.8);
     y += 8;
 
-    summary.activeLoans.forEach((loan) => {
+    summary.activeQardHasans.forEach((qardHasan) => {
       ensurePageSpace(7);
       doc.setFont('courier', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(15, 23, 42);
-      doc.text(loan.id, margin + 2, y + 4);
+      doc.text(qardHasan.id, margin + 2, y + 4);
       doc.setFont('helvetica', 'normal');
-      doc.text(`${loan.borrowerName} (${loan.borrowerCode})`.slice(0, 32), margin + 34, y + 4);
+      doc.text(`${qardHasan.borrowerName} (${qardHasan.borrowerCode})`.slice(0, 32), margin + 34, y + 4);
       doc.setFont('courier', 'normal');
-      doc.text(fmtMoney(loan.principal, summary.currency), margin + 96, y + 4);
-      doc.text(fmtMoney(loan.remainingBalance, summary.currency), margin + 136, y + 4);
+      doc.text(fmtMoney(qardHasan.principal, summary.currency), margin + 96, y + 4);
+      doc.text(fmtMoney(qardHasan.remainingBalance, summary.currency), margin + 136, y + 4);
       doc.setDrawColor(241, 245, 249);
       doc.line(margin, y + 6, pageWidth - margin, y + 6);
       y += 6.5;
@@ -288,10 +288,10 @@ export function generateMonthlyFundSummaryPdfBuffer(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(5, 150, 105);
-  doc.text(`Monthly Savings Entries — ${summary.monthKey} (${summary.monthContributions.length})`, margin, y);
+  doc.text(`Monthly Savings Entries — ${summary.monthKey} (${summary.monthSavings.length})`, margin, y);
   y += 4;
 
-  if (summary.monthContributions.length === 0) {
+  if (summary.monthSavings.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(100, 116, 139);
@@ -310,7 +310,7 @@ export function generateMonthlyFundSummaryPdfBuffer(
     doc.text('Status', margin + 150, y + 4.8);
     y += 8;
 
-    summary.monthContributions.forEach((entry) => {
+    summary.monthSavings.forEach((entry) => {
       ensurePageSpace(7);
       doc.setFont('courier', 'normal');
       doc.setFontSize(8);

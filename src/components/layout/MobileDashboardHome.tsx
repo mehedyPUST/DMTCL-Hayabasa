@@ -20,10 +20,10 @@ import {
   MobileDashboardHomeSkeleton,
 } from './DashboardSkeletons.tsx';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
   DashboardSectionId,
-  LoanRequest,
+  QardHasanRequest,
   MobileMemberTileId,
   PublicUser,
   SessionRole,
@@ -54,7 +54,7 @@ import {
   ActiveBorrowersIcon,
   AlertNoticeIcon,
   ClockQueueIcon,
-  ContributionIcon,
+  SavingIcon,
   MembersIcon,
   MonthlyPulseIcon,
   QardHasanIcon,
@@ -83,8 +83,8 @@ type MobileSheetId =
 
 interface MobileDashboardHomeProps {
   overview: DashboardOverview | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   user: PublicUser;
   activeSessionRole?: SessionRole;
   availableSessionRoles?: SessionRole[];
@@ -99,7 +99,7 @@ interface MobileDashboardHomeProps {
   hasUnreadPriorityNotification?: boolean;
   onNavigate: (section: DashboardSectionId) => void;
   onOpenManagerDeskTab?: (tab: CommitteeDeskTab) => void;
-  onOpenLoanModal?: () => void;
+  onOpenQardHasanModal?: () => void;
   onViewMemberProfile?: (userId: string) => void;
   onOpenP2pAckWindow?: (focusedKey?: string) => void;
   onRefresh: () => Promise<void>;
@@ -337,8 +337,8 @@ function MfsGridTileButton({
 
 export function MobileDashboardHome({
   overview,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   user,
   activeSessionRole,
   availableSessionRoles,
@@ -353,7 +353,7 @@ export function MobileDashboardHome({
   hasUnreadPriorityNotification = false,
   onNavigate,
   onOpenManagerDeskTab,
-  onOpenLoanModal,
+  onOpenQardHasanModal,
   onViewMemberProfile,
   onOpenP2pAckWindow,
   onRefresh,
@@ -395,7 +395,7 @@ export function MobileDashboardHome({
     resolvedActiveRole
   );
   const canDeskQard = canAccessCommitteeDeskTab('qard-hasan', roleAccess);
-  const canDeskContributions = canAccessCommitteeDeskTab('contributions', roleAccess);
+  const canDeskSavings = canAccessCommitteeDeskTab('savings', roleAccess);
   const canDeskInstallments = canAccessCommitteeDeskTab('installments', roleAccess);
   const handleRoleSwitch = async (nextRole: SessionRole): Promise<void> => {
     if (onSwitchRole) {
@@ -415,17 +415,17 @@ export function MobileDashboardHome({
   const incomingP2pAckItems = useMemo(() => {
     if (isAdmin || user.status !== 'active') return [];
     return collectIncomingP2pAckItems({
-      contributions,
-      loans,
+      savings,
+      qardHasans,
       recipientUserId: user.id,
       projectStartDate,
     });
-  }, [isAdmin, user.status, user.id, contributions, loans, projectStartDate]);
+  }, [isAdmin, user.status, user.id, savings, qardHasans, projectStartDate]);
 
   const recentActivity = useMemo(() => {
     const list: Array<{
       id: string;
-      kind: 'contribution' | 'loan';
+      kind: 'saving' | 'qardHasan';
       title: string;
       subtitle: string;
       amount: number;
@@ -434,13 +434,13 @@ export function MobileDashboardHome({
       target: DashboardSectionId;
     }> = [];
 
-    contributions
+    savings
       .filter((c) => (isAdmin ? true : c.userId === user.id))
       .slice(0, 8)
       .forEach((c) => {
         list.push({
           id: `c-${c.id}`,
-          kind: 'contribution',
+          kind: 'saving',
           title: isAdmin
             ? `${c.memberName} · ${formatBillingMonth(c.billingMonth)}`
             : `${tDash('mobile.monthlySavingsLabel')} · ${formatBillingMonth(c.billingMonth)}`,
@@ -448,11 +448,11 @@ export function MobileDashboardHome({
           amount: c.amount,
           status: c.status,
           dateIso: c.reviewedAt || c.submittedAt,
-          target: isAdmin ? 'transaction-history' : 'monthly-contribution',
+          target: isAdmin ? 'transaction-history' : 'monthly-savings',
         });
       });
 
-    loans
+    qardHasans
       .filter((l) =>
         isAdmin
           ? true
@@ -463,7 +463,7 @@ export function MobileDashboardHome({
       .forEach((l) => {
         list.push({
           id: `l-${l.id}`,
-          kind: 'loan',
+          kind: 'qardHasan',
           title: isAdmin
             ? `${l.borrowerName} · ${l.id}`
             : `${tDash('mobile.qardHasanLabel')} · ${l.id}`,
@@ -477,7 +477,7 @@ export function MobileDashboardHome({
 
     list.sort((a, b) => b.dateIso.localeCompare(a.dateIso));
     return list.slice(0, 5);
-  }, [contributions, loans, isAdmin, user.id, user.memberCode, tDash, tCommon]);
+  }, [savings, qardHasans, isAdmin, user.id, user.memberCode, tDash, tCommon]);
 
   const resolvedMemberIcons = resolveMemberMobileOverviewIcons({
     userIcons: user.mobileOverviewIcons,
@@ -562,8 +562,8 @@ export function MobileDashboardHome({
 
   const { config, treasury, personal, phase, daysUntilMaturity } = overview;
 
-  const myActiveOrPendingLoan = !isAdmin
-    ? loans.find(
+  const myActiveOrPendingQardHasan = !isAdmin
+    ? qardHasans.find(
         (l) =>
           (l.borrowerId === user.id ||
             (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
@@ -578,10 +578,10 @@ export function MobileDashboardHome({
             'active',
           ].includes(l.status)
       ) ||
-      (personal.eligibility?.activeLoanId
-        ? loans.find(
+      (personal.eligibility?.activeQardHasanId
+        ? qardHasans.find(
             (l) =>
-              l.id === personal.eligibility.activeLoanId &&
+              l.id === personal.eligibility.activeQardHasanId &&
               l.status !== 'rejected' &&
               l.status !== 'repaid'
           ) || null
@@ -590,19 +590,19 @@ export function MobileDashboardHome({
 
   const totalQueueCount =
     treasury.pendingShuraReviewCount +
-    treasury.pendingLoansReviewCount +
+    treasury.pendingQardHasansReviewCount +
     treasury.pendingVotesCount +
-    treasury.pendingContributionsCount +
+    treasury.pendingSavingsCount +
     treasury.pendingDisbursementsCount +
     treasury.pendingRepaymentsCount;
 
-  const thisMonthContribPct =
-    treasury.thisMonthContributionTarget > 0
+  const thisMonthSavingPct =
+    treasury.thisMonthSavingTarget > 0
       ? Math.min(
           100,
           Math.round(
-            (treasury.thisMonthContributionCollected /
-              treasury.thisMonthContributionTarget) *
+            (treasury.thisMonthSavingCollected /
+              treasury.thisMonthSavingTarget) *
               100
           )
         )
@@ -617,69 +617,69 @@ export function MobileDashboardHome({
         )
       : 0;
 
-  const loanProgress = (() => {
-    if (!myActiveOrPendingLoan) return null;
-    const loan = myActiveOrPendingLoan;
+  const qardHasanProgress = (() => {
+    if (!myActiveOrPendingQardHasan) return null;
+    const qardHasan = myActiveOrPendingQardHasan;
     let progressPct = 20;
     let stageCaption = '';
     let barColor = 'bg-amber-500';
-    if (loan.status === 'pending_shura_review') {
-      const activeRound = loan.shuraReviewRound || 1;
+    if (qardHasan.status === 'pending_shura_review') {
+      const activeRound = qardHasan.shuraReviewRound || 1;
       const signedCount =
-        loan.shuraVotesCount ??
-        (loan.shuraReviews || []).filter(
+        qardHasan.shuraVotesCount ??
+        (qardHasan.shuraReviews || []).filter(
           (r) => r.decision === 'approve' && (r.round || 1) === activeRound
         ).length;
-      const requiredCount = Math.max(5, loan.shuraRequiredSignatures || 5);
+      const requiredCount = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
       progressPct = Math.max(20, Math.min(75, 20 + Math.round((signedCount / requiredCount) * 55)));
       stageCaption = tDash('overviewView.stageShuraReview', {
         signed: signedCount,
         total: requiredCount,
       });
-    } else if (loan.status === 'shura_declined') {
+    } else if (qardHasan.status === 'shura_declined') {
       progressPct = 25;
       barColor = 'bg-rose-500';
       stageCaption = tDash('overviewView.stageShuraReturned', {
-        reason: loan.shuraDeclineSummary?.reason || tDash('overviewView.stageShuraReturnedFallback'),
+        reason: qardHasan.shuraDeclineSummary?.reason || tDash('overviewView.stageShuraReturnedFallback'),
       });
-    } else if (loan.status === 'pending_manager_review') {
+    } else if (qardHasan.status === 'pending_manager_review') {
       progressPct = 35;
       stageCaption = tDash('mobile.queuedInDesk', {
         desk: activeDeskLabel,
       });
-    } else if (loan.status === 'pending_vote') {
+    } else if (qardHasan.status === 'pending_vote') {
       progressPct = 60;
-      const cast = loan.totalVotesCast ?? loan.votes.length;
+      const cast = qardHasan.totalVotesCast ?? qardHasan.votes.length;
       stageCaption = tDash('mobile.secretBallotOpen', {
         cast,
-        total: loan.totalEligibleVoters,
+        total: qardHasan.totalEligibleVoters,
       });
-    } else if (loan.status === 'pending_accounts_decision') {
+    } else if (qardHasan.status === 'pending_accounts_decision') {
       progressPct = 78;
       stageCaption = tDash('overviewView.stageAccountsDecision');
       barColor = 'bg-teal-600 dark:bg-teal-500';
-    } else if (loan.status === 'deferred_next_month') {
+    } else if (qardHasan.status === 'deferred_next_month') {
       progressPct = 65;
       stageCaption = tDash('overviewView.stageDeferredNextMonth', {
-        month: loan.deferredToMonth || '—',
+        month: qardHasan.deferredToMonth || '—',
       });
       barColor = 'bg-amber-500';
-    } else if (loan.status === 'approved_pending_disbursement') {
+    } else if (qardHasan.status === 'approved_pending_disbursement') {
       progressPct = 85;
       stageCaption = tDash('mobile.quorumApprovedPayout');
       barColor = 'bg-teal-600 dark:bg-teal-500';
-    } else if (loan.status === 'active') {
+    } else if (qardHasan.status === 'active') {
       progressPct =
-        loan.amount > 0
-          ? Math.min(100, Math.round((loan.totalRepaid / loan.amount) * 100))
+        qardHasan.amount > 0
+          ? Math.min(100, Math.round((qardHasan.totalRepaid / qardHasan.amount) * 100))
           : 0;
       stageCaption = tDash('mobile.repaidOfTotal', {
-        repaid: formatMoney(loan.totalRepaid, ccy),
-        total: formatMoney(loan.amount, ccy),
+        repaid: formatMoney(qardHasan.totalRepaid, ccy),
+        total: formatMoney(qardHasan.amount, ccy),
       });
       barColor = 'bg-emerald-600';
     }
-    return { loan, progressPct, stageCaption, barColor };
+    return { qardHasan, progressPct, stageCaption, barColor };
   })();
 
   const openSheetWithHaptic = (sheet: Exclude<MobileSheetId, null>) => {
@@ -709,17 +709,17 @@ export function MobileDashboardHome({
   };
 
   const memberTileById: Record<MobileMemberTileId, DashboardIconTile> = {
-    'pay-monthly-contribution': makeTile(
-      'pay-monthly-contribution',
-      tNav('contributions'),
-      () => onNavigate('monthly-contribution'),
-      { badge: isCommitteeMember ? pendingBadgeCount('monthly-contribution') : 0 }
+    'pay-monthly-savings': makeTile(
+      'pay-monthly-savings',
+      tNav('savings'),
+      () => onNavigate('monthly-savings'),
+      { badge: isCommitteeMember ? pendingBadgeCount('monthly-savings') : 0 }
     ),
     'qard-hasan': makeTile('qard-hasan', tNav('qardHasan'), () =>
       onNavigate('qard-hasan')
     ),
-    'request-loan': makeTile('request-loan', tNav('requestLoan'), () =>
-      onOpenLoanModal ? onOpenLoanModal() : onNavigate('qard-hasan')
+    'request-qard-hasan': makeTile('request-qard-hasan', tNav('requestQardHasan'), () =>
+      onOpenQardHasanModal ? onOpenQardHasanModal() : onNavigate('qard-hasan')
     ),
     'my-amanah': makeTile('my-amanah', tNav('myAmanah'), () => onNavigate('my-amanah'), {
       badge: isCommitteeMember ? pendingBadgeCount('my-amanah') : 0,
@@ -794,18 +794,18 @@ export function MobileDashboardHome({
       () => onNavigate('member-registry'),
       { badge: pendingBadgeCount('member-registry') }
     ),
-    'verify-contributions': makeTile(
-      'verify-contributions',
-      tIconEditor('tiles.managerContributions'),
+    'verify-savings': makeTile(
+      'verify-savings',
+      tIconEditor('tiles.managerSavings'),
       () =>
         onOpenManagerDeskTab
-          ? onOpenManagerDeskTab('contributions')
+          ? onOpenManagerDeskTab('savings')
           : onNavigate('committee-desk'),
-      { badge: treasury.pendingContributionsCount }
+      { badge: treasury.pendingSavingsCount }
     ),
     'review-qard-hasan': makeTile(
       'review-qard-hasan',
-      tIconEditor('tiles.managerLoans'),
+      tIconEditor('tiles.managerQardHasans'),
       () =>
         onOpenManagerDeskTab
           ? onOpenManagerDeskTab('qard-hasan')
@@ -813,7 +813,7 @@ export function MobileDashboardHome({
       {
         badge:
           treasury.pendingShuraReviewCount +
-          treasury.pendingLoansReviewCount +
+          treasury.pendingQardHasansReviewCount +
           treasury.pendingDisbursementsCount,
       }
     ),
@@ -856,8 +856,8 @@ export function MobileDashboardHome({
         daysUntilMaturity={daysUntilMaturity}
         user={user}
         totalQueueCount={totalQueueCount}
-        thisMonthContribPct={thisMonthContribPct}
-        loanProgress={loanProgress}
+        thisMonthSavingPct={thisMonthSavingPct}
+        qardHasanProgress={qardHasanProgress}
         onOpenSheet={(sheet) => openSheetWithHaptic(sheet)}
         onNavigate={onNavigate}
       />
@@ -884,36 +884,36 @@ export function MobileDashboardHome({
           whileTap={{ scale: 0.985 }}
           transition={MFS_TAP_SPRING}
           onClick={() =>
-            onNavigate(personal.dueContributionAmount > 0 ? 'monthly-contribution' : 'my-amanah')
+            onNavigate(personal.dueSavingAmount > 0 ? 'monthly-savings' : 'my-amanah')
           }
           className={`w-full min-h-[50px] px-3.5 py-2.5 rounded-2xl border ring-1 ring-inset ring-white/80 dark:ring-white/[0.04] shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45)] flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
-            personal.dueContributionAmount > 0
+            personal.dueSavingAmount > 0
               ? 'border-amber-200/85 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/25'
               : 'border-emerald-200/80 dark:border-emerald-900/50 bg-white/95 dark:bg-slate-900/90'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-emerald-500/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <ContributionIcon className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+              <SavingIcon className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                 {tDash('mobile.mySavings')} · <span className="font-mono">{user.memberCode}</span>
               </div>
               <div className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white truncate">
-                {formatMoney(personal.totalContributed, ccy)}
+                {formatMoney(personal.totalSaved, ccy)}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {personal.dueContributionAmount > 0 ? (
+            {personal.dueSavingAmount > 0 ? (
               <span className="text-right">
                 <span className="block text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
                   {tDash('mobile.banner.dueNowSuffix')}
                 </span>
                 <span className="block font-mono text-[13px] font-bold tabular-nums text-amber-800 dark:text-amber-300">
-                  {formatMoney(personal.dueContributionAmount, ccy)}
+                  {formatMoney(personal.dueSavingAmount, ccy)}
                 </span>
               </span>
             ) : (
@@ -933,7 +933,7 @@ export function MobileDashboardHome({
         (!isAdmin && !personal.eligibility.noOverdueInstallments) ||
         (isAdmin && treasury.overdueInstallmentsCount > 0) ||
         (isAdmin && treasury.pendingMembersCount > 0) ||
-        loanProgress) && (
+        qardHasanProgress) && (
         <div className="space-y-2">
           {!isAdmin &&
             (incomingP2pAckItems.length > 0 || (personal.pendingP2pAckCount || 0) > 0) && (
@@ -946,11 +946,11 @@ export function MobileDashboardHome({
                   if (onOpenP2pAckWindow) {
                     onOpenP2pAckWindow(focusedKey);
                   } else {
-                    onNavigate('monthly-contribution');
+                    onNavigate('monthly-savings');
                   }
                 }}
-                onNavigateContributions={() => onNavigate('monthly-contribution')}
-                onNavigateLoans={() => onNavigate('qard-hasan')}
+                onNavigateSavings={() => onNavigate('monthly-savings')}
+                onNavigateQardHasans={() => onNavigate('qard-hasan')}
               />
             )}
 
@@ -974,7 +974,7 @@ export function MobileDashboardHome({
                       : tDash('alerts.overdueInstallments', { count: personal.eligibility.overdueCount ?? 0 })}
                   </div>
                   <div className="text-xs text-red-800 dark:text-red-300 truncate">
-                    {isAdmin ? tDash('alerts.tapInspectBorrowers') : tDash('alerts.tapSettleLoan')}
+                    {isAdmin ? tDash('alerts.tapInspectBorrowers') : tDash('alerts.tapSettleQardHasan')}
                   </div>
                 </div>
               </div>
@@ -1005,24 +1005,24 @@ export function MobileDashboardHome({
             </button>
           )}
 
-          {loanProgress && (() => {
+          {qardHasanProgress && (() => {
             const stageIdx =
-              loanProgress.loan.status === 'pending_shura_review' ||
-              loanProgress.loan.status === 'shura_declined' ||
-              loanProgress.loan.status === 'pending_manager_review'
+              qardHasanProgress.qardHasan.status === 'pending_shura_review' ||
+              qardHasanProgress.qardHasan.status === 'shura_declined' ||
+              qardHasanProgress.qardHasan.status === 'pending_manager_review'
                 ? 0
-                : loanProgress.loan.status === 'pending_vote'
+                : qardHasanProgress.qardHasan.status === 'pending_vote'
                   ? 1
-                  : loanProgress.loan.status === 'pending_accounts_decision' ||
-                      loanProgress.loan.status === 'deferred_next_month' ||
-                      loanProgress.loan.status === 'approved_pending_disbursement'
+                  : qardHasanProgress.qardHasan.status === 'pending_accounts_decision' ||
+                      qardHasanProgress.qardHasan.status === 'deferred_next_month' ||
+                      qardHasanProgress.qardHasan.status === 'approved_pending_disbursement'
                     ? 2
                     : 3;
             const stageLabels = [
-              tDash('mobile.loanStepShura'),
-              tDash('mobile.loanStepBallot'),
-              tDash('mobile.loanStepPayout'),
-              tDash('mobile.loanStepRepay'),
+              tDash('mobile.qardHasanStepShura'),
+              tDash('mobile.qardHasanStepBallot'),
+              tDash('mobile.qardHasanStepPayout'),
+              tDash('mobile.qardHasanStepRepay'),
             ];
             return (
               <div className="rounded-2xl border border-teal-200/80 dark:border-teal-900/60 bg-teal-50/65 dark:bg-teal-950/25 p-3.5 space-y-2.5">
@@ -1030,17 +1030,17 @@ export function MobileDashboardHome({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
                       <QardHasanIcon className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                      <span className="font-mono">{loanProgress.loan.applicationId || loanProgress.loan.id}</span>
+                      <span className="font-mono">{qardHasanProgress.qardHasan.applicationId || qardHasanProgress.qardHasan.id}</span>
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
-                        {formatMoney(loanProgress.loan.amount, ccy)}
+                        {formatMoney(qardHasanProgress.qardHasan.amount, ccy)}
                       </span>
                     </div>
                     <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 flex flex-wrap items-center gap-1.5">
-                      <StatusText status={loanProgress.loan.status} />
+                      <StatusText status={qardHasanProgress.qardHasan.status} />
                       <span aria-hidden="true">·</span>
                       <span className="font-mono tabular-nums">
-                        {loanProgress.loan.installmentMonths} {tCommon('monthsShort')}
+                        {qardHasanProgress.qardHasan.installmentMonths} {tCommon('monthsShort')}
                       </span>
                     </div>
                   </div>
@@ -1048,13 +1048,13 @@ export function MobileDashboardHome({
                     type="button"
                     onClick={() =>
                       onNavigate(
-                        loanProgress.loan.status === 'pending_vote' ? 'voting' : 'qard-hasan'
+                        qardHasanProgress.qardHasan.status === 'pending_vote' ? 'voting' : 'qard-hasan'
                       )
                     }
                     className="min-h-[36px] px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-all"
                   >
                     <span>
-                      {loanProgress.loan.status === 'pending_vote'
+                      {qardHasanProgress.qardHasan.status === 'pending_vote'
                         ? tDash('alerts.openVoting')
                         : tDash('alerts.openQardHasan')}
                     </span>
@@ -1065,7 +1065,7 @@ export function MobileDashboardHome({
                 {/* 4-Stage Visual Stepper */}
                 <div className="grid grid-cols-4 gap-1 pt-0.5">
                   {stageLabels.map((lbl, idx) => {
-                    const done = stageIdx > idx || (stageIdx === 3 && idx === 3 && loanProgress.progressPct === 100);
+                    const done = stageIdx > idx || (stageIdx === 3 && idx === 3 && qardHasanProgress.progressPct === 100);
                     const active = stageIdx === idx;
                     return (
                       <div key={lbl} className="space-y-1">
@@ -1095,14 +1095,14 @@ export function MobileDashboardHome({
                 <div className="space-y-1">
                   <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${loanProgress.barColor}`}
-                      style={{ width: `${loanProgress.progressPct}%` }}
+                      className={`h-full rounded-full transition-all duration-300 ${qardHasanProgress.barColor}`}
+                      style={{ width: `${qardHasanProgress.progressPct}%` }}
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="truncate">{loanProgress.stageCaption}</span>
+                    <span className="truncate">{qardHasanProgress.stageCaption}</span>
                     <span className="font-mono tabular-nums shrink-0 font-semibold">
-                      {loanProgress.progressPct}%
+                      {qardHasanProgress.progressPct}%
                     </span>
                   </div>
                 </div>
@@ -1162,13 +1162,13 @@ export function MobileDashboardHome({
               <div className="h-1 w-full rounded-full bg-slate-100 dark:bg-[#082B39] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-700 dark:from-[#00ED64] dark:to-[#13AA52]"
-                  style={{ width: `${thisMonthContribPct}%` }}
+                  style={{ width: `${thisMonthSavingPct}%` }}
                 />
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
                 {tDash('kpi.membersMonthPct', {
-                  count: treasury.contributingMembersCount,
-                  pct: thisMonthContribPct,
+                  count: treasury.savingMembersCount,
+                  pct: thisMonthSavingPct,
                 })}
               </div>
             </div>
@@ -1324,13 +1324,13 @@ export function MobileDashboardHome({
                 <div className="flex items-center gap-3 min-w-0">
                   <span
                     className={`w-10 h-10 rounded-xl border shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_3px_8px_-4px_rgba(16,185,129,0.12)] dark:shadow-none flex items-center justify-center shrink-0 ${
-                      item.kind === 'contribution'
+                      item.kind === 'saving'
                         ? 'border-emerald-700/20 dark:border-[#0B5340] bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:bg-none dark:bg-[#023430] text-emerald-700 mdb-icon-emerald'
                         : 'border-amber-700/20 dark:border-[#5C4408] bg-gradient-to-br from-amber-50 via-amber-50/90 to-amber-100/90 dark:bg-none dark:bg-[#291F05] text-amber-700 mdb-icon-gold'
                     }`}
                   >
-                    {item.kind === 'contribution' ? (
-                      <ContributionIcon className="w-[19px] h-[19px]" strokeWidth={1.75} aria-hidden="true" />
+                    {item.kind === 'saving' ? (
+                      <SavingIcon className="w-[19px] h-[19px]" strokeWidth={1.75} aria-hidden="true" />
                     ) : (
                       <QardHasanIcon className="w-[19px] h-[19px]" strokeWidth={1.75} aria-hidden="true" />
                     )}
@@ -1386,19 +1386,19 @@ export function MobileDashboardHome({
         <div className="grid grid-cols-2 gap-2.5">
           <div className="rounded-xl bg-slate-50/85 dark:bg-slate-950/45 p-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 font-medium">
-              <span className="truncate">{tDash('sheets.thisMonthContribution')}</span>
+              <span className="truncate">{tDash('sheets.thisMonthSaving')}</span>
               <MonthlyPulseIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             </div>
             <div className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatMoney(treasury.thisMonthContributionCollected, ccy)}{' '}
+              {formatMoney(treasury.thisMonthSavingCollected, ccy)}{' '}
               <span className="text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
-                / {formatMoney(treasury.thisMonthContributionTarget, ccy)}
+                / {formatMoney(treasury.thisMonthSavingTarget, ccy)}
               </span>
             </div>
             <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-emerald-700 rounded-full"
-                style={{ width: `${thisMonthContribPct}%` }}
+                style={{ width: `${thisMonthSavingPct}%` }}
               />
             </div>
           </div>
@@ -1475,7 +1475,7 @@ export function MobileDashboardHome({
 
           {treasury.thisMonthMemberClearance.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              {tDash('sheets.noActiveContributors')}
+              {tDash('sheets.noActiveSavers')}
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
@@ -1499,7 +1499,7 @@ export function MobileDashboardHome({
                       </span>
                     </div>
                     <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {formatMoney(entry.contributedAmount, ccy)} /{' '}
+                      {formatMoney(entry.savedAmount, ccy)} /{' '}
                       {formatMoney(entry.targetAmount, ccy)}
                     </div>
                   </div>
@@ -1549,20 +1549,20 @@ export function MobileDashboardHome({
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                  {tDash('sheets.pendingLoanReviews')}
+                  {tDash('sheets.pendingQardHasanReviews')}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
                   {canDeskQard
                     ? tDash('sheets.initiateBallotInDesk', {
                         desk: activeDeskLabel,
                       })
-                    : tDash('sheets.inspectLoanQueue')}
+                    : tDash('sheets.inspectQardHasanQueue')}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingShuraReviewCount + treasury.pendingLoansReviewCount}
+                {treasury.pendingShuraReviewCount + treasury.pendingQardHasansReviewCount}
               </span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </div>
@@ -1601,38 +1601,38 @@ export function MobileDashboardHome({
             type="button"
             onClick={() => {
               setActiveSheet(null);
-              if (canDeskContributions && onOpenManagerDeskTab) onOpenManagerDeskTab('contributions');
+              if (canDeskSavings && onOpenManagerDeskTab) onOpenManagerDeskTab('savings');
               else
                 onNavigate(
-                  canDeskContributions
+                  canDeskSavings
                     ? 'committee-desk'
                     : isAdmin || isGovernanceCommittee
                       ? 'transaction-history'
-                      : 'monthly-contribution'
+                      : 'monthly-savings'
                 );
             }}
             className="w-full min-h-[64px] py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/35 cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-10 h-10 rounded-xl border border-emerald-700/20 dark:border-[#0B5340] bg-gradient-to-br from-emerald-50 via-emerald-50/90 to-emerald-100/95 dark:bg-none dark:bg-[#023430] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-none flex items-center justify-center shrink-0">
-                <ContributionIcon className="w-[19px] h-[19px] text-emerald-700 mdb-icon-emerald" strokeWidth={1.7} />
+                <SavingIcon className="w-[19px] h-[19px] text-emerald-700 mdb-icon-emerald" strokeWidth={1.7} />
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
                   {tDash('sheets.pendingDeposits')}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 truncate mt-0.5">
-                  {canDeskContributions
+                  {canDeskSavings
                     ? tDash('sheets.reviewInDesk', {
                         desk: activeDeskLabel,
                       })
-                    : tDash('sheets.viewContribStatus')}
+                    : tDash('sheets.viewSavingStatus')}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                {treasury.pendingContributionsCount}
+                {treasury.pendingSavingsCount}
               </span>
               <ChevronRight className="w-4 h-4 text-slate-400" />
             </div>
@@ -1722,7 +1722,7 @@ export function MobileDashboardHome({
         title={tDash('sheets.activeBorrowersTitle')}
         subtitle={tDash('sheets.activeBorrowersSubtitle', {
           count: treasury.activeBorrowers.length,
-          amount: formatMoney(treasury.totalLoansDisbursed, ccy),
+          amount: formatMoney(treasury.totalQardHasansDisbursed, ccy),
         })}
       >
         {treasury.activeBorrowers.length === 0 ? (
@@ -1733,7 +1733,7 @@ export function MobileDashboardHome({
           <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
             {treasury.activeBorrowers.map((b) => (
               <button
-                key={b.loanId}
+                key={b.qardHasanId}
                 type="button"
                 onClick={() => {
                   if (onViewMemberProfile) {
@@ -1751,7 +1751,7 @@ export function MobileDashboardHome({
                     </span>
                   </div>
                   <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    {b.loanId}
+                    {b.qardHasanId}
                     {b.nextDueDate ? ` · ${tDash('sheets.duePrefix', { date: formatShortDate(b.nextDueDate) })}` : ''}
                     {b.missedInstallmentsCount > 0 && (
                       <span className="text-red-600 dark:text-red-400 ml-1">

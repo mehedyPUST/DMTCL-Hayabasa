@@ -8,7 +8,7 @@ export const FAQ_CATEGORIES: Array<{ key: FaqFilterCategory; label: string }> = 
   { key: 'all', label: 'All Questions' },
   { key: 'membership', label: 'Membership' },
   { key: 'fund', label: 'Fund & Savings' },
-  { key: 'loans', label: 'Qard Hasan' },
+  { key: 'qardHasans', label: 'Qard Hasan' },
   { key: 'governance', label: 'Governance & Halal' },
 ];
 
@@ -18,7 +18,7 @@ export const FAQ_CATEGORY_META: Record<
 > = {
   membership: { label: 'Membership', hue: 'emerald' },
   fund: { label: 'Fund & Savings', hue: 'sky' },
-  loans: { label: 'Qard Hasan', hue: 'amber' },
+  qardHasans: { label: 'Qard Hasan', hue: 'amber' },
   governance: { label: 'Governance & Halal', hue: 'violet' },
 };
 

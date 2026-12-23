@@ -6,11 +6,11 @@ import { Lock, ShieldCheck, X, XCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
-import type { EligibilityCheck, FundConfig, LoanRequest, PublicUser } from '../../types/cooperative.ts';
+import type { EligibilityCheck, FundConfig, QardHasanRequest, PublicUser } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { formatMoney } from '../../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
-import { RequestQardHasanLoanForm } from './RequestQardHasanLoanForm.tsx';
+import { RequestQardHasanQardHasanForm } from './RequestQardHasanLoanForm.tsx';
 
 interface RequestQardHasanModalProps {
   open: boolean;
@@ -19,8 +19,8 @@ interface RequestQardHasanModalProps {
   eligibility: EligibilityCheck | null;
   config: FundConfig | null;
   availableLiquidity: number;
-  resubmitLoan?: LoanRequest | null;
-  onSubmitted: (loan: LoanRequest) => Promise<void> | void;
+  resubmitQardHasan?: QardHasanRequest | null;
+  onSubmitted: (qardHasan: QardHasanRequest) => Promise<void> | void;
 }
 
 export function RequestQardHasanModal({
@@ -30,13 +30,13 @@ export function RequestQardHasanModal({
   eligibility: eligibilityProp,
   config,
   availableLiquidity,
-  resubmitLoan = null,
+  resubmitQardHasan = null,
   onSubmitted,
 }: RequestQardHasanModalProps) {
-  const t = useTranslations('Loans.modal');
-  const tf = useTranslations('Loans.form');
+  const t = useTranslations('QardHasans.modal');
+  const tf = useTranslations('QardHasans.form');
   const ccy = config?.currency || 'BDT';
-  const maxLoanAmount = Math.min(config?.maxLoanAmount || 50000, 50000);
+  const maxQardHasanAmount = Math.min(config?.maxQardHasanAmount || 50000, 50000);
   const maxInstallmentMonths = config?.maxInstallmentMonths || 10;
 
   const [mounted, setMounted] = useState(false);
@@ -150,7 +150,7 @@ export function RequestQardHasanModal({
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {user.name} (<span className="font-mono">{user.memberCode}</span>) ·{' '}
                   {t('capUpTo', {
-                    amount: formatMoney(maxLoanAmount, ccy),
+                    amount: formatMoney(maxQardHasanAmount, ccy),
                     months: maxInstallmentMonths,
                   })}
                 </p>
@@ -182,7 +182,7 @@ export function RequestQardHasanModal({
                   </div>
                   <div className="mt-0.5 text-sm font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
                     {effectiveEligibility ? (
-                      formatMoney(effectiveEligibility.effectiveMaxLoanAmount ?? 0, ccy)
+                      formatMoney(effectiveEligibility.effectiveMaxQardHasanAmount ?? 0, ccy)
                     ) : eligibilityError ? (
                       <button
                         type="button"
@@ -220,13 +220,13 @@ export function RequestQardHasanModal({
                 </div>
               )}
 
-              <RequestQardHasanLoanForm
+              <RequestQardHasanQardHasanForm
                 user={user}
                 eligibility={effectiveEligibility}
                 config={config}
                 availableLiquidity={availableLiquidity}
                 variant="modal"
-                resubmitLoan={resubmitLoan}
+                resubmitQardHasan={resubmitQardHasan}
                 onClose={onClose}
                 onSubmitted={onSubmitted}
               />

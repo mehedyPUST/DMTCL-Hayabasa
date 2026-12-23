@@ -61,7 +61,7 @@ function fmtSigned(amount: number, currency: FundConfig['currency']): string {
 }
 
 function fmtStatusLabel(row: MonthlySheetMemberRow): string {
-  switch (row.contributionStatus) {
+  switch (row.savingStatus) {
     case 'paid':
       return 'Paid';
     case 'partial':
@@ -100,11 +100,11 @@ export function exportBalanceSheetPdf({
   const generatedAt = formatDateTime(new Date().toISOString());
 
   const totalMembers = sheet.rows.length;
-  const paidCount = sheet.rows.filter((r) => r.contributionStatus === 'paid').length;
+  const paidCount = sheet.rows.filter((r) => r.savingStatus === 'paid').length;
   const expectedCollection = round2(totalMembers * (sheet.monthlyTarget || 0));
   const collectionPct =
     expectedCollection > 0
-      ? Math.max(0, Math.round((sheet.thisMonthOnly.contributionAmount / expectedCollection) * 100))
+      ? Math.max(0, Math.round((sheet.thisMonthOnly.savingAmount / expectedCollection) * 100))
       : 0;
   const netAvailableFund = Math.max(
     0,
@@ -112,7 +112,7 @@ export function exportBalanceSheetPdf({
   );
   const netCashFlow =
     Math.round(
-      (sheet.thisMonthOnly.contributionAmount +
+      (sheet.thisMonthOnly.savingAmount +
         sheet.thisMonthRepaidAmount -
         sheet.thisMonthOnly.qardHasanAmount) *
         100
@@ -125,15 +125,15 @@ export function exportBalanceSheetPdf({
     { key: 'sn', label: 'S.N', width: 26, align: 'right' as const },
     { key: 'id', label: 'Member ID', width: 62, align: 'left' as const },
     // Prev cumulative (3 cols = 198 pt)
-    { key: 'pContrib', label: 'Contribution', width: 68, align: 'right' as const },
+    { key: 'pSaving', label: 'Saving', width: 68, align: 'right' as const },
     { key: 'pQard', label: 'Qard Hasan', width: 66, align: 'right' as const },
     { key: 'pDue', label: 'Qard Due', width: 64, align: 'right' as const },
     // Current month activity & refund (3 cols = 198 pt)
-    { key: 'cContrib', label: 'Contribution', width: 68, align: 'right' as const },
+    { key: 'cSaving', label: 'Saving', width: 68, align: 'right' as const },
     { key: 'cQard', label: 'Qard Drawn', width: 64, align: 'right' as const },
     { key: 'cRefund', label: 'Refund Qard', width: 66, align: 'right' as const },
     // Closing summary (4 cols)
-    { key: 'nContrib', label: 'Contribution', width: 68, align: 'right' as const },
+    { key: 'nSaving', label: 'Saving', width: 68, align: 'right' as const },
     { key: 'nQard', label: 'Qard Hasan', width: 64, align: 'right' as const },
     { key: 'nDue', label: 'Qard Due', width: 62, align: 'right' as const },
   ];
@@ -220,13 +220,13 @@ export function exportBalanceSheetPdf({
   const kpiItems = [
     {
       label: `Prev. Cumul. Contrib (${prevShort})`,
-      value: fmtAmount(sheet.previousMonthSummary.contributionAmount, ccy, false),
+      value: fmtAmount(sheet.previousMonthSummary.savingAmount, ccy, false),
       sub: `Prev Qard: ${fmtAmount(sheet.previousMonthSummary.qardHasanAmount, ccy, false)} | Due: ${fmtAmount(sheet.previousMonthSummary.dueHasanaAmount, ccy, false)}`,
       accent: [15, 23, 42] as [number, number, number],
     },
     {
       label: `Current Month Contribution (${currShort})`,
-      value: `+${fmtAmount(sheet.thisMonthOnly.contributionAmount, ccy, false)}`,
+      value: `+${fmtAmount(sheet.thisMonthOnly.savingAmount, ccy, false)}`,
       sub: `${paidCount}/${totalMembers} paid (${collectionPct}% of ${fmtAmount(expectedCollection, ccy, false)})`,
       accent: [5, 150, 105] as [number, number, number],
     },
@@ -238,7 +238,7 @@ export function exportBalanceSheetPdf({
     },
     {
       label: 'Closing Summary & Treasury',
-      value: fmtAmount(sheet.thisMonthSummary.contributionAmount, ccy, false),
+      value: fmtAmount(sheet.thisMonthSummary.savingAmount, ccy, false),
       sub: `Net Flow: ${fmtSigned(netCashFlow, ccy)} | Liquid: ${fmtAmount(netAvailableFund, ccy, false)}`,
       accent: [15, 23, 42] as [number, number, number],
     },
@@ -416,8 +416,8 @@ export function exportBalanceSheetPdf({
       });
 
       // Prev cumulative
-      drawCellText(fmtAmount(row.previousSummary.contributionAmount, ccy), 2, baseLine, {
-        color: row.previousSummary.contributionAmount > 0 ? [30, 41, 59] : [148, 163, 184],
+      drawCellText(fmtAmount(row.previousSummary.savingAmount, ccy), 2, baseLine, {
+        color: row.previousSummary.savingAmount > 0 ? [30, 41, 59] : [148, 163, 184],
       });
       drawCellText(fmtAmount(row.previousSummary.qardHasanAmount, ccy), 3, baseLine, {
         color: row.previousSummary.qardHasanAmount > 0 ? [30, 41, 59] : [148, 163, 184],
@@ -428,22 +428,22 @@ export function exportBalanceSheetPdf({
 
       // Current month activity & refund
       const statusColor: [number, number, number] =
-        row.contributionStatus === 'paid'
+        row.savingStatus === 'paid'
           ? [5, 150, 105]
-          : row.contributionStatus === 'pending' || row.contributionStatus === 'partial'
+          : row.savingStatus === 'pending' || row.savingStatus === 'partial'
             ? [180, 83, 9]
             : [190, 18, 60];
 
       drawCellText(
-        row.thisMonth.contributionAmount > 0
-          ? fmtAmount(row.thisMonth.contributionAmount, ccy)
-          : row.contributionPendingAmount > 0
-            ? fmtAmount(row.contributionPendingAmount, ccy)
+        row.thisMonth.savingAmount > 0
+          ? fmtAmount(row.thisMonth.savingAmount, ccy)
+          : row.savingPendingAmount > 0
+            ? fmtAmount(row.savingPendingAmount, ccy)
             : '-',
         5,
         baseLine,
         {
-          bold: row.thisMonth.contributionAmount > 0,
+          bold: row.thisMonth.savingAmount > 0,
           color: statusColor,
         }
       );
@@ -465,7 +465,7 @@ export function exportBalanceSheetPdf({
       });
 
       // Closing summary
-      drawCellText(fmtAmount(row.thisMonthSummary.contributionAmount, ccy, false), 8, baseLine, {
+      drawCellText(fmtAmount(row.thisMonthSummary.savingAmount, ccy, false), 8, baseLine, {
         bold: true,
         color: [15, 23, 42],
       });
@@ -509,7 +509,7 @@ export function exportBalanceSheetPdf({
   doc.setTextColor(15, 23, 42);
   doc.text(`Total (${sheet.rows.length})`, marginX + 6, totY);
 
-  drawCellText(fmtAmount(sheet.previousMonthSummary.contributionAmount, ccy, false), 2, totY, {
+  drawCellText(fmtAmount(sheet.previousMonthSummary.savingAmount, ccy, false), 2, totY, {
     bold: true,
     color: [15, 23, 42],
   });
@@ -521,7 +521,7 @@ export function exportBalanceSheetPdf({
     bold: true,
     color: [180, 83, 9],
   });
-  drawCellText(`+${fmtAmount(sheet.thisMonthOnly.contributionAmount, ccy, false)}`, 5, totY, {
+  drawCellText(`+${fmtAmount(sheet.thisMonthOnly.savingAmount, ccy, false)}`, 5, totY, {
     bold: true,
     color: [5, 150, 105],
   });
@@ -537,7 +537,7 @@ export function exportBalanceSheetPdf({
     bold: true,
     color: [5, 150, 105],
   });
-  drawCellText(fmtAmount(sheet.thisMonthSummary.contributionAmount, ccy, false), 8, totY, {
+  drawCellText(fmtAmount(sheet.thisMonthSummary.savingAmount, ccy, false), 8, totY, {
     bold: true,
     color: [15, 23, 42],
   });

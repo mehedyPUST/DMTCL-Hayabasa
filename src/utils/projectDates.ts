@@ -1,4 +1,4 @@
-import type { Contribution, FundConfig, LoanRequest } from '../types/cooperative.ts';
+import type { Saving, FundConfig, QardHasanRequest } from '../types/cooperative.ts';
 
 export const DEFAULT_PROJECT_START_DATE = '2026-01-01';
 
@@ -40,33 +40,33 @@ export function computeEffectiveMemberStartMonth(
   return projectStartYm;
 }
 
-export function getContributionMonthKey(
-  c: Pick<Contribution, 'billingMonth' | 'submittedAt'>
+export function getSavingMonthKey(
+  c: Pick<Saving, 'billingMonth' | 'submittedAt'>
 ): string {
   return (c.billingMonth || c.submittedAt || '').slice(0, 7);
 }
 
-export function isContributionOnOrAfterProjectStart(
-  c: Pick<Contribution, 'billingMonth' | 'submittedAt'>,
+export function isSavingOnOrAfterProjectStart(
+  c: Pick<Saving, 'billingMonth' | 'submittedAt'>,
   projectStartDate: string
 ): boolean {
   const projectStartYm = projectStartDate.slice(0, 7);
-  const ym = getContributionMonthKey(c);
+  const ym = getSavingMonthKey(c);
   if (!/^\d{4}-\d{2}$/.test(ym)) return true;
   return ym >= projectStartYm;
 }
 
-export function getLoanEffectiveDate(
-  loan: Pick<LoanRequest, 'disbursedAt' | 'approvedAt' | 'requestedAt'>
+export function getQardHasanEffectiveDate(
+  qardHasan: Pick<QardHasanRequest, 'disbursedAt' | 'approvedAt' | 'requestedAt'>
 ): string {
-  return (loan.disbursedAt || loan.approvedAt || loan.requestedAt || '').slice(0, 10);
+  return (qardHasan.disbursedAt || qardHasan.approvedAt || qardHasan.requestedAt || '').slice(0, 10);
 }
 
-export function isLoanOnOrAfterProjectStart(
-  loan: Pick<LoanRequest, 'disbursedAt' | 'approvedAt' | 'requestedAt'>,
+export function isQardHasanOnOrAfterProjectStart(
+  qardHasan: Pick<QardHasanRequest, 'disbursedAt' | 'approvedAt' | 'requestedAt'>,
   projectStartDate: string
 ): boolean {
-  const effectiveDate = getLoanEffectiveDate(loan);
+  const effectiveDate = getQardHasanEffectiveDate(qardHasan);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return true;
   return effectiveDate >= projectStartDate;
 }

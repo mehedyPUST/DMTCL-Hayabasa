@@ -38,10 +38,10 @@ import type {
   FundSourcePoolsSummary,
   InstallmentItem,
   InstallmentSubmissionEntry,
-  LoanRequest,
+  QardHasanRequest,
   MonthlyLiquidityPlanSummary,
   P2pPaymentAssignment,
-  P2pTargetLoanOption,
+  P2pTargetQardHasanOption,
   PublicUser,
   SettlementChannel,
 } from '../../types/cooperative.ts';
@@ -57,7 +57,7 @@ import {
   isPdfFileUrl,
   round2,
 } from '../../utils/format.ts';
-import { downloadLoanSignedJson } from '../../utils/loanDossierPdf.ts';
+import { downloadQardHasanSignedJson } from '../../utils/loanDossierPdf.ts';
 import {
   allocateInstallmentAmountFifo,
   getInstallmentPendingAmount,
@@ -68,12 +68,12 @@ import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
 import { ProviderSelect } from '../forms/ProviderSelect.tsx';
 import { RepaymentSchedule } from './RepaymentSchedule.tsx';
-import { SignedLoanDossierModal } from './SignedLoanDossierModal.tsx';
+import { SignedQardHasanDossierModal } from './SignedLoanDossierModal.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
 
-interface LoansViewProps {
-  loans: LoanRequest[];
+interface QardHasansViewProps {
+  qardHasans: QardHasanRequest[];
   eligibility: EligibilityCheck | null;
   config: FundConfig | null;
   user: PublicUser;
@@ -90,13 +90,13 @@ interface LoansViewProps {
   monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary | null;
   initialP2pRequest?: { assignmentId: string; key: number } | null;
   initialOpenCentralRepayRequest?: { key: number } | null;
-  onOpenLoanModal?: () => void;
-  onResubmitLoan?: (loan: LoanRequest) => void;
+  onOpenQardHasanModal?: () => void;
+  onResubmitQardHasan?: (qardHasan: QardHasanRequest) => void;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
 
-type LoanActionModalState =
+type QardHasanActionModalState =
   | {
       mode: 'confirm';
       tone: 'emerald' | 'amber' | 'red';
@@ -118,8 +118,8 @@ type LoanActionModalState =
       details?: ActionModalDetailItem[];
     };
 
-export function LoansView({
-  loans,
+export function QardHasansView({
+  qardHasans,
   eligibility,
   config,
   user,
@@ -136,15 +136,15 @@ export function LoansView({
   monthlyLiquidityPlan = null,
   initialP2pRequest = null,
   initialOpenCentralRepayRequest = null,
-  onOpenLoanModal,
-  onResubmitLoan,
+  onOpenQardHasanModal,
+  onResubmitQardHasan,
   onViewMemberProfile,
   onRefresh,
-}: LoansViewProps) {
-  const t = useTranslations('Loans');
+}: QardHasansViewProps) {
+  const t = useTranslations('QardHasans');
   const tCommon = useTranslations('Common');
   const tP2pResp = useTranslations('Notifications.p2pResponse');
-  const tDepositModal = useTranslations('Contributions.depositModal');
+  const tDepositModal = useTranslations('Savings.depositModal');
   const toast = useToast();
   const queryClient = useQueryClient();
   const ccy = config?.currency || 'BDT';
@@ -159,17 +159,17 @@ export function LoansView({
     ? tDepositModal('verifierSmsReceiver', { name: smsReceiverMemberName })
     : tDepositModal('verifierSmsReceiverGeneric');
 
-  const [modal, setModal] = useState<LoanActionModalState | null>(null);
+  const [modal, setModal] = useState<QardHasanActionModalState | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
 
   const [scope, setScope] = useState<'mine' | 'all'>(
     isAdmin || isShuraMember || canActAsAccounts ? 'all' : 'mine'
   );
-  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
-  const [optimisticLoan, setOptimisticLoan] = useState<LoanRequest | null>(null);
-  const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
+  const [selectedQardHasanId, setSelectedQardHasanId] = useState<string | null>(null);
+  const [optimisticQardHasan, setOptimisticQardHasan] = useState<QardHasanRequest | null>(null);
+  const [dossierQardHasan, setDossierQardHasan] = useState<QardHasanRequest | null>(null);
 
-  const [disbursingLoanId, setDisbursingLoanId] = useState<string | null>(null);
+  const [disbursingQardHasanId, setDisbursingQardHasanId] = useState<string | null>(null);
   const [disbChannel, setDisbChannel] = useState<'bank' | 'mfs'>('mfs');
   const [disbProvider, setDisbProvider] = useState<string>(MFS_PROVIDERS[0]);
   const [disbTrxId, setDisbTrxId] = useState('');
@@ -177,7 +177,7 @@ export function LoansView({
   const [disbSettlementChannel, setDisbSettlementChannel] =
     useState<SettlementChannel>('central_account');
   const [disbFundingSource, setDisbFundingSource] =
-    useState<FundSourceKey>('monthly_contributions');
+    useState<FundSourceKey>('monthly_savings');
   const [disbSplitSavings, setDisbSplitSavings] = useState('');
   const [disbSplitRefunds, setDisbSplitRefunds] = useState('');
   const [disbSplitCentral, setDisbSplitCentral] = useState('');
@@ -186,19 +186,19 @@ export function LoansView({
   const [disbBusy, setDisbBusy] = useState(false);
 
   useEffect(() => {
-    if (optimisticLoan && loans.some((l) => l.id === optimisticLoan.id)) {
-      setOptimisticLoan(null);
+    if (optimisticQardHasan && qardHasans.some((l) => l.id === optimisticQardHasan.id)) {
+      setOptimisticQardHasan(null);
     }
-  }, [loans, optimisticLoan]);
+  }, [qardHasans, optimisticQardHasan]);
 
-  const effectiveLoans = useMemo(() => {
-    if (!optimisticLoan) return loans;
-    if (loans.some((l) => l.id === optimisticLoan.id)) return loans;
-    return [optimisticLoan, ...loans];
-  }, [loans, optimisticLoan]);
+  const effectiveQardHasans = useMemo(() => {
+    if (!optimisticQardHasan) return qardHasans;
+    if (qardHasans.some((l) => l.id === optimisticQardHasan.id)) return qardHasans;
+    return [optimisticQardHasan, ...qardHasans];
+  }, [qardHasans, optimisticQardHasan]);
 
   const [payingInstallment, setPayingInstallment] = useState<{
-    loanId: string;
+    qardHasanId: string;
     installmentNumber: number;
     installmentNumbers?: number[];
     amount: number;
@@ -220,10 +220,10 @@ export function LoansView({
   const [repayReceiptUrl, setRepayReceiptUrl] = useState('');
   const [repaySettlementChannel, setRepaySettlementChannel] =
     useState<SettlementChannel>('central_account');
-  const [repayP2pTargetLoanId, setRepayP2pTargetLoanId] = useState('');
+  const [repayP2pTargetQardHasanId, setRepayP2pTargetQardHasanId] = useState('');
   const [activeRepayP2pAssignmentId, setActiveRepayP2pAssignmentId] = useState<string | null>(null);
   const [copiedAccountKey, setCopiedAccountKey] = useState<string | null>(null);
-  const [p2pTargets, setP2pTargets] = useState<P2pTargetLoanOption[]>([]);
+  const [p2pTargets, setP2pTargets] = useState<P2pTargetQardHasanOption[]>([]);
   const [loadingP2pTargets, setLoadingP2pTargets] = useState(false);
   const [scanningRepaySlip, setScanningRepaySlip] = useState(false);
 
@@ -274,25 +274,25 @@ export function LoansView({
     }, 2000);
   }
 
-  async function loadRepayP2pTargets(excludeLoanId?: string) {
+  async function loadRepayP2pTargets(excludeQardHasanId?: string) {
     setLoadingP2pTargets(true);
     try {
       const res = await api.getP2pTargets();
       const filtered = (res.targets || []).filter(
-        (item) => item.borrowerId !== user.id && item.loanId !== excludeLoanId
+        (item) => item.borrowerId !== user.id && item.qardHasanId !== excludeQardHasanId
       );
       setP2pTargets(filtered);
       const firstEligible = filtered.find(
         (item) => (item.remainingAssignableAmount ?? item.remainingToFund) > 0
       );
-      setRepayP2pTargetLoanId((prev) =>
+      setRepayP2pTargetQardHasanId((prev) =>
         filtered.some(
           (item) =>
-            item.loanId === prev &&
+            item.qardHasanId === prev &&
             (item.remainingAssignableAmount ?? item.remainingToFund) > 0
         )
           ? prev
-          : firstEligible?.loanId || filtered[0]?.loanId || ''
+          : firstEligible?.qardHasanId || filtered[0]?.qardHasanId || ''
       );
     } catch {
       setP2pTargets([]);
@@ -302,7 +302,7 @@ export function LoansView({
   }
 
   function openRepayInstallmentForm(
-    loanId: string,
+    qardHasanId: string,
     installmentNumber: number,
     remainingAmount: number,
     openP2pForInst = 0
@@ -314,7 +314,7 @@ export function LoansView({
       cleanOpenP2p > 0 && centralMax <= 0 ? 'p2p' : 'central_account';
     const initialAmount = initialChannel === 'central_account' ? centralMax : cleanRem;
     setPayingInstallment({
-      loanId,
+      qardHasanId,
       installmentNumber,
       amount: initialAmount,
       maxAmount: cleanRem,
@@ -324,13 +324,13 @@ export function LoansView({
     setRepayAmount(String(initialAmount));
     setActiveRepayP2pAssignmentId(null);
     setRepaySettlementChannel(initialChannel);
-    setRepayP2pTargetLoanId('');
-    void loadRepayP2pTargets(loanId);
+    setRepayP2pTargetQardHasanId('');
+    void loadRepayP2pTargets(qardHasanId);
   }
 
-  function openConsolidatedRepayForm(loan: LoanRequest, dueInsts: InstallmentItem[]) {
+  function openConsolidatedRepayForm(qardHasan: QardHasanRequest, dueInsts: InstallmentItem[]) {
     if (dueInsts.length === 0) return;
-    const openMap = getMemberOpenP2pAssignedByInstallment(allP2pAssignments, loan.borrowerId);
+    const openMap = getMemberOpenP2pAssignedByInstallment(allP2pAssignments, qardHasan.borrowerId);
     const entries = dueInsts
       .slice()
       .sort((a, b) => a.installmentNumber - b.installmentNumber)
@@ -356,7 +356,7 @@ export function LoansView({
     const initialAmount = initialChannel === 'central_account' ? totalCentralMax : totalMax;
 
     setPayingInstallment({
-      loanId: loan.id,
+      qardHasanId: qardHasan.id,
       installmentNumber: entries[0].installmentNumber,
       installmentNumbers: entries.map((e) => e.installmentNumber),
       amount: initialAmount,
@@ -368,19 +368,19 @@ export function LoansView({
     setRepayAmount(String(initialAmount));
     setActiveRepayP2pAssignmentId(null);
     setRepaySettlementChannel(initialChannel);
-    setRepayP2pTargetLoanId('');
-    void loadRepayP2pTargets(loan.id);
+    setRepayP2pTargetQardHasanId('');
+    void loadRepayP2pTargets(qardHasan.id);
   }
 
   function openRepayForP2pDirective(directive: P2pPaymentAssignment) {
-    const borrowerLoan = effectiveLoans.find(
+    const borrowerQardHasan = effectiveQardHasans.find(
       (l) => l.borrowerId === user.id && l.status === 'active'
     );
-    if (!borrowerLoan) {
-      showNotice('amber', t('noActiveLoanForDirectiveTitle'), t('noActiveLoanForDirectiveDesc'));
+    if (!borrowerQardHasan) {
+      showNotice('amber', t('noActiveQardHasanForDirectiveTitle'), t('noActiveQardHasanForDirectiveDesc'));
       return;
     }
-    const unpaidInstallments = borrowerLoan.installments.filter(
+    const unpaidInstallments = borrowerQardHasan.installments.filter(
       (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
     );
     const targetNums =
@@ -421,9 +421,9 @@ export function LoansView({
       Math.min(remainingUnsettled, directive.assignedAmount || remainingUnsettled)
     );
 
-    setSelectedLoanId(borrowerLoan.id);
+    setSelectedQardHasanId(borrowerQardHasan.id);
     setPayingInstallment({
-      loanId: borrowerLoan.id,
+      qardHasanId: borrowerQardHasan.id,
       installmentNumber: entries[0].installmentNumber,
       installmentNumbers: entries.length > 1 ? entries.map((e) => e.installmentNumber) : undefined,
       amount: suggestedAmt,
@@ -435,7 +435,7 @@ export function LoansView({
     setRepayAmount(String(suggestedAmt));
     setActiveRepayP2pAssignmentId(directive.id);
     setRepaySettlementChannel('p2p');
-    setRepayP2pTargetLoanId(directive.targetLoanId);
+    setRepayP2pTargetQardHasanId(directive.targetQardHasanId);
     if (directive.recipientChannel) {
       const ch = directive.recipientChannel;
       setRepayChannel(ch);
@@ -448,7 +448,7 @@ export function LoansView({
         setRepayProvider(matchedProvider);
       }
     }
-    void loadRepayP2pTargets(borrowerLoan.id);
+    void loadRepayP2pTargets(borrowerQardHasan.id);
   }
 
   const lastHandledP2pRequestKeyRef = useRef<number | null>(null);
@@ -467,17 +467,17 @@ export function LoansView({
   useEffect(() => {
     if (!initialOpenCentralRepayRequest || isAdmin) return;
     if (lastHandledCentralRepayKeyRef.current === initialOpenCentralRepayRequest.key) return;
-    const borrowerLoan = effectiveLoans.find(
+    const borrowerQardHasan = effectiveQardHasans.find(
       (l) => l.borrowerId === user.id && l.status === 'active'
     );
-    if (!borrowerLoan) return;
-    const dueInsts = borrowerLoan.installments.filter(
+    if (!borrowerQardHasan) return;
+    const dueInsts = borrowerQardHasan.installments.filter(
       (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
     );
     if (dueInsts.length === 0) return;
     lastHandledCentralRepayKeyRef.current = initialOpenCentralRepayRequest.key;
-    setSelectedLoanId(borrowerLoan.id);
-    openConsolidatedRepayForm(borrowerLoan, dueInsts);
+    setSelectedQardHasanId(borrowerQardHasan.id);
+    openConsolidatedRepayForm(borrowerQardHasan, dueInsts);
   });
 
   function showNotice(
@@ -511,9 +511,9 @@ export function LoansView({
       const [uploadRes, aiRes] = await Promise.allSettled([
         api.uploadFile(file, {
           name: file.name,
-          category: 'loan-repayment-slip',
+          category: 'qard-hasan-repayment-slip',
           subject: payingInstallment
-            ? `${user.memberCode}-${payingInstallment.loanId}-inst-${payingInstallment.installmentNumber}`
+            ? `${user.memberCode}-${payingInstallment.qardHasanId}-inst-${payingInstallment.installmentNumber}`
             : user.memberCode,
         }),
         api.verifyReceiptWithGemini(file),
@@ -602,7 +602,7 @@ export function LoansView({
 
     const selectedP2pTarget =
       repaySettlementChannel === 'p2p'
-        ? p2pTargets.find((item) => item.loanId === repayP2pTargetLoanId) || null
+        ? p2pTargets.find((item) => item.qardHasanId === repayP2pTargetQardHasanId) || null
         : null;
     if (repaySettlementChannel === 'p2p' && !selectedP2pTarget && !activeRepayP2pAssignment) {
       showNotice(
@@ -618,8 +618,8 @@ export function LoansView({
       if (targetRemaining <= 0 || numericRepayAmount > targetRemaining) {
         showNotice(
           'red',
-          t('p2pExceedsTargetLoanTitle'),
-          t('p2pExceedsTargetLoanDesc', {
+          t('p2pExceedsTargetQardHasanTitle'),
+          t('p2pExceedsTargetQardHasanDesc', {
             remaining: formatMoney(Math.max(0, targetRemaining), ccy),
           })
         );
@@ -631,16 +631,16 @@ export function LoansView({
       selectedP2pTarget?.borrowerName || activeRepayP2pAssignment?.recipientName || '';
     const p2pRecipientAppLabel =
       selectedP2pTarget?.applicationId ||
-      selectedP2pTarget?.loanId ||
+      selectedP2pTarget?.qardHasanId ||
       activeRepayP2pAssignment?.targetApplicationId ||
-      activeRepayP2pAssignment?.targetLoanId ||
+      activeRepayP2pAssignment?.targetQardHasanId ||
       '';
     const p2pRecipientProviderLabel =
       selectedP2pTarget?.provider || activeRepayP2pAssignment?.recipientProvider || '—';
     const p2pRecipientAccountMaskedLabel =
       selectedP2pTarget?.accountMasked || activeRepayP2pAssignment?.recipientAccountMasked || '—';
-    const p2pResolvedTargetLoanId =
-      selectedP2pTarget?.loanId || activeRepayP2pAssignment?.targetLoanId || undefined;
+    const p2pResolvedTargetQardHasanId =
+      selectedP2pTarget?.qardHasanId || activeRepayP2pAssignment?.targetQardHasanId || undefined;
     const installmentNumbersList = isConsolidated
       ? target.installmentNumbers!
       : [target.installmentNumber];
@@ -657,7 +657,7 @@ export function LoansView({
           ? t('confirmP2pRepaymentDesc', { name: p2pRecipientNameLabel })
           : t('confirmRepaymentDesc', { verifier: centralVerifierLabel }),
       details: [
-        { label: t('detailLoanId'), value: target.loanId },
+        { label: t('detailQardHasanId'), value: target.qardHasanId },
         {
           label: t('detailInstallment'),
           value: `${installmentLabel} · ${formatMoney(numericRepayAmount, ccy)}`,
@@ -685,7 +685,7 @@ export function LoansView({
       run: async () => {
         const wasP2p = repaySettlementChannel === 'p2p';
         if (isConsolidated) {
-          await api.submitConsolidatedInstallments(target.loanId, {
+          await api.submitConsolidatedInstallments(target.qardHasanId, {
             installmentNumbers: installmentNumbersList,
             amount: numericRepayAmount,
             channel: repayChannel,
@@ -694,12 +694,12 @@ export function LoansView({
             referenceId: repayRef.trim(),
             receiptPhotoUrl: repayReceiptUrl || undefined,
             settlementChannel: repaySettlementChannel,
-            p2pTargetLoanId: wasP2p ? p2pResolvedTargetLoanId : undefined,
+            p2pTargetQardHasanId: wasP2p ? p2pResolvedTargetQardHasanId : undefined,
             p2pAssignmentId:
               wasP2p && activeRepayP2pAssignmentId ? activeRepayP2pAssignmentId : undefined,
           });
         } else {
-          await api.submitInstallmentRepayment(target.loanId, target.installmentNumber, {
+          await api.submitInstallmentRepayment(target.qardHasanId, target.installmentNumber, {
             amount: numericRepayAmount,
             channel: repayChannel,
             providerName: repayProvider,
@@ -707,7 +707,7 @@ export function LoansView({
             referenceId: repayRef.trim(),
             receiptPhotoUrl: repayReceiptUrl || undefined,
             settlementChannel: repaySettlementChannel,
-            p2pTargetLoanId: wasP2p ? p2pResolvedTargetLoanId : undefined,
+            p2pTargetQardHasanId: wasP2p ? p2pResolvedTargetQardHasanId : undefined,
             p2pAssignmentId:
               wasP2p && activeRepayP2pAssignmentId ? activeRepayP2pAssignmentId : undefined,
           });
@@ -718,7 +718,7 @@ export function LoansView({
         setRepayRef('');
         setRepayReceiptUrl('');
         setRepaySettlementChannel('central_account');
-        setRepayP2pTargetLoanId('');
+        setRepayP2pTargetQardHasanId('');
         setActiveRepayP2pAssignmentId(null);
         setModal(null);
         await Promise.all([
@@ -736,7 +736,7 @@ export function LoansView({
   }
 
   function confirmP2pInstallmentAck(
-    loan: LoanRequest,
+    qardHasan: QardHasanRequest,
     inst: InstallmentItem,
     decision: 'acknowledge' | 'dispute',
     submission?: InstallmentSubmissionEntry
@@ -753,10 +753,10 @@ export function LoansView({
       setModal({
         mode: 'confirm',
         tone: 'emerald',
-        title: t('p2pAckInstTitle', { num: inst.installmentNumber, name: loan.borrowerName }),
+        title: t('p2pAckInstTitle', { num: inst.installmentNumber, name: qardHasan.borrowerName }),
         description: t('p2pAckInstDesc'),
         details: [
-          { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
+          { label: t('detailQardHasanBorrower'), value: `${qardHasan.id} · ${qardHasan.borrowerName}` },
           { label: t('detailInstAmount'), value: formatMoney(ackAmount, ccy) },
           { label: t('detailProvider'), value: providerLabel },
           { label: t('detailTxNumber'), value: txNo },
@@ -767,7 +767,7 @@ export function LoansView({
         confirmLabel: t('p2pConfirmReceiptBtn'),
         run: async (note) => {
           await api.acknowledgeP2pInstallment(
-            loan.id,
+            qardHasan.id,
             inst.installmentNumber,
             'acknowledge',
             note.trim() || undefined,
@@ -791,10 +791,10 @@ export function LoansView({
       setModal({
         mode: 'confirm',
         tone: 'red',
-        title: t('p2pDisputeInstTitle', { num: inst.installmentNumber, name: loan.borrowerName }),
+        title: t('p2pDisputeInstTitle', { num: inst.installmentNumber, name: qardHasan.borrowerName }),
         description: t('p2pDisputeInstDesc'),
         details: [
-          { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
+          { label: t('detailQardHasanBorrower'), value: `${qardHasan.id} · ${qardHasan.borrowerName}` },
           { label: t('detailTxNumber'), value: txNo },
         ],
         inputLabel: t('correctionNoteBorrower'),
@@ -804,7 +804,7 @@ export function LoansView({
         confirmLabel: t('p2pDisputeBtn'),
         run: async (note) => {
           await api.acknowledgeP2pInstallment(
-            loan.id,
+            qardHasan.id,
             inst.installmentNumber,
             'dispute',
             note.trim(),
@@ -817,13 +817,13 @@ export function LoansView({
           ]);
           toast.warning(
             t('p2pDisputedTitle'),
-            t('p2pDisputedDesc', { num: inst.installmentNumber, name: loan.borrowerName })
+            t('p2pDisputedDesc', { num: inst.installmentNumber, name: qardHasan.borrowerName })
           );
         },
       });
     }
   }
-  function handleRequestReschedule(loanId: string, e: FormEvent) {
+  function handleRequestReschedule(qardHasanId: string, e: FormEvent) {
     e.preventDefault();
     const months = Number(rescheduleMonths);
     const reason = rescheduleReason.trim();
@@ -839,16 +839,16 @@ export function LoansView({
     setModal({
       mode: 'confirm',
       tone: 'amber',
-      title: t('confirmRescheduleTitle', { id: loanId }),
+      title: t('confirmRescheduleTitle', { id: qardHasanId }),
       description: t('confirmRescheduleDesc'),
       details: [
-        { label: t('detailLoanId'), value: loanId },
+        { label: t('detailQardHasanId'), value: qardHasanId },
         { label: t('detailRequestedMonths'), value: t('monthsCount', { count: months }) },
         { label: t('detailReason'), value: reason },
       ],
       confirmLabel: t('submitRescheduleBtn'),
       run: async () => {
-        await api.requestLoanReschedule(loanId, {
+        await api.requestQardHasanReschedule(qardHasanId, {
           requestedMonths: months,
           reason,
         });
@@ -858,38 +858,38 @@ export function LoansView({
         await onRefresh();
         toast.success(
           t('rescheduleSubmittedTitle'),
-          t('rescheduleSubmittedDesc', { id: loanId })
+          t('rescheduleSubmittedDesc', { id: qardHasanId })
         );
       },
     });
   }
 
-  function confirmReviewReschedule(loanId: string, decision: 'approve' | 'reject') {
+  function confirmReviewReschedule(qardHasanId: string, decision: 'approve' | 'reject') {
     setModal({
       mode: 'confirm',
       tone: decision === 'approve' ? 'emerald' : 'red',
       title:
         decision === 'approve'
-          ? t('approveRescheduleTitle', { id: loanId })
-          : t('declineRescheduleTitle', { id: loanId }),
+          ? t('approveRescheduleTitle', { id: qardHasanId })
+          : t('declineRescheduleTitle', { id: qardHasanId }),
       description:
         decision === 'approve'
           ? t('approveRescheduleDesc')
           : t('declineRescheduleDesc'),
       confirmLabel: decision === 'approve' ? t('approveRescheduleBtn') : t('declineRescheduleBtn'),
       run: async () => {
-        await api.reviewLoanReschedule(loanId, decision);
+        await api.reviewQardHasanReschedule(qardHasanId, decision);
         setModal(null);
         await onRefresh();
         if (decision === 'approve') {
           toast.success(
             t('rescheduleApprovedTitle'),
-            t('rescheduleApprovedDesc', { id: loanId })
+            t('rescheduleApprovedDesc', { id: qardHasanId })
           );
         } else {
           toast.warning(
             t('rescheduleDeclinedTitle'),
-            t('rescheduleDeclinedDesc', { id: loanId })
+            t('rescheduleDeclinedDesc', { id: qardHasanId })
           );
         }
       },
@@ -897,12 +897,12 @@ export function LoansView({
   }
 
   function confirmVerifyInstallment(
-    loan: LoanRequest,
+    qardHasan: QardHasanRequest,
     installmentNumber: number,
     decision: 'approve' | 'reject',
     submission?: InstallmentSubmissionEntry
   ) {
-    const inst = loan.installments.find((i) => i.installmentNumber === installmentNumber);
+    const inst = qardHasan.installments.find((i) => i.installmentNumber === installmentNumber);
     const txNo =
       submission?.decryptedReceipt?.referenceId ||
       submission?.maskedReference ||
@@ -918,7 +918,7 @@ export function LoansView({
         title: t('acceptInstTitle', { num: installmentNumber }),
         description: t('acceptInstDesc'),
         details: [
-          { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
+          { label: t('detailQardHasanBorrower'), value: `${qardHasan.id} · ${qardHasan.borrowerName}` },
           { label: t('detailInstAmount'), value: formatMoney(amountValue, ccy) },
           { label: t('detailProvider'), value: providerLabel },
           { label: t('detailTxNumber'), value: txNo },
@@ -926,7 +926,7 @@ export function LoansView({
         confirmLabel: t('acceptCreditBtn'),
         run: async () => {
           await api.verifyInstallmentRepayment(
-            loan.id,
+            qardHasan.id,
             installmentNumber,
             'approve',
             undefined,
@@ -947,7 +947,7 @@ export function LoansView({
         title: t('denyInstTitle', { num: installmentNumber }),
         description: t('denyInstDesc'),
         details: [
-          { label: t('detailLoanBorrower'), value: `${loan.id} · ${loan.borrowerName}` },
+          { label: t('detailQardHasanBorrower'), value: `${qardHasan.id} · ${qardHasan.borrowerName}` },
           { label: t('detailTxNumber'), value: txNo },
         ],
         inputLabel: t('correctionNoteBorrower'),
@@ -957,7 +957,7 @@ export function LoansView({
         confirmLabel: t('denySendNoteBtn'),
         run: async (note) => {
           await api.verifyInstallmentRepayment(
-            loan.id,
+            qardHasan.id,
             installmentNumber,
             'reject',
             note,
@@ -967,48 +967,48 @@ export function LoansView({
           await onRefresh();
           toast.warning(
             t('instDeniedTitle', { num: installmentNumber }),
-            t('instDeniedDesc', { num: installmentNumber, name: loan.borrowerName })
+            t('instDeniedDesc', { num: installmentNumber, name: qardHasan.borrowerName })
           );
         },
       });
     }
   }
 
-  function confirmQuickLoanVote(loan: LoanRequest, decision: 'upvote' | 'downvote') {
+  function confirmQuickQardHasanVote(qardHasan: QardHasanRequest, decision: 'upvote' | 'downvote') {
     setModal({
       mode: 'confirm',
       tone: decision === 'upvote' ? 'emerald' : 'red',
       title:
         decision === 'upvote'
-          ? t('confirmUpvoteTitle', { id: loan.id })
-          : t('confirmDownvoteTitle', { id: loan.id }),
+          ? t('confirmUpvoteTitle', { id: qardHasan.id })
+          : t('confirmDownvoteTitle', { id: qardHasan.id }),
       description: t('secretBallotDesc'),
       details: [
-        { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('detailRequestedAmount'), value: formatMoney(loan.amount, ccy) },
-        { label: t('detailPurpose'), value: loan.purpose },
+        { label: t('detailBorrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+        { label: t('detailRequestedAmount'), value: formatMoney(qardHasan.amount, ccy) },
+        { label: t('detailPurpose'), value: qardHasan.purpose },
       ],
       confirmLabel: decision === 'upvote' ? t('castSecretUpvote') : t('castSecretDownvote'),
       run: async () => {
-        await api.voteLoan(loan.id, decision);
+        await api.voteQardHasan(qardHasan.id, decision);
         setModal(null);
         await onRefresh();
         toast.success(
           t('ballotRecordedTitle'),
           decision === 'upvote'
-            ? t('ballotRecordedUpvote', { id: loan.id })
-            : t('ballotRecordedDownvote', { id: loan.id })
+            ? t('ballotRecordedUpvote', { id: qardHasan.id })
+            : t('ballotRecordedDownvote', { id: qardHasan.id })
         );
       },
     });
   }
 
-  function confirmShuraReview(loan: LoanRequest, decision: 'approve' | 'decline') {
-    const appId = loan.applicationId || loan.id;
-    const approvalsSoFar = (loan.shuraReviews || []).filter(
-      (r) => r.decision === 'approve' && r.round === (loan.shuraReviewRound || 1)
+  function confirmShuraReview(qardHasan: QardHasanRequest, decision: 'approve' | 'decline') {
+    const appId = qardHasan.applicationId || qardHasan.id;
+    const approvalsSoFar = (qardHasan.shuraReviews || []).filter(
+      (r) => r.decision === 'approve' && r.round === (qardHasan.shuraReviewRound || 1)
     ).length;
-    const reqSigs = Math.max(5, loan.shuraRequiredSignatures || 5);
+    const reqSigs = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
 
     setModal({
       mode: 'confirm',
@@ -1020,15 +1020,15 @@ export function LoansView({
       description:
         decision === 'approve'
           ? t('shuraApproveDesc', {
-              name: loan.borrowerName,
+              name: qardHasan.borrowerName,
               count: approvalsSoFar + 1,
               total: reqSigs,
             })
-          : t('shuraDeclineDesc', { name: loan.borrowerName }),
+          : t('shuraDeclineDesc', { name: qardHasan.borrowerName }),
       details: [
         { label: t('detailApplication'), value: appId },
-        { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
+        { label: t('detailBorrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+        { label: t('detailAmount'), value: formatMoney(qardHasan.amount, ccy) },
         { label: t('shuraSignaturesLabel'), value: `${approvalsSoFar} / ${reqSigs}` },
       ],
       confirmLabel:
@@ -1041,7 +1041,7 @@ export function LoansView({
       inputRequired: decision === 'decline',
       inputMultiline: true,
       run: async (inputValue) => {
-        await api.shuraReviewLoan(loan.id, {
+        await api.shuraReviewQardHasan(qardHasan.id, {
           decision,
           reason: inputValue.trim() || undefined,
         });
@@ -1057,7 +1057,7 @@ export function LoansView({
     });
   }
 
-  function buildAccountsBreakdown(loanAmount: number): {
+  function buildAccountsBreakdown(qardHasanAmount: number): {
     ok: boolean;
     breakdown?: Partial<FundSourceAllocationBreakdown>;
   } {
@@ -1067,29 +1067,29 @@ export function LoansView({
     const s = Math.max(0, Number(disbSplitSavings) || 0);
     const r = Math.max(0, Number(disbSplitRefunds) || 0);
     const c = Math.max(0, Number(disbSplitCentral) || 0);
-    if (Math.abs(s + r + c - loanAmount) > 0.05) {
+    if (Math.abs(s + r + c - qardHasanAmount) > 0.05) {
       toast.error(
         t('mixedSplitInvalidTitle'),
-        t('mixedSplitInvalidDesc', { total: formatMoney(loanAmount, ccy) })
+        t('mixedSplitInvalidDesc', { total: formatMoney(qardHasanAmount, ccy) })
       );
       return { ok: false };
     }
     return {
       ok: true,
       breakdown: {
-        fromMonthlyContributions: s,
+        fromMonthlySavings: s,
         fromInstallmentRefunds: r,
         fromCentralOwnFund: c,
       },
     };
   }
 
-  async function handleSaveAccountsDecision(loan: LoanRequest) {
-    const breakdownRes = buildAccountsBreakdown(loan.amount);
+  async function handleSaveAccountsDecision(qardHasan: QardHasanRequest) {
+    const breakdownRes = buildAccountsBreakdown(qardHasan.amount);
     if (!breakdownRes.ok) return;
-    setDecisionBusyId(loan.id);
+    setDecisionBusyId(qardHasan.id);
     try {
-      await api.accountsDecisionLoan(loan.id, {
+      await api.accountsDecisionQardHasan(qardHasan.id, {
         action: 'approve_allocate',
         settlementChannel: disbSettlementChannel,
         fundingSource: disbFundingSource,
@@ -1099,7 +1099,7 @@ export function LoansView({
       await onRefresh();
       toast.success(
         t('accountsDecisionSavedTitle'),
-        t('accountsDecisionSavedDesc', { id: loan.applicationId || loan.id })
+        t('accountsDecisionSavedDesc', { id: qardHasan.applicationId || qardHasan.id })
       );
     } catch (err) {
       toast.error(
@@ -1111,16 +1111,16 @@ export function LoansView({
     }
   }
 
-  function confirmDeferLoan(loan: LoanRequest) {
-    const appId = loan.applicationId || loan.id;
+  function confirmDeferQardHasan(qardHasan: QardHasanRequest) {
+    const appId = qardHasan.applicationId || qardHasan.id;
     setModal({
       mode: 'confirm',
       tone: 'amber',
-      title: t('deferLoanTitle', { id: appId }),
-      description: t('deferLoanDesc', { name: loan.borrowerName, amount: formatMoney(loan.amount, ccy) }),
+      title: t('deferQardHasanTitle', { id: appId }),
+      description: t('deferQardHasanDesc', { name: qardHasan.borrowerName, amount: formatMoney(qardHasan.amount, ccy) }),
       details: [
-        { label: t('detailBorrower'), value: `${loan.borrowerName} (${loan.borrowerCode})` },
-        { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
+        { label: t('detailBorrower'), value: `${qardHasan.borrowerName} (${qardHasan.borrowerCode})` },
+        { label: t('detailAmount'), value: formatMoney(qardHasan.amount, ccy) },
       ],
       inputLabel: t('deferReasonLabel'),
       inputPlaceholder: t('deferReasonPlaceholder'),
@@ -1128,31 +1128,31 @@ export function LoansView({
       inputMultiline: true,
       confirmLabel: t('deferConfirmBtn'),
       run: async (note) => {
-        await api.accountsDecisionLoan(loan.id, {
+        await api.accountsDecisionQardHasan(qardHasan.id, {
           action: 'defer_next_month',
           note: note.trim() || undefined,
         });
-        setDisbursingLoanId(null);
+        setDisbursingQardHasanId(null);
         setModal(null);
         await onRefresh();
-        toast.warning(t('loanDeferredToastTitle'), t('loanDeferredToastDesc', { id: appId }));
+        toast.warning(t('qardHasanDeferredToastTitle'), t('qardHasanDeferredToastDesc', { id: appId }));
       },
     });
   }
 
-  function confirmReactivateDeferred(loan: LoanRequest) {
-    const appId = loan.applicationId || loan.id;
+  function confirmReactivateDeferred(qardHasan: QardHasanRequest) {
+    const appId = qardHasan.applicationId || qardHasan.id;
     setModal({
       mode: 'confirm',
       tone: 'emerald',
       title: t('reactivateDeferredTitle', { id: appId }),
-      description: t('reactivateDeferredDesc', { name: loan.borrowerName }),
+      description: t('reactivateDeferredDesc', { name: qardHasan.borrowerName }),
       confirmLabel: t('reactivateDeferredBtn'),
       run: async () => {
-        await api.accountsDecisionLoan(loan.id, { action: 'reactivate_deferred' });
+        await api.accountsDecisionQardHasan(qardHasan.id, { action: 'reactivate_deferred' });
         setModal(null);
         await onRefresh();
-        toast.success(t('loanReactivatedToastTitle'), t('loanReactivatedToastDesc', { id: appId }));
+        toast.success(t('qardHasanReactivatedToastTitle'), t('qardHasanReactivatedToastDesc', { id: appId }));
       },
     });
   }
@@ -1170,12 +1170,12 @@ export function LoansView({
       run: async () => {
         setBatchDeferBusy(true);
         try {
-          const res = await api.accountsPriorityDeferLoans();
+          const res = await api.accountsPriorityDeferQardHasans();
           setModal(null);
           await onRefresh();
           toast.warning(
             t('batchDeferredToastTitle'),
-            t('batchDeferredToastDesc', { count: res.deferredLoans.length })
+            t('batchDeferredToastDesc', { count: res.deferredQardHasans.length })
           );
         } finally {
           setBatchDeferBusy(false);
@@ -1184,10 +1184,10 @@ export function LoansView({
     });
   }
 
-  async function submitAccountsDisbursement(e: FormEvent, loan: LoanRequest) {
+  async function submitAccountsDisbursement(e: FormEvent, qardHasan: QardHasanRequest) {
     e.preventDefault();
     const isP2p = disbSettlementChannel === 'p2p';
-    const hasP2pAckFunding = (loan.p2pFundedAmount || 0) > 0;
+    const hasP2pAckFunding = (qardHasan.p2pFundedAmount || 0) > 0;
     if (!isP2p && (!disbTrxId.trim() || disbTrxId.trim().length < 3)) {
       toast.error(t('disburseTrxRequiredTitle'), t('disburseTrxRequiredDesc'));
       return;
@@ -1196,12 +1196,12 @@ export function LoansView({
       toast.error(t('disburseTrxRequiredTitle'), t('p2pDisburseRefRequiredDesc'));
       return;
     }
-    const breakdownRes = buildAccountsBreakdown(loan.amount);
+    const breakdownRes = buildAccountsBreakdown(qardHasan.amount);
     if (!breakdownRes.ok) return;
 
     setDisbBusy(true);
     try {
-      const res = await api.accountsDisburseLoan(loan.id, {
+      const res = await api.accountsDisburseQardHasan(qardHasan.id, {
         channel: disbChannel,
         provider: disbProvider,
         transactionNumber: disbTrxId.trim() || undefined,
@@ -1210,15 +1210,15 @@ export function LoansView({
         fundingSource: disbFundingSource,
         fundingBreakdown: breakdownRes.breakdown,
       });
-      setDisbursingLoanId(null);
+      setDisbursingQardHasanId(null);
       setDisbTrxId('');
       setDisbNotes('');
       await onRefresh();
       const firstDue =
-        res.loan.installments[0]?.dueDate ||
+        res.qardHasan.installments[0]?.dueDate ||
         computeInstallmentDueDate(new Date(), 1, config?.monthlyDueDay ?? 10);
       toast.success(
-        t('disbursedSuccessTitle', { id: res.loan.applicationId || res.loan.id }),
+        t('disbursedSuccessTitle', { id: res.qardHasan.applicationId || res.qardHasan.id }),
         t('disbursedSuccessDesc', { date: formatShortDate(firstDue) })
       );
     } catch (err) {
@@ -1231,9 +1231,9 @@ export function LoansView({
     }
   }
 
-  const isBorrowerLoan = (l: LoanRequest) =>
+  const isBorrowerQardHasan = (l: QardHasanRequest) =>
     l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode);
-  const myLoanIncomingP2pAssignments = useMemo(
+  const myQardHasanIncomingP2pAssignments = useMemo(
     () =>
       allP2pAssignments.filter(
         (a) =>
@@ -1246,7 +1246,7 @@ export function LoansView({
 
   const myIncomingP2pInstallments = (() => {
     const out: Array<{
-      loan: LoanRequest;
+      qardHasan: QardHasanRequest;
       inst: InstallmentItem;
       submission?: InstallmentSubmissionEntry;
       installmentNumbers: number[];
@@ -1254,8 +1254,8 @@ export function LoansView({
     }> = [];
     const batchIdxMap = new Map<string, number>();
 
-    for (const loan of effectiveLoans) {
-      for (const inst of loan.installments) {
+    for (const qardHasan of effectiveQardHasans) {
+      for (const inst of qardHasan.installments) {
         const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
         if (subs.length > 0) {
           for (const sub of subs) {
@@ -1263,7 +1263,7 @@ export function LoansView({
               continue;
             }
             if (sub.batchGroupId) {
-              const key = `${loan.id}:${sub.batchGroupId}:${sub.p2pAssignmentId || sub.p2pTargetLoanId || ''}`;
+              const key = `${qardHasan.id}:${sub.batchGroupId}:${sub.p2pAssignmentId || sub.p2pTargetQardHasanId || ''}`;
               const existingIdx = batchIdxMap.get(key);
               if (existingIdx !== undefined) {
                 out[existingIdx].totalAmount = round2(out[existingIdx].totalAmount + sub.amount);
@@ -1276,7 +1276,7 @@ export function LoansView({
               batchIdxMap.set(key, out.length);
             }
             out.push({
-              loan,
+              qardHasan,
               inst,
               submission: sub,
               installmentNumbers: [inst.installmentNumber],
@@ -1285,7 +1285,7 @@ export function LoansView({
           }
         } else if (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id) {
           out.push({
-            loan,
+            qardHasan,
             inst,
             submission: undefined,
             installmentNumbers: [inst.installmentNumber],
@@ -1297,16 +1297,16 @@ export function LoansView({
     return out;
   })();
 
-  const myReturnedShuraLoans = !isAdmin
-    ? effectiveLoans.filter((l) => isBorrowerLoan(l) && l.status === 'shura_declined')
+  const myReturnedShuraQardHasans = !isAdmin
+    ? effectiveQardHasans.filter((l) => isBorrowerQardHasan(l) && l.status === 'shura_declined')
     : [];
 
-  const shuraPendingLoans = isShuraMember
-    ? effectiveLoans.filter((l) => l.status === 'pending_shura_review' && l.borrowerId !== user.id)
+  const shuraPendingQardHasans = isShuraMember
+    ? effectiveQardHasans.filter((l) => l.status === 'pending_shura_review' && l.borrowerId !== user.id)
     : [];
 
-  const accountsPendingLoans = canActAsAccounts
-    ? effectiveLoans.filter(
+  const accountsPendingQardHasans = canActAsAccounts
+    ? effectiveQardHasans.filter(
         (l) =>
           (l.status === 'pending_accounts_decision' ||
             l.status === 'approved_pending_disbursement' ||
@@ -1315,26 +1315,26 @@ export function LoansView({
       )
     : [];
 
-  const visibleLoans = scope === 'mine' ? effectiveLoans.filter(isBorrowerLoan) : effectiveLoans;
-  const activeSelectedLoan =
-    visibleLoans.find((l) => l.id === selectedLoanId) || visibleLoans[0] || null;
+  const visibleQardHasans = scope === 'mine' ? effectiveQardHasans.filter(isBorrowerQardHasan) : effectiveQardHasans;
+  const activeSelectedQardHasan =
+    visibleQardHasans.find((l) => l.id === selectedQardHasanId) || visibleQardHasans[0] || null;
 
   const savingsCapPct =
-    typeof config?.loanSavingsCapPct === 'number' && config.loanSavingsCapPct > 0
-      ? config.loanSavingsCapPct
+    typeof config?.qardHasanSavingsCapPct === 'number' && config.qardHasanSavingsCapPct > 0
+      ? config.qardHasanSavingsCapPct
       : 75;
-  const hardLoanCap = Math.min(config?.maxLoanAmount || 50000, 50000);
+  const hardQardHasanCap = Math.min(config?.maxQardHasanAmount || 50000, 50000);
   const memberTotalSavings = eligibility?.memberTotalSavings ?? 0;
-  const effectiveMaxLoanAmount = eligibility?.effectiveMaxLoanAmount ?? 0;
+  const effectiveMaxQardHasanAmount = eligibility?.effectiveMaxQardHasanAmount ?? 0;
   const borrowingLimitPct =
-    hardLoanCap > 0
-      ? Math.min(100, Math.round((effectiveMaxLoanAmount / hardLoanCap) * 100))
+    hardQardHasanCap > 0
+      ? Math.min(100, Math.round((effectiveMaxQardHasanAmount / hardQardHasanCap) * 100))
       : 0;
 
-  const myActiveOrPendingLoan =
-    effectiveLoans.find(
+  const myActiveOrPendingQardHasan =
+    effectiveQardHasans.find(
       (l) =>
-        isBorrowerLoan(l) &&
+        isBorrowerQardHasan(l) &&
         [
           'pending_manager_review',
           'pending_shura_review',
@@ -1345,111 +1345,111 @@ export function LoansView({
           'active',
         ].includes(l.status)
     ) ||
-    (eligibility?.activeLoanId
-      ? effectiveLoans.find(
-          (l) => l.id === eligibility.activeLoanId && l.status !== 'rejected' && l.status !== 'repaid'
+    (eligibility?.activeQardHasanId
+      ? effectiveQardHasans.find(
+          (l) => l.id === eligibility.activeQardHasanId && l.status !== 'rejected' && l.status !== 'repaid'
         ) || null
       : null);
 
   const hasSyncedEligibilityActive = Boolean(
-    !myActiveOrPendingLoan && eligibility && !eligibility.noActiveLoan && eligibility.activeLoanId
+    !myActiveOrPendingQardHasan && eligibility && !eligibility.noActiveQardHasan && eligibility.activeQardHasanId
   );
 
-  let loanProgressPct = 0;
-  let loanProgressCaption = t('progressNone');
-  let loanBarColorClass = 'bg-slate-400 dark:bg-slate-600';
+  let qardHasanProgressPct = 0;
+  let qardHasanProgressCaption = t('progressNone');
+  let qardHasanBarColorClass = 'bg-slate-400 dark:bg-slate-600';
 
-  if (myActiveOrPendingLoan) {
-    if (myActiveOrPendingLoan.status === 'pending_shura_review') {
-      const round = myActiveOrPendingLoan.shuraReviewRound || 1;
-      const reqSigs = Math.max(5, myActiveOrPendingLoan.shuraRequiredSignatures || 5);
+  if (myActiveOrPendingQardHasan) {
+    if (myActiveOrPendingQardHasan.status === 'pending_shura_review') {
+      const round = myActiveOrPendingQardHasan.shuraReviewRound || 1;
+      const reqSigs = Math.max(5, myActiveOrPendingQardHasan.shuraRequiredSignatures || 5);
       const sigs =
-        myActiveOrPendingLoan.shuraVotesCount ??
-        (myActiveOrPendingLoan.shuraReviews || []).filter(
+        myActiveOrPendingQardHasan.shuraVotesCount ??
+        (myActiveOrPendingQardHasan.shuraReviews || []).filter(
           (r) => r.decision === 'approve' && r.round === round
         ).length;
-      loanProgressPct = Math.min(85, Math.max(15, Math.round((sigs / Math.max(1, reqSigs)) * 80)));
-      loanProgressCaption = t('progressShuraReview', { count: sigs, total: reqSigs });
-      loanBarColorClass = 'bg-amber-500';
-    } else if (myActiveOrPendingLoan.status === 'pending_manager_review') {
-      loanProgressPct = 30;
-      loanProgressCaption = t('progressManager');
-      loanBarColorClass = 'bg-amber-500';
-    } else if (myActiveOrPendingLoan.status === 'pending_vote') {
-      const revealed = Boolean(myActiveOrPendingLoan.voteResultRevealed);
+      qardHasanProgressPct = Math.min(85, Math.max(15, Math.round((sigs / Math.max(1, reqSigs)) * 80)));
+      qardHasanProgressCaption = t('progressShuraReview', { count: sigs, total: reqSigs });
+      qardHasanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingQardHasan.status === 'pending_manager_review') {
+      qardHasanProgressPct = 30;
+      qardHasanProgressCaption = t('progressManager');
+      qardHasanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingQardHasan.status === 'pending_vote') {
+      const revealed = Boolean(myActiveOrPendingQardHasan.voteResultRevealed);
       const approveCount =
-        myActiveOrPendingLoan.approveCount ??
-        myActiveOrPendingLoan.votes.filter((v) => v.decision === 'approve').length;
+        myActiveOrPendingQardHasan.approveCount ??
+        myActiveOrPendingQardHasan.votes.filter((v) => v.decision === 'approve').length;
       if (revealed || isAdmin) {
-        loanProgressPct = Math.min(
+        qardHasanProgressPct = Math.min(
           100,
-          Math.round((approveCount / Math.max(1, myActiveOrPendingLoan.requiredApprovals)) * 100)
+          Math.round((approveCount / Math.max(1, myActiveOrPendingQardHasan.requiredApprovals)) * 100)
         );
-        loanProgressCaption = t('progressBallotRevealed', {
+        qardHasanProgressCaption = t('progressBallotRevealed', {
           approved: approveCount,
-          required: myActiveOrPendingLoan.requiredApprovals,
-          pct: loanProgressPct,
+          required: myActiveOrPendingQardHasan.requiredApprovals,
+          pct: qardHasanProgressPct,
         });
       } else {
-        const cast = myActiveOrPendingLoan.totalVotesCast ?? myActiveOrPendingLoan.votes.length;
-        loanProgressPct = Math.min(
+        const cast = myActiveOrPendingQardHasan.totalVotesCast ?? myActiveOrPendingQardHasan.votes.length;
+        qardHasanProgressPct = Math.min(
           95,
-          Math.round((cast / Math.max(1, myActiveOrPendingLoan.totalEligibleVoters)) * 100)
+          Math.round((cast / Math.max(1, myActiveOrPendingQardHasan.totalEligibleVoters)) * 100)
         );
-        loanProgressCaption = t('progressBallotSecret', { cast });
+        qardHasanProgressCaption = t('progressBallotSecret', { cast });
       }
-      loanBarColorClass = 'bg-amber-500';
-    } else if (myActiveOrPendingLoan.status === 'pending_accounts_decision') {
-      loanProgressPct = 90;
-      loanProgressCaption = t('progressAccountsDecision');
-      loanBarColorClass = 'bg-amber-500';
-    } else if (myActiveOrPendingLoan.status === 'deferred_next_month') {
-      loanProgressPct = 85;
-      loanProgressCaption = t('progressDeferredNextMonth', {
-        month: myActiveOrPendingLoan.deferredToMonth
-          ? formatBillingMonth(myActiveOrPendingLoan.deferredToMonth)
+      qardHasanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingQardHasan.status === 'pending_accounts_decision') {
+      qardHasanProgressPct = 90;
+      qardHasanProgressCaption = t('progressAccountsDecision');
+      qardHasanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingQardHasan.status === 'deferred_next_month') {
+      qardHasanProgressPct = 85;
+      qardHasanProgressCaption = t('progressDeferredNextMonth', {
+        month: myActiveOrPendingQardHasan.deferredToMonth
+          ? formatBillingMonth(myActiveOrPendingQardHasan.deferredToMonth)
           : t('nextMonthFallback'),
       });
-      loanBarColorClass = 'bg-amber-500';
-    } else if (myActiveOrPendingLoan.status === 'approved_pending_disbursement') {
-      loanProgressPct = 100;
-      loanProgressCaption = t('progressApprovedDisburse');
-      loanBarColorClass = 'bg-teal-600 dark:bg-teal-500';
-    } else if (myActiveOrPendingLoan.status === 'active') {
-      const paidInstallments = myActiveOrPendingLoan.installments.filter(
+      qardHasanBarColorClass = 'bg-amber-500';
+    } else if (myActiveOrPendingQardHasan.status === 'approved_pending_disbursement') {
+      qardHasanProgressPct = 100;
+      qardHasanProgressCaption = t('progressApprovedDisburse');
+      qardHasanBarColorClass = 'bg-teal-600 dark:bg-teal-500';
+    } else if (myActiveOrPendingQardHasan.status === 'active') {
+      const paidInstallments = myActiveOrPendingQardHasan.installments.filter(
         (i) => i.status === 'paid'
       ).length;
-      loanProgressPct =
-        myActiveOrPendingLoan.amount > 0
+      qardHasanProgressPct =
+        myActiveOrPendingQardHasan.amount > 0
           ? Math.min(
               100,
-              Math.round((myActiveOrPendingLoan.totalRepaid / myActiveOrPendingLoan.amount) * 100)
+              Math.round((myActiveOrPendingQardHasan.totalRepaid / myActiveOrPendingQardHasan.amount) * 100)
             )
           : 0;
-      loanProgressCaption = t('progressActiveRepaid', {
-        repaid: formatMoney(myActiveOrPendingLoan.totalRepaid, ccy),
-        total: formatMoney(myActiveOrPendingLoan.amount, ccy),
+      qardHasanProgressCaption = t('progressActiveRepaid', {
+        repaid: formatMoney(myActiveOrPendingQardHasan.totalRepaid, ccy),
+        total: formatMoney(myActiveOrPendingQardHasan.amount, ccy),
         paid: paidInstallments,
-        count: myActiveOrPendingLoan.installments.length,
-        pct: loanProgressPct,
+        count: myActiveOrPendingQardHasan.installments.length,
+        pct: qardHasanProgressPct,
       });
-      loanBarColorClass = 'bg-emerald-600';
+      qardHasanBarColorClass = 'bg-emerald-600';
     }
-  } else if (hasSyncedEligibilityActive && eligibility?.activeLoanId) {
-    loanProgressPct = 30;
-    loanProgressCaption = eligibility.reasons[0] || t('progressQueued');
-    loanBarColorClass = 'bg-amber-500';
+  } else if (hasSyncedEligibilityActive && eligibility?.activeQardHasanId) {
+    qardHasanProgressPct = 30;
+    qardHasanProgressCaption = eligibility.reasons[0] || t('progressQueued');
+    qardHasanBarColorClass = 'bg-amber-500';
   }
 
   return (
     <div className="space-y-6">
-      {myLoanIncomingP2pAssignments.length > 0 && (
+      {myQardHasanIncomingP2pAssignments.length > 0 && (
         <section className="rounded-2xl border border-emerald-200/85 dark:border-emerald-800/65 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-3 shadow-[0_6px_28px_-14px_rgba(15,23,42,0.09)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               <span>
-                {tP2pResp('applicantSectionTitle', { count: myLoanIncomingP2pAssignments.length })}
+                {tP2pResp('applicantSectionTitle', { count: myQardHasanIncomingP2pAssignments.length })}
               </span>
             </div>
             <span className="text-xs text-slate-600 dark:text-slate-300">
@@ -1457,7 +1457,7 @@ export function LoansView({
             </span>
           </div>
           <div className="divide-y divide-emerald-200/60 dark:divide-emerald-900/50">
-            {myLoanIncomingP2pAssignments.map((a) => {
+            {myQardHasanIncomingP2pAssignments.map((a) => {
               const d = a.assigneePaymentDetails;
               return (
                 <div key={a.id} className="py-3 first:pt-1 last:pb-1 space-y-1.5 text-xs">
@@ -1473,13 +1473,13 @@ export function LoansView({
                       </span>
                       <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
                       <span className="font-normal text-slate-600 dark:text-slate-300">
-                        {a.paymentType === 'contribution'
+                        {a.paymentType === 'saving'
                           ? tP2pResp('savingsTypeLabel')
                           : tP2pResp('kistiTypeLabel')}
                       </span>
-                      {(a.targetApplicationId || a.targetLoanId) && (
+                      {(a.targetApplicationId || a.targetQardHasanId) && (
                         <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
-                          · {a.targetApplicationId || a.targetLoanId}
+                          · {a.targetApplicationId || a.targetQardHasanId}
                         </span>
                       )}
                     </div>
@@ -1574,7 +1574,7 @@ export function LoansView({
             </span>
           </div>
           <div className="divide-y divide-sky-200/60 dark:divide-sky-900/50">
-            {myIncomingP2pInstallments.map(({ loan, inst, submission, installmentNumbers, totalAmount }) => {
+            {myIncomingP2pInstallments.map(({ qardHasan, inst, submission, installmentNumbers, totalAmount }) => {
               const txNo =
                 submission?.decryptedReceipt?.referenceId ||
                 submission?.maskedReference ||
@@ -1592,12 +1592,12 @@ export function LoansView({
                 submission?.p2pTargetApplicationId || inst.p2pTargetApplicationId;
               return (
                 <div
-                  key={`${loan.id}#${submission?.batchGroupId || inst.installmentNumber}#${submission?.id || 'main'}`}
+                  key={`${qardHasan.id}#${submission?.batchGroupId || inst.installmentNumber}#${submission?.id || 'main'}`}
                   className="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="space-y-0.5 min-w-0">
                     <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                      <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                      <span>{qardHasan.borrowerName} ({qardHasan.borrowerCode})</span>
                       <span>·</span>
                       <span className="font-mono text-emerald-700 dark:text-emerald-400">
                         {formatMoney(entryAmount, ccy)}
@@ -1618,7 +1618,7 @@ export function LoansView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'acknowledge', batchSubmission)}
+                      onClick={() => confirmP2pInstallmentAck(qardHasan, inst, 'acknowledge', batchSubmission)}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1627,7 +1627,7 @@ export function LoansView({
                     <button
                       type="button"
                       disabled={modalBusy}
-                      onClick={() => confirmP2pInstallmentAck(loan, inst, 'dispute', batchSubmission)}
+                      onClick={() => confirmP2pInstallmentAck(qardHasan, inst, 'dispute', batchSubmission)}
                       className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-600 hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1642,12 +1642,12 @@ export function LoansView({
       )}
 
       {!isAdmin && myAssignedP2pInstallments.length > 0 && (() => {
-        const myActiveLoan = effectiveLoans.find(
+        const myActiveQardHasan = effectiveQardHasans.find(
           (l) => l.borrowerId === user.id && l.status === 'active'
         );
         const currentYm = getDhakaCurrentYearMonth().monthKey;
-        const myDueInstsForCentral = myActiveLoan
-          ? myActiveLoan.installments.filter(
+        const myDueInstsForCentral = myActiveQardHasan
+          ? myActiveQardHasan.installments.filter(
               (inst) =>
                 getInstallmentRemainingDueBeforeP2p(inst) > 0 &&
                 (inst.status === 'overdue' || (inst.dueDate || '').slice(0, 7) <= currentYm)
@@ -1677,7 +1677,7 @@ export function LoansView({
             {myAssignedP2pInstallments.map((directive) => {
               const accountText =
                 directive.recipientAccountFull || directive.recipientAccountMasked || '';
-              const copyKey = `loan-dir-${directive.id}`;
+              const copyKey = `qard-hasan-dir-${directive.id}`;
               return (
                 <div
                   key={directive.id}
@@ -1717,7 +1717,7 @@ export function LoansView({
                       ) : null}
                       <span>·</span>
                       <span className="font-mono text-sky-700 dark:text-sky-400">
-                        {directive.targetApplicationId || directive.targetLoanId}
+                        {directive.targetApplicationId || directive.targetQardHasanId}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 font-mono text-slate-700 dark:text-slate-300">
@@ -1769,7 +1769,7 @@ export function LoansView({
               );
             })}
           </div>
-          {myActiveLoan && totalCentralRemForKisti > 0 && (
+          {myActiveQardHasan && totalCentralRemForKisti > 0 && (
             <div className="pt-2 border-t border-emerald-200/75 dark:border-emerald-900/50 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900 dark:text-emerald-200">
               <span>
                 {t('remainderCentralKistiNotice', {
@@ -1779,13 +1779,13 @@ export function LoansView({
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedLoanId(myActiveLoan.id);
+                  setSelectedQardHasanId(myActiveQardHasan.id);
                   if (myDueInstsForCentral.length > 1) {
-                    openConsolidatedRepayForm(myActiveLoan, myDueInstsForCentral);
+                    openConsolidatedRepayForm(myActiveQardHasan, myDueInstsForCentral);
                   } else if (myDueInstsForCentral[0]) {
                     const inst = myDueInstsForCentral[0];
                     openRepayInstallmentForm(
-                      myActiveLoan.id,
+                      myActiveQardHasan.id,
                       inst.installmentNumber,
                       getInstallmentRemainingDueBeforeP2p(inst),
                       myOpenP2pByInst.get(inst.installmentNumber) || 0
@@ -1802,39 +1802,39 @@ export function LoansView({
         );
       })()}
 
-      {myReturnedShuraLoans.length > 0 && (
+      {myReturnedShuraQardHasans.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-200 px-1">
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
             <span>{t('shuraReturnedBannerTitle')}</span>
           </div>
           <div className="space-y-2.5">
-            {myReturnedShuraLoans.map((loan) => {
-              const appId = loan.applicationId || loan.id;
+            {myReturnedShuraQardHasans.map((qardHasan) => {
+              const appId = qardHasan.applicationId || qardHasan.id;
               return (
                 <article
-                  key={loan.id}
+                  key={qardHasan.id}
                   className="p-4 sm:p-5 rounded-2xl border border-rose-200/90 dark:border-rose-900/55 bg-rose-50/75 dark:bg-rose-950/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-2xs"
                 >
                   <div className="space-y-1 text-xs min-w-0">
                     <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                       <span className="font-mono text-rose-700 dark:text-rose-400">{appId}</span>
                       <span>·</span>
-                      <span className="font-mono">{formatMoney(loan.amount, ccy)}</span>
+                      <span className="font-mono">{formatMoney(qardHasan.amount, ccy)}</span>
                       <span>·</span>
-                      <span>{loan.purpose}</span>
+                      <span>{qardHasan.purpose}</span>
                     </div>
-                    {loan.shuraDeclineSummary && (
+                    {qardHasan.shuraDeclineSummary && (
                       <p className="text-rose-800 dark:text-rose-300 leading-relaxed">
                         <strong>{t('declinedByShuraLabel')}:</strong> “
-                        {loan.shuraDeclineSummary.reason}”
+                        {qardHasan.shuraDeclineSummary.reason}”
                       </p>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setDossierLoan(loan)}
+                      onClick={() => setDossierQardHasan(qardHasan)}
                       className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1850,12 +1850,12 @@ export function LoansView({
                           description: t('appealModalDesc'),
                           details: [
                             { label: t('detailApplication'), value: appId },
-                            { label: t('detailAmount'), value: formatMoney(loan.amount, ccy) },
-                            ...(loan.shuraDeclineSummary?.reason
+                            { label: t('detailAmount'), value: formatMoney(qardHasan.amount, ccy) },
+                            ...(qardHasan.shuraDeclineSummary?.reason
                               ? [
                                   {
                                     label: t('declinedByShuraLabel'),
-                                    value: loan.shuraDeclineSummary.reason,
+                                    value: qardHasan.shuraDeclineSummary.reason,
                                   },
                                 ]
                               : []),
@@ -1866,7 +1866,7 @@ export function LoansView({
                           inputMultiline: true,
                           confirmLabel: t('appealConfirmBtn'),
                           run: async (appealNote) => {
-                            await api.appealLoan(loan.id, appealNote.trim());
+                            await api.appealQardHasan(qardHasan.id, appealNote.trim());
                             setModal(null);
                             await onRefresh();
                             toast.success(
@@ -1881,10 +1881,10 @@ export function LoansView({
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{t('appealReconsiderBtn')}</span>
                     </button>
-                    {onResubmitLoan && (
+                    {onResubmitQardHasan && (
                       <button
                         type="button"
-                        onClick={() => onResubmitLoan(loan)}
+                        onClick={() => onResubmitQardHasan(qardHasan)}
                         className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-50 dark:hover:bg-emerald-950/30 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <span>{t('reviseResubmitBtn')}</span>
@@ -1900,7 +1900,7 @@ export function LoansView({
                           description: t('ackDismissDesc', { id: appId }),
                           confirmLabel: t('ackDismissConfirmBtn'),
                           run: async () => {
-                            await api.acknowledgeDismissLoan(loan.id);
+                            await api.acknowledgeDismissQardHasan(qardHasan.id);
                             setModal(null);
                             await onRefresh();
                             toast.success(
@@ -1922,41 +1922,41 @@ export function LoansView({
         </section>
       )}
 
-      {shuraPendingLoans.length > 0 && (
+      {shuraPendingQardHasans.length > 0 && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200 uppercase tracking-wider">
               <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
-              <span>{t('shuraQueueTitle', { count: shuraPendingLoans.length })}</span>
+              <span>{t('shuraQueueTitle', { count: shuraPendingQardHasans.length })}</span>
             </div>
             <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
               {t('shuraFiveSignaturesHint')}
             </span>
           </div>
           <div className="space-y-2.5">
-            {shuraPendingLoans.map((loan) => {
-              const appId = loan.applicationId || loan.id;
-              const round = loan.shuraReviewRound || 1;
-              const reqSigs = Math.max(5, loan.shuraRequiredSignatures || 5);
-              const roundReviews = (loan.shuraReviews || []).filter((r) => (r.round || 1) === round);
+            {shuraPendingQardHasans.map((qardHasan) => {
+              const appId = qardHasan.applicationId || qardHasan.id;
+              const round = qardHasan.shuraReviewRound || 1;
+              const reqSigs = Math.max(5, qardHasan.shuraRequiredSignatures || 5);
+              const roundReviews = (qardHasan.shuraReviews || []).filter((r) => (r.round || 1) === round);
               const votesCastCount =
-                loan.shuraVotesCount ?? roundReviews.filter((r) => r.decision === 'approve').length;
+                qardHasan.shuraVotesCount ?? roundReviews.filter((r) => r.decision === 'approve').length;
               const alreadySigned =
-                Boolean(loan.hasCurrentUserShuraReviewed) ||
+                Boolean(qardHasan.hasCurrentUserShuraReviewed) ||
                 roundReviews.some((r) => r.isSelf || r.memberId === user.id);
-              const urgency = loan.urgencyLevel || 'normal';
+              const urgency = qardHasan.urgencyLevel || 'normal';
 
               return (
                 <article
-                  key={loan.id}
+                  key={qardHasan.id}
                   className="p-4 sm:p-5 rounded-2xl border border-amber-200/85 dark:border-amber-900/55 bg-white/95 dark:bg-[#021923]/94 space-y-3 shadow-2xs"
                 >
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="space-y-1 text-xs min-w-0">
                       <div className="font-semibold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
-                        <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                        <span>{qardHasan.borrowerName} ({qardHasan.borrowerCode})</span>
                         <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(loan.amount, ccy)}
+                          {formatMoney(qardHasan.amount, ccy)}
                         </span>
                         <span className="font-mono text-slate-500 dark:text-slate-400">
                           · {appId}
@@ -1974,7 +1974,7 @@ export function LoansView({
                         </span>
                       </div>
                       <p className="text-slate-600 dark:text-slate-300">
-                        {loan.purpose} · {loan.installmentMonths} mo ({formatMoney(loan.monthlyInstallment, ccy)}/mo) · Round {round}
+                        {qardHasan.purpose} · {qardHasan.installmentMonths} mo ({formatMoney(qardHasan.monthlyInstallment, ccy)}/mo) · Round {round}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-mono text-slate-600 dark:text-slate-300">
                         <span>
@@ -1989,7 +1989,7 @@ export function LoansView({
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => setDossierLoan(loan)}
+                        onClick={() => setDossierQardHasan(qardHasan)}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -2000,7 +2000,7 @@ export function LoansView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmShuraReview(loan, 'approve')}
+                            onClick={() => confirmShuraReview(qardHasan, 'approve')}
                             className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2009,7 +2009,7 @@ export function LoansView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmShuraReview(loan, 'decline')}
+                            onClick={() => confirmShuraReview(qardHasan, 'decline')}
                             className="px-3.5 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <XCircle className="w-3.5 h-3.5" />
@@ -2031,12 +2031,12 @@ export function LoansView({
         </section>
       )}
 
-      {(accountsPendingLoans.length > 0 || (canActAsAccounts && (fundSources || monthlyLiquidityPlan))) && (
+      {(accountsPendingQardHasans.length > 0 || (canActAsAccounts && (fundSources || monthlyLiquidityPlan))) && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 text-xs font-semibold text-teal-800 dark:text-teal-200 uppercase tracking-wider">
               <Landmark className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-              <span>{t('accountsQueueTitle', { count: accountsPendingLoans.length })}</span>
+              <span>{t('accountsQueueTitle', { count: accountsPendingQardHasans.length })}</span>
             </div>
             <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
               {t('accountsLiquidityReadout', {
@@ -2053,7 +2053,7 @@ export function LoansView({
                   <div>
                     <div className="text-slate-500 dark:text-slate-400">{t('poolSavingsLabel')}</div>
                     <div className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400 text-sm">
-                      {formatMoney(fundSources.monthlyContributionsAvailable, ccy)}
+                      {formatMoney(fundSources.monthlySavingsAvailable, ccy)}
                     </div>
                   </div>
                   <div>
@@ -2121,35 +2121,35 @@ export function LoansView({
             </div>
           )}
 
-          {accountsPendingLoans.length > 0 && (
+          {accountsPendingQardHasans.length > 0 && (
           <div className="space-y-2.5">
-            {accountsPendingLoans.map((loan) => {
-              const appId = loan.applicationId || loan.id;
-              const isOpen = disbursingLoanId === loan.id;
-              const payoutChannel = loan.decryptedSensitiveNotes?.channel || 'mfs';
-              const payoutProvider = loan.decryptedSensitiveNotes?.provider || '-';
-              const payoutAcct = loan.decryptedSensitiveNotes?.disbursementAccount || '—';
-              const urgency = loan.urgencyLevel || 'normal';
+            {accountsPendingQardHasans.map((qardHasan) => {
+              const appId = qardHasan.applicationId || qardHasan.id;
+              const isOpen = disbursingQardHasanId === qardHasan.id;
+              const payoutChannel = qardHasan.decryptedSensitiveNotes?.channel || 'mfs';
+              const payoutProvider = qardHasan.decryptedSensitiveNotes?.provider || '-';
+              const payoutAcct = qardHasan.decryptedSensitiveNotes?.disbursementAccount || '—';
+              const urgency = qardHasan.urgencyLevel || 'normal';
               const planMatch = monthlyLiquidityPlan?.priorityQueue?.find(
-                (q) => q.loanId === loan.id
+                (q) => q.qardHasanId === qardHasan.id
               );
-              const isDeferred = loan.status === 'deferred_next_month';
+              const isDeferred = qardHasan.status === 'deferred_next_month';
               return (
                 <article
-                  key={loan.id}
+                  key={qardHasan.id}
                   className="p-4 sm:p-5 rounded-2xl border border-teal-200/85 dark:border-teal-900/55 bg-white/95 dark:bg-[#021923]/94 space-y-3 shadow-2xs"
                 >
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="space-y-1 text-xs min-w-0">
                       <div className="font-semibold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
-                        <span>{loan.borrowerName} ({loan.borrowerCode})</span>
+                        <span>{qardHasan.borrowerName} ({qardHasan.borrowerCode})</span>
                         <span className="font-mono text-teal-700 dark:text-teal-400">
-                          {formatMoney(loan.amount, ccy)}
+                          {formatMoney(qardHasan.amount, ccy)}
                         </span>
                         <span className="font-mono text-slate-500 dark:text-slate-400">
                           · {appId}
                         </span>
-                        <StatusText status={loan.status} />
+                        <StatusText status={qardHasan.status} />
                         <span
                           className={`text-xs font-semibold ${
                             urgency === 'emergency'
@@ -2171,19 +2171,19 @@ export function LoansView({
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                           {t('accountsShuraVerifiedBadge', {
-                            count: (loan.shuraReviews || []).filter((r) => r.decision === 'approve').length,
+                            count: (qardHasan.shuraReviews || []).filter((r) => r.decision === 'approve').length,
                           })}
                         </span>
-                        {loan.accountsDecision && (
+                        {qardHasan.accountsDecision && (
                           <span className="font-mono text-teal-700 dark:text-teal-400">
-                            · {loan.accountsDecision.settlementChannel === 'p2p' ? t('settlementP2pLabel') : t('settlementCentralLabel')} · {t(`fundSource_${loan.accountsDecision.fundingSource}`)}
+                            · {qardHasan.accountsDecision.settlementChannel === 'p2p' ? t('settlementP2pLabel') : t('settlementCentralLabel')} · {t(`fundSource_${qardHasan.accountsDecision.fundingSource}`)}
                           </span>
                         )}
-                        {(loan.p2pFundedAmount || 0) > 0 && (
+                        {(qardHasan.p2pFundedAmount || 0) > 0 && (
                           <span className="font-mono text-sky-700 dark:text-sky-400">
                             · {t('p2pFundedProgress', {
-                              funded: formatMoney(loan.p2pFundedAmount || 0, ccy),
-                              total: formatMoney(loan.amount, ccy),
+                              funded: formatMoney(qardHasan.p2pFundedAmount || 0, ccy),
+                              total: formatMoney(qardHasan.amount, ccy),
                             })}
                           </span>
                         )}
@@ -2205,10 +2205,10 @@ export function LoansView({
                       {isDeferred && (
                         <p className="text-amber-700 dark:text-amber-300">
                           {t('deferredSummaryLine', {
-                            month: loan.deferredToMonth
-                              ? formatBillingMonth(loan.deferredToMonth)
+                            month: qardHasan.deferredToMonth
+                              ? formatBillingMonth(qardHasan.deferredToMonth)
                               : t('nextMonthFallback'),
-                            reason: loan.deferralReason || '—',
+                            reason: qardHasan.deferralReason || '—',
                           })}
                         </p>
                       )}
@@ -2217,7 +2217,7 @@ export function LoansView({
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => setDossierLoan(loan)}
+                        onClick={() => setDossierQardHasan(qardHasan)}
                         className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
@@ -2227,7 +2227,7 @@ export function LoansView({
                         <button
                           type="button"
                           disabled={modalBusy}
-                          onClick={() => confirmReactivateDeferred(loan)}
+                          onClick={() => confirmReactivateDeferred(qardHasan)}
                           className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           <RefreshCw className="w-3.5 h-3.5" />
@@ -2238,7 +2238,7 @@ export function LoansView({
                           <button
                             type="button"
                             disabled={modalBusy}
-                            onClick={() => confirmDeferLoan(loan)}
+                            onClick={() => confirmDeferQardHasan(qardHasan)}
                             className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <CalendarClock className="w-3.5 h-3.5" />
@@ -2248,9 +2248,9 @@ export function LoansView({
                             type="button"
                             onClick={() => {
                               if (isOpen) {
-                                setDisbursingLoanId(null);
+                                setDisbursingQardHasanId(null);
                               } else {
-                                setDisbursingLoanId(loan.id);
+                                setDisbursingQardHasanId(qardHasan.id);
                                 setDisbChannel(payoutChannel);
                                 setDisbProvider(
                                   payoutProvider !== '-'
@@ -2260,26 +2260,26 @@ export function LoansView({
                                       : BANK_PROVIDERS[0]
                                 );
                                 setDisbSettlementChannel(
-                                  loan.accountsDecision?.settlementChannel || 'central_account'
+                                  qardHasan.accountsDecision?.settlementChannel || 'central_account'
                                 );
                                 setDisbFundingSource(
-                                  loan.accountsDecision?.fundingSource || 'monthly_contributions'
+                                  qardHasan.accountsDecision?.fundingSource || 'monthly_savings'
                                 );
                                 setDisbSplitSavings(
                                   String(
-                                    loan.accountsDecision?.fundingBreakdown
-                                      ?.fromMonthlyContributions ?? loan.amount
+                                    qardHasan.accountsDecision?.fundingBreakdown
+                                      ?.fromMonthlySavings ?? qardHasan.amount
                                   )
                                 );
                                 setDisbSplitRefunds(
                                   String(
-                                    loan.accountsDecision?.fundingBreakdown
+                                    qardHasan.accountsDecision?.fundingBreakdown
                                       ?.fromInstallmentRefunds ?? 0
                                   )
                                 );
                                 setDisbSplitCentral(
                                   String(
-                                    loan.accountsDecision?.fundingBreakdown
+                                    qardHasan.accountsDecision?.fundingBreakdown
                                       ?.fromCentralOwnFund ?? 0
                                   )
                                 );
@@ -2299,7 +2299,7 @@ export function LoansView({
 
                   {isOpen && !isDeferred && (
                     <form
-                      onSubmit={(e) => void submitAccountsDisbursement(e, loan)}
+                      onSubmit={(e) => void submitAccountsDisbursement(e, qardHasan)}
                       className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3 text-xs"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2332,8 +2332,8 @@ export function LoansView({
                             }
                             className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                           >
-                            <option value="monthly_contributions">
-                              {t('fundSource_monthly_contributions')}
+                            <option value="monthly_savings">
+                              {t('fundSource_monthly_savings')}
                             </option>
                             <option value="installment_refunds">
                               {t('fundSource_installment_refunds')}
@@ -2370,7 +2370,7 @@ export function LoansView({
                             {t('providerLabel')}
                           </label>
                           <ProviderSelect
-                            id={`disb-prov-${loan.id}`}
+                            id={`disb-prov-${qardHasan.id}`}
                             options={disbChannel === 'mfs' ? MFS_PROVIDERS : BANK_PROVIDERS}
                             value={disbProvider}
                             onChange={setDisbProvider}
@@ -2429,7 +2429,7 @@ export function LoansView({
                           </label>
                           <input
                             type="text"
-                            required={disbSettlementChannel !== 'p2p' || (loan.p2pFundedAmount || 0) <= 0}
+                            required={disbSettlementChannel !== 'p2p' || (qardHasan.p2pFundedAmount || 0) <= 0}
                             value={disbTrxId}
                             onChange={(e) => setDisbTrxId(e.target.value)}
                             placeholder="TRX-998877"
@@ -2450,11 +2450,11 @@ export function LoansView({
                         </div>
                         <button
                           type="button"
-                          disabled={decisionBusyId === loan.id || disbBusy}
-                          onClick={() => void handleSaveAccountsDecision(loan)}
+                          disabled={decisionBusyId === qardHasan.id || disbBusy}
+                          onClick={() => void handleSaveAccountsDecision(qardHasan)}
                           className="w-full py-2 px-3 rounded-xl border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 hover:bg-teal-50 dark:hover:bg-teal-950/40 font-semibold cursor-pointer disabled:opacity-50"
                         >
-                          {decisionBusyId === loan.id ? t('savingDecisionBtn') : t('saveDecisionBtn')}
+                          {decisionBusyId === qardHasan.id ? t('savingDecisionBtn') : t('saveDecisionBtn')}
                         </button>
                         <button
                           type="submit"
@@ -2469,9 +2469,9 @@ export function LoansView({
                         {disbSettlementChannel === 'p2p'
                           ? t('p2pChannelDisburseHint')
                           : t('accountsBalanceEffectHint', {
-                              amount: formatMoney(loan.amount, ccy),
+                              amount: formatMoney(qardHasan.amount, ccy),
                               nextAvailable: formatMoney(
-                                Math.max(0, availableLiquidity - loan.amount),
+                                Math.max(0, availableLiquidity - qardHasan.amount),
                                 ccy
                               ),
                               firstDate: formatShortDate(
@@ -2525,12 +2525,12 @@ export function LoansView({
                         {t('borrowingLimitHeading')}
                       </div>
                       <div className="text-2xl sm:text-[26px] font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5">
-                        {formatMoney(effectiveMaxLoanAmount, ccy)}
+                        {formatMoney(effectiveMaxQardHasanAmount, ccy)}
                       </div>
                     </div>
                   </div>
                   <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 pt-0.5">
-                    {t('capCeilingShort', { cap: formatMoney(hardLoanCap, ccy) })}
+                    {t('capCeilingShort', { cap: formatMoney(hardQardHasanCap, ccy) })}
                   </span>
                 </div>
 
@@ -2538,9 +2538,9 @@ export function LoansView({
                   <div
                     role="progressbar"
                     aria-label={t('borrowingLimitHeading')}
-                    aria-valuenow={effectiveMaxLoanAmount}
+                    aria-valuenow={effectiveMaxQardHasanAmount}
                     aria-valuemin={0}
-                    aria-valuemax={hardLoanCap}
+                    aria-valuemax={hardQardHasanCap}
                     className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden"
                   >
                     <motion.div
@@ -2548,7 +2548,7 @@ export function LoansView({
                       animate={{ scaleX: 1 }}
                       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                       className={`h-full rounded-full ${
-                        effectiveMaxLoanAmount < 100
+                        effectiveMaxQardHasanAmount < 100
                           ? 'bg-rose-600'
                           : borrowingLimitPct < 50
                             ? 'bg-amber-500'
@@ -2580,8 +2580,8 @@ export function LoansView({
               {/* Card 2: Application & Loan Status */}
               <div
                 className={`${
-                  myActiveOrPendingLoan || hasSyncedEligibilityActive
-                    ? myActiveOrPendingLoan?.status === 'active'
+                  myActiveOrPendingQardHasan || hasSyncedEligibilityActive
+                    ? myActiveOrPendingQardHasan?.status === 'active'
                       ? 'amanah-card-emerald'
                       : 'amanah-card-amber'
                     : 'amanah-card-teal'
@@ -2591,15 +2591,15 @@ export function LoansView({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
-                        myActiveOrPendingLoan || hasSyncedEligibilityActive
-                          ? myActiveOrPendingLoan?.status === 'active'
+                        myActiveOrPendingQardHasan || hasSyncedEligibilityActive
+                          ? myActiveOrPendingQardHasan?.status === 'active'
                             ? 'bg-emerald-100/85 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/30 text-emerald-600 dark:text-[#00ED64]'
                             : 'bg-amber-100/85 dark:bg-amber-500/15 border-amber-200/80 dark:border-amber-500/30 text-amber-600 dark:text-amber-400'
                           : 'bg-teal-100/85 dark:bg-teal-500/15 border-teal-200/80 dark:border-teal-500/30 text-teal-600 dark:text-teal-400'
                       }`}
                     >
-                      {myActiveOrPendingLoan || hasSyncedEligibilityActive ? (
-                        myActiveOrPendingLoan?.status === 'active' ? (
+                      {myActiveOrPendingQardHasan || hasSyncedEligibilityActive ? (
+                        myActiveOrPendingQardHasan?.status === 'active' ? (
                           <Landmark className="w-4 h-4" aria-hidden="true" />
                         ) : (
                           <Clock className="w-4 h-4" aria-hidden="true" />
@@ -2610,14 +2610,14 @@ export function LoansView({
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-medium text-teal-700 dark:text-teal-400">
-                        {t('appAndLoanStatus')}
+                        {t('appAndQardHasanStatus')}
                       </div>
                       <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-tight mt-0.5 truncate">
-                        {myActiveOrPendingLoan
-                          ? `${myActiveOrPendingLoan.applicationId || myActiveOrPendingLoan.id} · ${formatMoney(myActiveOrPendingLoan.amount, ccy)}`
-                          : hasSyncedEligibilityActive && (eligibility?.activeApplicationId || eligibility?.activeLoanId)
+                        {myActiveOrPendingQardHasan
+                          ? `${myActiveOrPendingQardHasan.applicationId || myActiveOrPendingQardHasan.id} · ${formatMoney(myActiveOrPendingQardHasan.amount, ccy)}`
+                          : hasSyncedEligibilityActive && (eligibility?.activeApplicationId || eligibility?.activeQardHasanId)
                             ? t('activeRequestLabel', {
-                                id: eligibility.activeApplicationId || eligibility.activeLoanId || '',
+                                id: eligibility.activeApplicationId || eligibility.activeQardHasanId || '',
                               })
                             : t('noActiveRequest')}
                       </div>
@@ -2625,8 +2625,8 @@ export function LoansView({
                   </div>
 
                   <div className="shrink-0 pt-0.5">
-                    {myActiveOrPendingLoan ? (
-                      <StatusText status={myActiveOrPendingLoan.status} />
+                    {myActiveOrPendingQardHasan ? (
+                      <StatusText status={myActiveOrPendingQardHasan.status} />
                     ) : hasSyncedEligibilityActive ? (
                       <StatusText status="pending_manager_review" />
                     ) : (
@@ -2641,8 +2641,8 @@ export function LoansView({
                 <div className="space-y-2">
                   <div
                     role="progressbar"
-                    aria-label={t('appAndLoanStatus')}
-                    aria-valuenow={loanProgressPct}
+                    aria-label={t('appAndQardHasanStatus')}
+                    aria-valuenow={qardHasanProgressPct}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     className="h-2.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden"
@@ -2651,24 +2651,24 @@ export function LoansView({
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: 1 }}
                       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                      className={`h-full rounded-full ${loanBarColorClass}`}
-                      style={{ width: `${loanProgressPct}%`, originX: 0 }}
+                      className={`h-full rounded-full ${qardHasanBarColorClass}`}
+                      style={{ width: `${qardHasanProgressPct}%`, originX: 0 }}
                     />
                   </div>
 
                   <div className="flex items-start justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="leading-relaxed">{loanProgressCaption}</span>
-                    {(myActiveOrPendingLoan || hasSyncedEligibilityActive) && (
+                    <span className="leading-relaxed">{qardHasanProgressCaption}</span>
+                    {(myActiveOrPendingQardHasan || hasSyncedEligibilityActive) && (
                       <span className="font-mono font-semibold tabular-nums shrink-0 text-teal-700 dark:text-teal-400">
-                        {loanProgressPct}%
+                        {qardHasanProgressPct}%
                       </span>
                     )}
                   </div>
 
-                  {myActiveOrPendingLoan &&
-                    (myActiveOrPendingLoan.status === 'pending_manager_review' ||
-                      myActiveOrPendingLoan.status === 'pending_shura_review' ||
-                      myActiveOrPendingLoan.status === 'shura_declined') && (
+                  {myActiveOrPendingQardHasan &&
+                    (myActiveOrPendingQardHasan.status === 'pending_manager_review' ||
+                      myActiveOrPendingQardHasan.status === 'pending_shura_review' ||
+                      myActiveOrPendingQardHasan.status === 'shura_declined') && (
                       <div className="pt-2.5 border-t border-slate-200/75 dark:border-[#123342]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                           {t('withdrawHint')}
@@ -2676,34 +2676,34 @@ export function LoansView({
                         <button
                           type="button"
                           onClick={() => {
-                            const loanId = myActiveOrPendingLoan.id;
+                            const qardHasanId = myActiveOrPendingQardHasan.id;
                             setModal({
                               mode: 'confirm',
                               tone: 'amber',
                               title: t('withdrawTitle'),
-                              description: t('withdrawDesc', { id: loanId }),
+                              description: t('withdrawDesc', { id: qardHasanId }),
                               details: [
-                                { label: t('detailApplication'), value: loanId },
+                                { label: t('detailApplication'), value: qardHasanId },
                                 {
                                   label: t('detailAmount'),
-                                  value: formatMoney(myActiveOrPendingLoan.amount, ccy),
+                                  value: formatMoney(myActiveOrPendingQardHasan.amount, ccy),
                                 },
                                 {
                                   label: t('detailStatus'),
-                                  value: myActiveOrPendingLoan.status.replace(/_/g, ' '),
+                                  value: myActiveOrPendingQardHasan.status.replace(/_/g, ' '),
                                 },
                               ],
                               confirmLabel: t('confirmWithdrawBtn'),
                               run: async () => {
-                                await api.withdrawLoan(loanId);
-                                if (optimisticLoan?.id === loanId) {
-                                  setOptimisticLoan(null);
+                                await api.withdrawQardHasan(qardHasanId);
+                                if (optimisticQardHasan?.id === qardHasanId) {
+                                  setOptimisticQardHasan(null);
                                 }
                                 setModal(null);
                                 await onRefresh();
                                 toast.success(
                                   t('withdrawnTitle'),
-                                  t('withdrawnDesc', { id: loanId })
+                                  t('withdrawnDesc', { id: qardHasanId })
                                 );
                               },
                             });
@@ -2746,10 +2746,10 @@ export function LoansView({
               )}
             </div>
 
-            {onOpenLoanModal && (
+            {onOpenQardHasanModal && (
               <button
                 type="button"
-                onClick={onOpenLoanModal}
+                onClick={onOpenQardHasanModal}
                 className="w-full sm:w-auto min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -2763,7 +2763,7 @@ export function LoansView({
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
               <div
                 className={`${
-                  eligibility.noActiveLoan ? 'amanah-card-emerald' : 'amanah-card-rose'
+                  eligibility.noActiveQardHasan ? 'amanah-card-emerald' : 'amanah-card-rose'
                 } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200`}
               >
                 <div className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug">
@@ -2771,26 +2771,26 @@ export function LoansView({
                 </div>
                 <div
                   className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap ${
-                    eligibility.noActiveLoan
+                    eligibility.noActiveQardHasan
                       ? 'text-emerald-700 dark:text-[#00ED64]'
                       : 'text-rose-700 dark:text-rose-400'
                   }`}
                 >
-                  {eligibility.noActiveLoan ? (
+                  {eligibility.noActiveQardHasan ? (
                     <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   ) : (
                     <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{eligibility.noActiveLoan ? t('passed') : t('blocked')}</span>
+                  <span>{eligibility.noActiveQardHasan ? t('passed') : t('blocked')}</span>
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
-                  {eligibility.noActiveLoan
+                  {eligibility.noActiveQardHasan
                     ? t('noActiveOnAccount')
                     : t('activePendingId', {
                         id:
-                          myActiveOrPendingLoan?.applicationId ||
+                          myActiveOrPendingQardHasan?.applicationId ||
                           eligibility.activeApplicationId ||
-                          eligibility.activeLoanId ||
+                          eligibility.activeQardHasanId ||
                           '',
                       })}
                 </div>
@@ -2798,7 +2798,7 @@ export function LoansView({
 
               <div
                 className={`${
-                  effectiveMaxLoanAmount >= 100 ? 'amanah-card-emerald' : 'amanah-card-rose'
+                  effectiveMaxQardHasanAmount >= 100 ? 'amanah-card-emerald' : 'amanah-card-rose'
                 } border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 transition-all duration-200`}
               >
                 <div className="text-xs font-medium text-slate-600 dark:text-slate-300 leading-snug">
@@ -2806,23 +2806,23 @@ export function LoansView({
                 </div>
                 <div
                   className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap ${
-                    effectiveMaxLoanAmount >= 100
+                    effectiveMaxQardHasanAmount >= 100
                       ? 'text-emerald-700 dark:text-[#00ED64]'
                       : 'text-rose-700 dark:text-rose-400'
                   }`}
                 >
-                  {effectiveMaxLoanAmount >= 100 ? (
+                  {effectiveMaxQardHasanAmount >= 100 ? (
                     <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   ) : (
                     <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   )}
                   <span>
-                    {effectiveMaxLoanAmount >= 100 ? t('available') : t('belowMinimum')}
+                    {effectiveMaxQardHasanAmount >= 100 ? t('available') : t('belowMinimum')}
                   </span>
                 </div>
                 <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400 leading-snug">
                   {t('savingsCapLimitValue', {
-                    amount: formatMoney(effectiveMaxLoanAmount, ccy),
+                    amount: formatMoney(effectiveMaxQardHasanAmount, ccy),
                     pct: savingsCapPct,
                   })}
                 </div>
@@ -2916,8 +2916,8 @@ export function LoansView({
               <div className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-[#01141C]/90 rounded-xl border border-slate-200/75 dark:border-[#123342]/90">
                 {(
                   [
-                    { id: 'mine', label: t('myLoans') },
-                    { id: 'all', label: t('allLoans') },
+                    { id: 'mine', label: t('myQardHasans') },
+                    { id: 'all', label: t('allQardHasans') },
                   ] as const
                 ).map((tab) => {
                   const active = scope === tab.id;
@@ -2934,7 +2934,7 @@ export function LoansView({
                     >
                       {active && (
                         <motion.span
-                          layoutId="loans-scope-pill"
+                          layoutId="qard-hasans-scope-pill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                           className="absolute inset-0 rounded-lg bg-white dark:bg-[#052735] shadow-xs ring-1 ring-emerald-500/25"
                         />
@@ -2945,10 +2945,10 @@ export function LoansView({
                 })}
               </div>
 
-              {onOpenLoanModal && (
+              {onOpenQardHasanModal && (
                 <button
                   type="button"
-                  onClick={onOpenLoanModal}
+                  onClick={onOpenQardHasanModal}
                   className="hidden sm:inline-flex px-4 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2982,19 +2982,19 @@ export function LoansView({
                 </div>
               ))}
             </div>
-          ) : visibleLoans.length === 0 ? (
+          ) : visibleQardHasans.length === 0 ? (
             <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
               {scope === 'mine' ? t('emptyMine') : t('emptyAll')}
             </div>
           ) : (
             <>
               <div className="lg:hidden space-y-2.5">
-                {visibleLoans.map((loan) => {
-                  const isSelected = activeSelectedLoan?.id === loan.id;
+                {visibleQardHasans.map((qardHasan) => {
+                  const isSelected = activeSelectedQardHasan?.id === qardHasan.id;
                   return (
                     <div
-                      key={loan.id}
-                      onClick={() => setSelectedLoanId(loan.id)}
+                      key={qardHasan.id}
+                      onClick={() => setSelectedQardHasanId(qardHasan.id)}
                       className={`rounded-2xl border p-3.5 sm:p-4 space-y-2.5 cursor-pointer transition-all ${
                         isSelected
                           ? 'border-emerald-400 dark:border-emerald-500/60 bg-emerald-50/70 dark:bg-emerald-950/35 shadow-xs'
@@ -3009,43 +3009,43 @@ export function LoansView({
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onViewMemberProfile(loan.borrowerId);
+                                  onViewMemberProfile(qardHasan.borrowerId);
                                 }}
                                 className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
                               >
-                                {loan.borrowerName}
+                                {qardHasan.borrowerName}
                               </button>
                             ) : (
-                              <span>{loan.borrowerName}</span>
+                              <span>{qardHasan.borrowerName}</span>
                             )}
                             <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                              · {loan.borrowerCode}
+                              · {qardHasan.borrowerCode}
                             </span>
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            {loan.applicationId || loan.id} · {loan.purpose}
+                            {qardHasan.applicationId || qardHasan.id} · {qardHasan.purpose}
                           </div>
                         </div>
-                        <StatusText status={loan.status} />
+                        <StatusText status={qardHasan.status} />
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                         <div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">{t('principal')}</div>
                           <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                            {formatMoney(loan.amount, ccy)}
+                            {formatMoney(qardHasan.amount, ccy)}
                           </div>
                         </div>
                         <div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">{t('repaid')}</div>
                           <div className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {formatMoney(loan.totalRepaid, ccy)}
+                            {formatMoney(qardHasan.totalRepaid, ccy)}
                           </div>
                         </div>
                         <div className="text-right">
                           <div className="text-xs text-slate-500 dark:text-slate-400">{t('remaining')}</div>
                           <div className="font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                            {formatMoney(loan.remainingBalance, ccy)}
+                            {formatMoney(qardHasan.remainingBalance, ccy)}
                           </div>
                         </div>
                       </div>
@@ -3058,7 +3058,7 @@ export function LoansView({
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-[#123342] bg-slate-50/90 dark:bg-[#011822]/90 text-xs font-semibold tracking-tight text-slate-600 dark:text-slate-300">
-                      <th className="py-2.5 px-4">{t('colLoanBorrower')}</th>
+                      <th className="py-2.5 px-4">{t('colQardHasanBorrower')}</th>
                       <th className="py-2.5 px-4 text-right">{t('principal')}</th>
                       <th className="py-2.5 px-4 text-right">{t('repaid')}</th>
                       <th className="py-2.5 px-4 text-right">{t('remaining')}</th>
@@ -3066,12 +3066,12 @@ export function LoansView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75">
-                    {visibleLoans.map((loan) => {
-                      const isSelected = activeSelectedLoan?.id === loan.id;
+                    {visibleQardHasans.map((qardHasan) => {
+                      const isSelected = activeSelectedQardHasan?.id === qardHasan.id;
                       return (
                         <tr
-                          key={loan.id}
-                          onClick={() => setSelectedLoanId(loan.id)}
+                          key={qardHasan.id}
+                          onClick={() => setSelectedQardHasanId(qardHasan.id)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
                               ? 'bg-emerald-50/60 dark:bg-[#062C2B]/70'
@@ -3085,34 +3085,34 @@ export function LoansView({
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    onViewMemberProfile(loan.borrowerId);
+                                    onViewMemberProfile(qardHasan.borrowerId);
                                   }}
                                   className="hover:text-emerald-700 dark:hover:text-emerald-400 hover:underline cursor-pointer text-left"
                                 >
-                                  {loan.borrowerName}
+                                  {qardHasan.borrowerName}
                                 </button>
                               ) : (
-                                <span>{loan.borrowerName}</span>
+                                <span>{qardHasan.borrowerName}</span>
                               )}
                               <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                                · {loan.borrowerCode}
+                                · {qardHasan.borrowerCode}
                               </span>
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
-                              {loan.applicationId || loan.id} · {loan.purpose}
+                              {qardHasan.applicationId || qardHasan.id} · {qardHasan.purpose}
                             </div>
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-white">
-                            {formatMoney(loan.amount, ccy)}
+                            {formatMoney(qardHasan.amount, ccy)}
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {formatMoney(loan.totalRepaid, ccy)}
+                            {formatMoney(qardHasan.totalRepaid, ccy)}
                           </td>
                           <td className="py-3 px-4 text-right font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
-                            {formatMoney(loan.remainingBalance, ccy)}
+                            {formatMoney(qardHasan.remainingBalance, ccy)}
                           </td>
                           <td className="py-3 px-4">
-                            <StatusText status={loan.status} />
+                            <StatusText status={qardHasan.status} />
                           </td>
                         </tr>
                       );
@@ -3121,29 +3121,29 @@ export function LoansView({
                 </table>
               </div>
 
-              {activeSelectedLoan && (
+              {activeSelectedQardHasan && (
                 <div className="rounded-2xl border border-slate-200/85 dark:border-[#123342]/90 bg-white/95 dark:bg-[#021923]/94 p-4 space-y-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:pt-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="text-sm font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                         <span>
                           {t('installmentScheduleTitle', {
-                            id: activeSelectedLoan.applicationId || activeSelectedLoan.id,
+                            id: activeSelectedQardHasan.applicationId || activeSelectedQardHasan.id,
                           })}
                         </span>
                       </h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         {t('installmentsAtZero', {
-                          months: activeSelectedLoan.installmentMonths,
-                          amount: formatMoney(activeSelectedLoan.monthlyInstallment, ccy),
+                          months: activeSelectedQardHasan.installmentMonths,
+                          amount: formatMoney(activeSelectedQardHasan.monthlyInstallment, ccy),
                         })}
-                        {activeSelectedLoan.decryptedSensitiveNotes
-                          ? ` · ${activeSelectedLoan.decryptedSensitiveNotes.channel.toUpperCase()} · ${activeSelectedLoan.decryptedSensitiveNotes.provider}`
+                        {activeSelectedQardHasan.decryptedSensitiveNotes
+                          ? ` · ${activeSelectedQardHasan.decryptedSensitiveNotes.channel.toUpperCase()} · ${activeSelectedQardHasan.decryptedSensitiveNotes.provider}`
                           : ''}
                       </p>
-                      {activeSelectedLoan.status === 'active' &&
-                        (activeSelectedLoan.borrowerId === user.id || isAccountsMember) &&
-                        activeSelectedLoan.installments.some(
+                      {activeSelectedQardHasan.status === 'active' &&
+                        (activeSelectedQardHasan.borrowerId === user.id || isAccountsMember) &&
+                        activeSelectedQardHasan.installments.some(
                           (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
                         ) && (
                           <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
@@ -3153,11 +3153,11 @@ export function LoansView({
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {!isAdmin &&
-                        activeSelectedLoan.status === 'active' &&
-                        (activeSelectedLoan.borrowerId === user.id || isAccountsMember) &&
+                        activeSelectedQardHasan.status === 'active' &&
+                        (activeSelectedQardHasan.borrowerId === user.id || isAccountsMember) &&
                         (() => {
                           const currentYm = getDhakaCurrentYearMonth().monthKey;
-                          const allRemainingInsts = activeSelectedLoan.installments.filter(
+                          const allRemainingInsts = activeSelectedQardHasan.installments.filter(
                             (inst) => getInstallmentRemainingDueBeforeP2p(inst) > 0
                           );
                           const dueInsts = allRemainingInsts.filter(
@@ -3188,7 +3188,7 @@ export function LoansView({
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    openConsolidatedRepayForm(activeSelectedLoan, dueInsts)
+                                    openConsolidatedRepayForm(activeSelectedQardHasan, dueInsts)
                                   }
                                   className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                                 >
@@ -3206,7 +3206,7 @@ export function LoansView({
                                   type="button"
                                   onClick={() =>
                                     openConsolidatedRepayForm(
-                                      activeSelectedLoan,
+                                      activeSelectedQardHasan,
                                       allRemainingInsts
                                     )
                                   }
@@ -3224,27 +3224,27 @@ export function LoansView({
                             </>
                           );
                         })()}
-                      {(activeSelectedLoan.signedApplicationJson ||
-                        isBorrowerLoan(activeSelectedLoan) ||
+                      {(activeSelectedQardHasan.signedApplicationJson ||
+                        isBorrowerQardHasan(activeSelectedQardHasan) ||
                         isShuraMember ||
                         isAccountsMember ||
                         isStaff) && (
                         <>
                           <button
                             type="button"
-                            onClick={() => setDossierLoan(activeSelectedLoan)}
+                            onClick={() => setDossierQardHasan(activeSelectedQardHasan)}
                             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                           >
                             <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                             <span>{t('previewDossierBtn')}</span>
                           </button>
-                          {activeSelectedLoan.signedApplicationJson && (
+                          {activeSelectedQardHasan.signedApplicationJson && (
                             <button
                               type="button"
                               onClick={() =>
-                                downloadLoanSignedJson(
-                                  activeSelectedLoan,
-                                  activeSelectedLoan.signedApplicationJson!
+                                downloadQardHasanSignedJson(
+                                  activeSelectedQardHasan,
+                                  activeSelectedQardHasan.signedApplicationJson!
                                 )
                               }
                               className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
@@ -3255,13 +3255,13 @@ export function LoansView({
                           )}
                         </>
                       )}
-                      {activeSelectedLoan.disbursementSignature && (
+                      {activeSelectedQardHasan.disbursementSignature && (
                         <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono">
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
                           <span>
-                            {t('disbursedBy', { name: activeSelectedLoan.disbursementSignature.signedByName })}
-                            {activeSelectedLoan.disbursementSignature.transactionNumber
-                              ? ` · Tx #${activeSelectedLoan.disbursementSignature.transactionNumber}`
+                            {t('disbursedBy', { name: activeSelectedQardHasan.disbursementSignature.signedByName })}
+                            {activeSelectedQardHasan.disbursementSignature.transactionNumber
+                              ? ` · Tx #${activeSelectedQardHasan.disbursementSignature.transactionNumber}`
                               : ''}
                           </span>
                         </span>
@@ -3269,24 +3269,24 @@ export function LoansView({
                     </div>
                   </div>
 
-                  {activeSelectedLoan.status === 'pending_vote' && (() => {
-                    const revealed = Boolean(activeSelectedLoan.voteResultRevealed);
+                  {activeSelectedQardHasan.status === 'pending_vote' && (() => {
+                    const revealed = Boolean(activeSelectedQardHasan.voteResultRevealed);
                     const upvotes =
-                      activeSelectedLoan.approveCount ??
-                      activeSelectedLoan.votes.filter((v) => v.decision === 'approve').length;
+                      activeSelectedQardHasan.approveCount ??
+                      activeSelectedQardHasan.votes.filter((v) => v.decision === 'approve').length;
                     const downvotes =
-                      activeSelectedLoan.rejectCount ??
-                      activeSelectedLoan.votes.filter((v) => v.decision === 'reject').length;
-                    const myVote = activeSelectedLoan.votes.find(
+                      activeSelectedQardHasan.rejectCount ??
+                      activeSelectedQardHasan.votes.filter((v) => v.decision === 'reject').length;
+                    const myVote = activeSelectedQardHasan.votes.find(
                       (v) => v.isSelf || v.voterId === user.id
                     );
-                    const cast = activeSelectedLoan.totalVotesCast ?? activeSelectedLoan.votes.length;
+                    const cast = activeSelectedQardHasan.totalVotesCast ?? activeSelectedQardHasan.votes.length;
                     const pct = revealed || isAdmin
                       ? Math.min(
                           100,
-                          Math.round((upvotes / Math.max(1, activeSelectedLoan.requiredApprovals)) * 100)
+                          Math.round((upvotes / Math.max(1, activeSelectedQardHasan.requiredApprovals)) * 100)
                         )
-                      : Math.min(95, Math.round((cast / Math.max(1, activeSelectedLoan.totalEligibleVoters)) * 100));
+                      : Math.min(95, Math.round((cast / Math.max(1, activeSelectedQardHasan.totalEligibleVoters)) * 100));
 
                     return (
                       <div className="p-3.5 rounded-xl bg-slate-50/85 dark:bg-[#01141C]/75 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3301,7 +3301,7 @@ export function LoansView({
                             {revealed || isAdmin ? (
                               <>
                                 <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                                  {t('upvotesRatio', { upvotes, required: activeSelectedLoan.requiredApprovals })}
+                                  {t('upvotesRatio', { upvotes, required: activeSelectedQardHasan.requiredApprovals })}
                                 </span>
                                 <span aria-hidden="true" className="text-slate-400 dark:text-slate-600">
                                   ·
@@ -3312,7 +3312,7 @@ export function LoansView({
                               </>
                             ) : (
                               <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
-                                {t('ballotsCastRatio', { cast, total: activeSelectedLoan.totalEligibleVoters })}
+                                {t('ballotsCastRatio', { cast, total: activeSelectedQardHasan.totalEligibleVoters })}
                               </span>
                             )}
                           </div>
@@ -3336,7 +3336,7 @@ export function LoansView({
                             <button
                               type="button"
                               disabled={modalBusy}
-                              onClick={() => confirmQuickLoanVote(activeSelectedLoan, 'upvote')}
+                              onClick={() => confirmQuickQardHasanVote(activeSelectedQardHasan, 'upvote')}
                               className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shadow-xs hover:shadow-sm transition-all duration-150 active:scale-[0.98] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3345,7 +3345,7 @@ export function LoansView({
                             <button
                               type="button"
                               disabled={modalBusy}
-                              onClick={() => confirmQuickLoanVote(activeSelectedLoan, 'downvote')}
+                              onClick={() => confirmQuickQardHasanVote(activeSelectedQardHasan, 'downvote')}
                               className="px-3.5 py-1.5 rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 hover:bg-red-600 hover:text-white hover:border-red-600 dark:hover:bg-red-600 dark:hover:text-white transition-all duration-150 text-xs font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3361,15 +3361,15 @@ export function LoansView({
                       </div>
                     );
                   })()}
-                  {activeSelectedLoan.status === 'active' && (
+                  {activeSelectedQardHasan.status === 'active' && (
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                           <CalendarClock className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                           <span>{t('rescheduleHeading')}</span>
                         </span>
-                        {(activeSelectedLoan.borrowerId === user.id || isStaff) &&
-                          activeSelectedLoan.rescheduleRequest?.status !== 'pending' && (
+                        {(activeSelectedQardHasan.borrowerId === user.id || isStaff) &&
+                          activeSelectedQardHasan.rescheduleRequest?.status !== 'pending' && (
                             <button
                               type="button"
                               onClick={() => setRescheduleOpen((prev) => !prev)}
@@ -3380,27 +3380,27 @@ export function LoansView({
                           )}
                       </div>
 
-                      {activeSelectedLoan.rescheduleRequest && (
+                      {activeSelectedQardHasan.rescheduleRequest && (
                         <div className="p-3 rounded-xl bg-slate-50/85 dark:bg-[#01141C]/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div className="space-y-0.5">
                             <div className="font-medium text-slate-900 dark:text-white">
-                              {t('rescheduleToMonths', { months: activeSelectedLoan.rescheduleRequest.requestedMonths })} ·{' '}
+                              {t('rescheduleToMonths', { months: activeSelectedQardHasan.rescheduleRequest.requestedMonths })} ·{' '}
                               <span className="uppercase font-mono text-xs">
-                                {activeSelectedLoan.rescheduleRequest.status}
+                                {activeSelectedQardHasan.rescheduleRequest.status}
                               </span>
                             </div>
                             <div className="text-slate-600 dark:text-slate-400">
-                              {t('reasonPrefix', { reason: activeSelectedLoan.rescheduleRequest.reason })}
+                              {t('reasonPrefix', { reason: activeSelectedQardHasan.rescheduleRequest.reason })}
                             </div>
                           </div>
-                          {isStaff && activeSelectedLoan.rescheduleRequest.status === 'pending' && (
-                            isAdmin || activeSelectedLoan.borrowerId !== user.id ? (
+                          {isStaff && activeSelectedQardHasan.rescheduleRequest.status === 'pending' && (
+                            isAdmin || activeSelectedQardHasan.borrowerId !== user.id ? (
                               <div className="flex items-center gap-2 shrink-0">
                                 <button
                                   type="button"
                                   disabled={modalBusy}
                                   onClick={() =>
-                                    confirmReviewReschedule(activeSelectedLoan.id, 'approve')
+                                    confirmReviewReschedule(activeSelectedQardHasan.id, 'approve')
                                   }
                                   className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50"
                                 >
@@ -3410,7 +3410,7 @@ export function LoansView({
                                   type="button"
                                   disabled={modalBusy}
                                   onClick={() =>
-                                    confirmReviewReschedule(activeSelectedLoan.id, 'reject')
+                                    confirmReviewReschedule(activeSelectedQardHasan.id, 'reject')
                                   }
                                   className="px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/70 text-red-700 dark:text-red-400 hover:bg-red-50 text-xs font-medium cursor-pointer disabled:opacity-50"
                                 >
@@ -3433,7 +3433,7 @@ export function LoansView({
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             transition={{ duration: 0.2 }}
-                            onSubmit={(e) => handleRequestReschedule(activeSelectedLoan.id, e)}
+                            onSubmit={(e) => handleRequestReschedule(activeSelectedQardHasan.id, e)}
                             className="overflow-hidden grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-1"
                           >
                             <div className="sm:col-span-3">
@@ -3475,7 +3475,7 @@ export function LoansView({
                   )}
 
                   <AnimatePresence initial={false}>
-                    {payingInstallment && payingInstallment.loanId === activeSelectedLoan.id && (
+                    {payingInstallment && payingInstallment.qardHasanId === activeSelectedQardHasan.id && (
                       <motion.form
                         initial={{ opacity: 0, y: -6 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -3623,7 +3623,7 @@ export function LoansView({
                                   );
                                 }
                                 if (next === 'p2p' && p2pTargets.length === 0) {
-                                  void loadRepayP2pTargets(activeSelectedLoan.id);
+                                  void loadRepayP2pTargets(activeSelectedQardHasan.id);
                                 }
                               }}
                               className="w-full px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-[13px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -3649,13 +3649,13 @@ export function LoansView({
                               ) : (
                                 <select
                                   required
-                                  value={repayP2pTargetLoanId}
+                                  value={repayP2pTargetQardHasanId}
                                   onChange={(e) => {
-                                    const nextLoanId = e.target.value;
-                                    setRepayP2pTargetLoanId(nextLoanId);
+                                    const nextQardHasanId = e.target.value;
+                                    setRepayP2pTargetQardHasanId(nextQardHasanId);
                                     if (
                                       activeRepayP2pAssignment &&
-                                      activeRepayP2pAssignment.targetLoanId !== nextLoanId
+                                      activeRepayP2pAssignment.targetQardHasanId !== nextQardHasanId
                                     ) {
                                       setActiveRepayP2pAssignmentId(null);
                                     }
@@ -3664,10 +3664,10 @@ export function LoansView({
                                 >
                                   {activeRepayP2pAssignment &&
                                     !p2pTargets.some(
-                                      (item) => item.loanId === activeRepayP2pAssignment.targetLoanId
+                                      (item) => item.qardHasanId === activeRepayP2pAssignment.targetQardHasanId
                                     ) && (
-                                      <option value={activeRepayP2pAssignment.targetLoanId}>
-                                        {activeRepayP2pAssignment.recipientName} ({activeRepayP2pAssignment.targetApplicationId || activeRepayP2pAssignment.targetLoanId}) · {formatMoney(activeRepayP2pAssignment.assignedAmount, ccy)}
+                                      <option value={activeRepayP2pAssignment.targetQardHasanId}>
+                                        {activeRepayP2pAssignment.recipientName} ({activeRepayP2pAssignment.targetApplicationId || activeRepayP2pAssignment.targetQardHasanId}) · {formatMoney(activeRepayP2pAssignment.assignedAmount, ccy)}
                                       </option>
                                     )}
                                   {p2pTargets.map((targetOpt) => {
@@ -3675,8 +3675,8 @@ export function LoansView({
                                       targetOpt.remainingAssignableAmount ?? targetOpt.remainingToFund;
                                     return (
                                       <option
-                                        key={targetOpt.loanId}
-                                        value={targetOpt.loanId}
+                                        key={targetOpt.qardHasanId}
+                                        value={targetOpt.qardHasanId}
                                         disabled={!activeRepayP2pAssignment && rem <= 0}
                                       >
                                         {targetOpt.borrowerName} ({targetOpt.applicationId}) · {targetOpt.provider} ({targetOpt.accountMasked}) · {formatMoney(rem, ccy)}
@@ -3721,14 +3721,14 @@ export function LoansView({
                                       activeRepayP2pAssignment.recipientAccountFull ||
                                         activeRepayP2pAssignment.recipientAccountMasked ||
                                         '',
-                                      `modal-loan-${activeRepayP2pAssignment.id}`
+                                      `modal-qard-hasan-${activeRepayP2pAssignment.id}`
                                     )
                                   }
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/90 dark:bg-[#021923] border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-sans cursor-pointer"
                                 >
                                   <Copy className="w-3 h-3" aria-hidden="true" />
                                   <span>
-                                    {copiedAccountKey === `modal-loan-${activeRepayP2pAssignment.id}`
+                                    {copiedAccountKey === `modal-qard-hasan-${activeRepayP2pAssignment.id}`
                                       ? t('copiedShort')
                                       : t('copyAccountBtn')}
                                   </span>
@@ -3761,7 +3761,7 @@ export function LoansView({
                           )}
 
                         {repaySettlementChannel === 'p2p' && (() => {
-                          const targetOpt = p2pTargets.find((item) => item.loanId === repayP2pTargetLoanId);
+                          const targetOpt = p2pTargets.find((item) => item.qardHasanId === repayP2pTargetQardHasanId);
                           if (!targetOpt) return null;
                           return (
                             <div className="p-2.5 rounded-xl bg-sky-50/80 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-800/60 text-xs space-y-0.5 text-sky-900 dark:text-sky-200">
@@ -3868,11 +3868,11 @@ export function LoansView({
                   </AnimatePresence>
 
                   <div className="lg:hidden border-t border-slate-100 dark:border-slate-800/80 divide-y divide-slate-100 dark:divide-slate-800/80 -mx-4 px-4">
-                    {activeSelectedLoan.installments.map((inst) => {
+                    {activeSelectedQardHasan.installments.map((inst) => {
                       const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
                       const pendingAmt = getInstallmentPendingAmount(inst);
                       const openP2pForInst =
-                        activeSelectedLoan.borrowerId === user.id
+                        activeSelectedQardHasan.borrowerId === user.id
                           ? round2(myOpenP2pByInst.get(inst.installmentNumber) || 0)
                           : 0;
                       const centralRemainder = round2(
@@ -3887,14 +3887,14 @@ export function LoansView({
                       );
                       const canPay =
                         !isAdmin &&
-                        activeSelectedLoan.status === 'active' &&
+                        activeSelectedQardHasan.status === 'active' &&
                         remainingUnsettled > 0 &&
-                        (activeSelectedLoan.borrowerId === user.id || isAccountsMember);
+                        (activeSelectedQardHasan.borrowerId === user.id || isAccountsMember);
                       const canVerify =
                         canVerifyCentralInstallments &&
                         (Boolean(centralVerifySub) ||
                           (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')) &&
-                        (isAdmin || canVerifyOwnAsSmsReceiver || activeSelectedLoan.borrowerId !== user.id);
+                        (isAdmin || canVerifyOwnAsSmsReceiver || activeSelectedQardHasan.borrowerId !== user.id);
                       const canAckP2pInst =
                         Boolean(p2pAckSub) ||
                         (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id);
@@ -3980,7 +3980,7 @@ export function LoansView({
                               type="button"
                               onClick={() =>
                                 openRepayInstallmentForm(
-                                  activeSelectedLoan.id,
+                                  activeSelectedQardHasan.id,
                                   inst.installmentNumber,
                                   remainingUnsettled,
                                   openP2pForInst
@@ -3997,7 +3997,7 @@ export function LoansView({
                               <button
                                 type="button"
                                 disabled={modalBusy}
-                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge', p2pAckSub)}
+                                onClick={() => confirmP2pInstallmentAck(activeSelectedQardHasan, inst, 'acknowledge', p2pAckSub)}
                                 className="min-h-[44px] px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <Check className="w-4 h-4" aria-hidden="true" />
@@ -4006,7 +4006,7 @@ export function LoansView({
                               <button
                                 type="button"
                                 disabled={modalBusy}
-                                onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute', p2pAckSub)}
+                                onClick={() => confirmP2pInstallmentAck(activeSelectedQardHasan, inst, 'dispute', p2pAckSub)}
                                 className="min-h-[44px] px-3 py-2 rounded-lg border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <X className="w-4 h-4" aria-hidden="true" />
@@ -4022,7 +4022,7 @@ export function LoansView({
                                 disabled={modalBusy}
                                 onClick={() =>
                                   confirmVerifyInstallment(
-                                    activeSelectedLoan,
+                                    activeSelectedQardHasan,
                                     inst.installmentNumber,
                                     'approve',
                                     centralVerifySub
@@ -4038,7 +4038,7 @@ export function LoansView({
                                 disabled={modalBusy}
                                 onClick={() =>
                                   confirmVerifyInstallment(
-                                    activeSelectedLoan,
+                                    activeSelectedQardHasan,
                                     inst.installmentNumber,
                                     'reject',
                                     centralVerifySub
@@ -4069,11 +4069,11 @@ export function LoansView({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-[#123342]/75">
-                        {activeSelectedLoan.installments.map((inst) => {
+                        {activeSelectedQardHasan.installments.map((inst) => {
                           const remainingUnsettled = getInstallmentRemainingDueBeforeP2p(inst);
                           const pendingAmt = getInstallmentPendingAmount(inst);
                           const openP2pForInst =
-                            activeSelectedLoan.borrowerId === user.id
+                            activeSelectedQardHasan.borrowerId === user.id
                               ? round2(myOpenP2pByInst.get(inst.installmentNumber) || 0)
                               : 0;
                           const centralRemainder = round2(
@@ -4088,14 +4088,14 @@ export function LoansView({
                           );
                           const canPay =
                             !isAdmin &&
-                            activeSelectedLoan.status === 'active' &&
+                            activeSelectedQardHasan.status === 'active' &&
                             remainingUnsettled > 0 &&
-                            (activeSelectedLoan.borrowerId === user.id || isAccountsMember);
+                            (activeSelectedQardHasan.borrowerId === user.id || isAccountsMember);
                           const canVerify =
                             canVerifyCentralInstallments &&
                             (Boolean(centralVerifySub) ||
                               (inst.status === 'pending_verification' && inst.settlementChannel !== 'p2p')) &&
-                            (isAdmin || canVerifyOwnAsSmsReceiver || activeSelectedLoan.borrowerId !== user.id);
+                            (isAdmin || canVerifyOwnAsSmsReceiver || activeSelectedQardHasan.borrowerId !== user.id);
                           const canAckP2pInst =
                             Boolean(p2pAckSub) ||
                             (inst.status === 'awaiting_recipient_ack' && inst.p2pRecipientUserId === user.id);
@@ -4174,7 +4174,7 @@ export function LoansView({
                                       type="button"
                                       onClick={() =>
                                         openRepayInstallmentForm(
-                                          activeSelectedLoan.id,
+                                          activeSelectedQardHasan.id,
                                           inst.installmentNumber,
                                           remainingUnsettled,
                                           openP2pForInst
@@ -4190,7 +4190,7 @@ export function LoansView({
                                       <button
                                         type="button"
                                         disabled={modalBusy}
-                                        onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'acknowledge', p2pAckSub)}
+                                        onClick={() => confirmP2pInstallmentAck(activeSelectedQardHasan, inst, 'acknowledge', p2pAckSub)}
                                         className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
                                       >
                                         <Check className="w-3 h-3" />
@@ -4199,7 +4199,7 @@ export function LoansView({
                                       <button
                                         type="button"
                                         disabled={modalBusy}
-                                        onClick={() => confirmP2pInstallmentAck(activeSelectedLoan, inst, 'dispute', p2pAckSub)}
+                                        onClick={() => confirmP2pInstallmentAck(activeSelectedQardHasan, inst, 'dispute', p2pAckSub)}
                                         className="px-2 py-1 rounded border border-red-200 dark:border-red-900/70 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-400 text-xs font-semibold cursor-pointer"
                                       >
                                         {t('p2pDisputeShortBtn')}
@@ -4213,7 +4213,7 @@ export function LoansView({
                                         disabled={modalBusy}
                                         onClick={() =>
                                           confirmVerifyInstallment(
-                                            activeSelectedLoan,
+                                            activeSelectedQardHasan,
                                             inst.installmentNumber,
                                             'approve',
                                             centralVerifySub
@@ -4229,7 +4229,7 @@ export function LoansView({
                                         disabled={modalBusy}
                                         onClick={() =>
                                           confirmVerifyInstallment(
-                                            activeSelectedLoan,
+                                            activeSelectedQardHasan,
                                             inst.installmentNumber,
                                             'reject',
                                             centralVerifySub
@@ -4270,12 +4270,12 @@ export function LoansView({
         </section>
 
       <RepaymentSchedule
-        loans={loans}
+        qardHasans={qardHasans}
         config={config}
         user={user}
         loading={loading}
         isCommitteeStaff={isAccountsMember || isShuraMember || isSmsReceiver}
-        onOpenLoanModal={onOpenLoanModal}
+        onOpenQardHasanModal={onOpenQardHasanModal}
         hideFooterLink
       />
 
@@ -4298,11 +4298,11 @@ export function LoansView({
         }}
       />
 
-      <SignedLoanDossierModal
-        open={Boolean(dossierLoan)}
-        loan={dossierLoan}
+      <SignedQardHasanDossierModal
+        open={Boolean(dossierQardHasan)}
+        qardHasan={dossierQardHasan}
         fundName={config?.fundName}
-        onClose={() => setDossierLoan(null)}
+        onClose={() => setDossierQardHasan(null)}
       />
     </div>
   );

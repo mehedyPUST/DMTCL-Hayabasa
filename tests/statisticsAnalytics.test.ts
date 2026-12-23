@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { DashboardOverview, LoanRequest, PublicUser } from '../src/types/cooperative.ts';
+import type { DashboardOverview, QardHasanRequest, PublicUser } from '../src/types/cooperative.ts';
 import {
   computeCharterProgressPct,
   computeCollectionClearanceStats,
   computeExecutiveStats,
-  computeLoanPortfolioStats,
+  computeQardHasanPortfolioStats,
   safePct,
 } from '../src/utils/statisticsAnalytics.ts';
 
@@ -23,9 +23,9 @@ function makeUser(overrides: Partial<PublicUser> = {}): PublicUser {
   };
 }
 
-function makeLoan(overrides: Partial<LoanRequest> = {}): LoanRequest {
+function makeQardHasan(overrides: Partial<QardHasanRequest> = {}): QardHasanRequest {
   return {
-    id: 'loan-1',
+    id: 'qard-hasan-1',
     borrowerId: 'u1',
     borrowerName: 'Member One',
     borrowerCode: 'AC001',
@@ -37,7 +37,7 @@ function makeLoan(overrides: Partial<LoanRequest> = {}): LoanRequest {
     encryptedSensitiveNotes: { iv: 'a', tag: 'b', ciphertext: 'c', keyVersion: '1' },
     status: 'active',
     eligibilitySnapshot: {
-      noActiveLoan: true,
+      noActiveQardHasan: true,
       noOverdueInstallments: true,
       beforeMaturityDate: true,
       eligible: true,
@@ -62,8 +62,8 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
       id: 'cfg-1',
       fundName: 'Amanah',
       currency: 'BDT',
-      monthlyContributionAmount: 2000,
-      maxLoanAmount: 50000,
+      monthlySavingAmount: 2000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -76,36 +76,36 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
     phase: 'qard_hasan',
     daysUntilMaturity: 365,
     treasury: {
-      totalContributionsPool: 100000,
+      totalSavingsPool: 100000,
       amanahHeight: 100000,
       currentBalance: 75000,
       qardHasanTotalCurrent: 25000,
-      totalLoansDisbursed: 40000,
-      approvedLoansDeducted: 40000,
+      totalQardHasansDisbursed: 40000,
+      approvedQardHasansDeducted: 40000,
       totalRepaid: 15000,
-      activeLoansOutstanding: 25000,
+      activeQardHasansOutstanding: 25000,
       centralBalance: 75000,
       availableLiquidity: 75000,
-      pendingContributionsAmount: 2000,
-      pendingContributionsCount: 1,
-      pendingLoansReviewCount: 0,
+      pendingSavingsAmount: 2000,
+      pendingSavingsCount: 1,
+      pendingQardHasansReviewCount: 0,
       pendingShuraReviewCount: 0,
       pendingVotesCount: 0,
       pendingDisbursementsCount: 0,
-      deferredLoansCount: 1,
+      deferredQardHasansCount: 1,
       pendingRepaymentsCount: 0,
       overdueInstallmentsCount: 1,
       totalProfitDistributedPool: 0,
       activeMembersCount: 4,
-      contributingMembersCount: 4,
+      savingMembersCount: 4,
       pendingMembersCount: 0,
       pendingProfileRequestsCount: 0,
       openDecisionPollsCount: 0,
       upcomingMeetingsCount: 0,
       unreadNotificationsCount: 0,
       thisMonthKey: '2026-05',
-      thisMonthContributionTarget: 8000,
-      thisMonthContributionCollected: 6000,
+      thisMonthSavingTarget: 8000,
+      thisMonthSavingCollected: 6000,
       thisMonthDueTarget: 2000,
       thisMonthDueRemaining: 2000,
       thisMonthHasanInstallmentNeed: 4000,
@@ -114,15 +114,15 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
       thisMonthClearanceClearedMembers: 2,
       activeBorrowers: [],
       thisMonthMemberClearance: [
-        { userId: 'u1', memberName: 'A', memberCode: 'AC001', role: 'member', cleared: true, contributedAmount: 2000, targetAmount: 2000, status: 'cleared' },
-        { userId: 'u2', memberName: 'B', memberCode: 'AC002', role: 'member', cleared: true, contributedAmount: 2000, targetAmount: 2000, status: 'cleared' },
-        { userId: 'u3', memberName: 'C', memberCode: 'AC003', role: 'member', cleared: false, contributedAmount: 0, targetAmount: 2000, status: 'pending' },
-        { userId: 'u4', memberName: 'D', memberCode: 'AC004', role: 'member', cleared: false, contributedAmount: 0, targetAmount: 2000, status: 'due' },
+        { userId: 'u1', memberName: 'A', memberCode: 'AC001', role: 'member', cleared: true, savedAmount: 2000, targetAmount: 2000, status: 'cleared' },
+        { userId: 'u2', memberName: 'B', memberCode: 'AC002', role: 'member', cleared: true, savedAmount: 2000, targetAmount: 2000, status: 'cleared' },
+        { userId: 'u3', memberName: 'C', memberCode: 'AC003', role: 'member', cleared: false, savedAmount: 0, targetAmount: 2000, status: 'pending' },
+        { userId: 'u4', memberName: 'D', memberCode: 'AC004', role: 'member', cleared: false, savedAmount: 0, targetAmount: 2000, status: 'due' },
       ],
       fundSources: {
-        monthlyContributionsInflow: 100000,
-        monthlyContributionsDisbursed: 25000,
-        monthlyContributionsAvailable: 75000,
+        monthlySavingsInflow: 100000,
+        monthlySavingsDisbursed: 25000,
+        monthlySavingsAvailable: 75000,
         installmentRefundsInflow: 15000,
         installmentRefundsDisbursed: 10000,
         installmentRefundsAvailable: 5000,
@@ -134,36 +134,36 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
       },
       monthlyLiquidityPlan: {
         monthKey: '2026-05',
-        monthlyContributionsCollected: 6000,
+        monthlySavingsCollected: 6000,
         monthlyInstallmentRefundsCollected: 2000,
         monthlyTotalCollection: 8000,
         monthlyDisbursedSoFar: 3000,
         monthlyRemainingCapacity: 5000,
         queuedApprovedDemand: 9000,
         shortfallAmount: 4000,
-        deferredLoansCount: 1,
+        deferredQardHasansCount: 1,
       },
     },
     personal: {
-      totalContributed: 30000,
-      approvedContributionsCount: 10,
-      pendingContributionsCount: 0,
-      lastContribution: null,
-      nextContributionDeadline: '2026-06-10',
-      dueContributionMonths: 0,
-      dueContributionAmount: 0,
-      activeLoanBalance: 0,
-      activeLoanMainAmount: 0,
-      activeLoanDueAmount: 0,
+      totalSaved: 30000,
+      approvedSavingsCount: 10,
+      pendingSavingsCount: 0,
+      lastSaving: null,
+      nextSavingDeadline: '2026-06-10',
+      dueSavingMonths: 0,
+      dueSavingAmount: 0,
+      activeQardHasanBalance: 0,
+      activeQardHasanMainAmount: 0,
+      activeQardHasanDueAmount: 0,
       totalRepaidPersonal: 0,
       lastHasanInstallment: null,
       missedInstallmentsCount: 0,
       missedInstallmentsAmount: 0,
-      nextLoanDeadline: null,
+      nextQardHasanDeadline: null,
       nextOverallDeadline: '2026-06-10',
       totalProfitDistributed: 0,
       eligibility: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         beforeMaturityDate: true,
         eligible: true,
@@ -171,17 +171,17 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
       },
     },
     monthlySeries: [
-      { month: '2026-03', contributions: 8000, disbursed: 0, repaid: 0 },
-      { month: '2026-04', contributions: 6000, disbursed: 10000, repaid: 2000 },
-      { month: '2026-05', contributions: 6000, disbursed: 0, repaid: 2000 },
+      { month: '2026-03', savings: 8000, disbursed: 0, repaid: 0 },
+      { month: '2026-04', savings: 6000, disbursed: 10000, repaid: 2000 },
+      { month: '2026-05', savings: 6000, disbursed: 0, repaid: 2000 },
     ],
     leaderboard: [
       {
         userId: 'u1',
         memberName: 'A',
         memberCode: 'AC001',
-        totalContributed: 30000,
-        approvedContributionsCount: 10,
+        totalSaved: 30000,
+        approvedSavingsCount: 10,
         approvedMonthsCount: 5,
         currentStreakMonths: 5,
         consistencyScore: 100,
@@ -192,8 +192,8 @@ function makeOverview(overrides: Partial<DashboardOverview> = {}): DashboardOver
         userId: 'u2',
         memberName: 'B',
         memberCode: 'AC002',
-        totalContributed: 10000,
-        approvedContributionsCount: 5,
+        totalSaved: 10000,
+        approvedSavingsCount: 5,
         approvedMonthsCount: 3,
         currentStreakMonths: 2,
         consistencyScore: 60,
@@ -218,10 +218,10 @@ describe('statisticsAnalytics', () => {
   it('computes executive KPIs and personal standing for members (hides personal standing for admins)', () => {
     const overview = makeOverview();
     const memberStats = computeExecutiveStats(overview, makeUser({ role: 'member', id: 'u1' }), Date.parse('2027-01-01'));
-    expect(memberStats.thisMonthContribPct).toBe(75);
+    expect(memberStats.thisMonthSavingPct).toBe(75);
     expect(memberStats.thisMonthInstallmentPct).toBe(50);
     expect(memberStats.thisMonthCombinedPct).toBe(67);
-    expect(memberStats.loanRecoveryPct).toBe(38);
+    expect(memberStats.qardHasanRecoveryPct).toBe(38);
     expect(memberStats.avgConsistencyPct).toBe(80);
     expect(memberStats.avgMemberSavings).toBe(20000);
     expect(memberStats.personalStanding?.rank).toBe(1);
@@ -235,15 +235,15 @@ describe('statisticsAnalytics', () => {
   it('handles empty overview gracefully without NaN', () => {
     const stats = computeExecutiveStats(null, makeUser());
     expect(stats.availableLiquidity).toBe(0);
-    expect(stats.loanRecoveryPct).toBe(100);
+    expect(stats.qardHasanRecoveryPct).toBe(100);
     expect(stats.thisMonthCombinedPct).toBe(0);
     expect(stats.personalStanding).toBeNull();
   });
 
   it('computes loan portfolio pipeline, settlement mix, source split, urgency, and installment health', () => {
     const config = makeOverview().config;
-    const loans: LoanRequest[] = [
-      makeLoan({
+    const qardHasans: QardHasanRequest[] = [
+      makeQardHasan({
         id: 'l1',
         amount: 20000,
         installmentMonths: 4,
@@ -257,7 +257,7 @@ describe('statisticsAnalytics', () => {
           settlementChannel: 'p2p',
           fundingSource: 'mixed',
           fundingBreakdown: {
-            fromMonthlyContributions: 12000,
+            fromMonthlySavings: 12000,
             fromInstallmentRefunds: 5000,
             fromCentralOwnFund: 3000,
           },
@@ -270,7 +270,7 @@ describe('statisticsAnalytics', () => {
           { installmentNumber: 4, dueDate: '2026-07-01', amount: 5000, paidAmount: 0, status: 'scheduled' },
         ],
       }),
-      makeLoan({
+      makeQardHasan({
         id: 'l2',
         amount: 10000,
         installmentMonths: 2,
@@ -281,17 +281,17 @@ describe('statisticsAnalytics', () => {
           { installmentNumber: 2, dueDate: '2026-04-01', amount: 5000, paidAmount: 5000, status: 'paid' },
         ],
       }),
-      makeLoan({ id: 'l3', amount: 8000, status: 'deferred_next_month', urgencyLevel: 'normal' }),
-      makeLoan({ id: 'l4', amount: 5000, status: 'shura_declined', urgencyLevel: 'normal' }),
+      makeQardHasan({ id: 'l3', amount: 8000, status: 'deferred_next_month', urgencyLevel: 'normal' }),
+      makeQardHasan({ id: 'l4', amount: 5000, status: 'shura_declined', urgencyLevel: 'normal' }),
     ];
 
-    const portfolio = computeLoanPortfolioStats(loans, config);
+    const portfolio = computeQardHasanPortfolioStats(qardHasans, config);
     expect(portfolio.totalRequests).toBe(4);
     expect(portfolio.activeCount).toBe(1);
     expect(portfolio.repaidCount).toBe(1);
     expect(portfolio.deferredCount).toBe(1);
     expect(portfolio.declinedCount).toBe(1);
-    expect(portfolio.avgLoanAmount).toBe(15000);
+    expect(portfolio.avgQardHasanAmount).toBe(15000);
     expect(portfolio.avgTenureMonths).toBe(3);
 
     expect(portfolio.settlementMix.p2pAmount).toBe(20000);
@@ -299,7 +299,7 @@ describe('statisticsAnalytics', () => {
     expect(portfolio.settlementMix.p2pPct).toBe(67);
     expect(portfolio.settlementMix.centralPct).toBe(33);
 
-    expect(portfolio.sourceAllocationTotals.fromMonthlyContributions).toBe(22000);
+    expect(portfolio.sourceAllocationTotals.fromMonthlySavings).toBe(22000);
     expect(portfolio.sourceAllocationTotals.fromInstallmentRefunds).toBe(5000);
     expect(portfolio.sourceAllocationTotals.fromCentralOwnFund).toBe(3000);
 
@@ -313,8 +313,8 @@ describe('statisticsAnalytics', () => {
 
   it('conserves total installment value when pending_verification or overdue is partially submitted', () => {
     const config = makeOverview().config;
-    const loans: LoanRequest[] = [
-      makeLoan({
+    const qardHasans: QardHasanRequest[] = [
+      makeQardHasan({
         id: 'l-partial',
         amount: 10000,
         status: 'active',
@@ -339,7 +339,7 @@ describe('statisticsAnalytics', () => {
       }),
     ];
 
-    const portfolio = computeLoanPortfolioStats(loans, config);
+    const portfolio = computeQardHasanPortfolioStats(qardHasans, config);
     expect(portfolio.installmentHealth.inVerificationAmount).toBe(2500);
     expect(portfolio.installmentHealth.scheduledAmount).toBe(2500);
     expect(portfolio.installmentHealth.overdueAmount).toBe(3500);

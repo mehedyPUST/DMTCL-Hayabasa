@@ -9,7 +9,7 @@ export type UserStatus = 'pending_approval' | 'pending_activation' | 'active' | 
 
 export type DashboardSectionId =
   | 'fund-overview'
-  | 'monthly-contribution'
+  | 'monthly-savings'
   | 'qard-hasan'
   | 'my-amanah'
   | 'my-profile'
@@ -44,9 +44,9 @@ export interface NotificationPreferences {
 }
 
 export type MobileMemberTileId =
-  | 'pay-monthly-contribution'
+  | 'pay-monthly-savings'
   | 'qard-hasan'
-  | 'request-loan'
+  | 'request-qard-hasan'
   | 'my-amanah'
   | 'members'
   | 'balance-sheet'
@@ -67,7 +67,7 @@ export type MobileMemberTileId =
   | 'my-profile'
   | 'committee-desk'
   | 'member-registry'
-  | 'verify-contributions'
+  | 'verify-savings'
   | 'review-qard-hasan'
   | 'verify-installments'
   | 'site-settings'
@@ -258,10 +258,10 @@ export interface MemberPushNotificationStatus {
 }
 
 export interface MemberSummary extends PublicUser {
-  totalContributed: number;
-  approvedContributionsCount: number;
-  activeLoanBalance: number;
-  hasActiveLoan: boolean;
+  totalSaved: number;
+  approvedSavingsCount: number;
+  activeQardHasanBalance: number;
+  hasActiveQardHasan: boolean;
   activationCredentials?: MemberActivationAdminView;
   pushNotifications?: MemberPushNotificationStatus;
 }
@@ -281,8 +281,8 @@ export interface ActiveMemberDirectoryItem {
   companyOrganization?: string;
   presentDistrict?: string;
   presentAddress?: string;
-  totalContributed: number;
-  approvedContributionsCount: number;
+  totalSaved: number;
+  approvedSavingsCount: number;
   monthlyTarget: number;
 }
 
@@ -317,14 +317,14 @@ export type EmailTemplateCollection = Partial<
   Record<EmailTemplateKey, Partial<EmailTemplateFormat>>
 >;
 
-export type ContributionRateReviewDecision = 'kept' | 'changed';
+export type SavingRateReviewDecision = 'kept' | 'changed';
 
-export interface ContributionRateReviewRecord {
+export interface SavingRateReviewRecord {
   id: string;
   cycleMonth: string; // YYYY-MM checkpoint (every N months from project start)
   periodStartMonth: string; // YYYY-MM
   periodEndMonth: string; // YYYY-MM
-  decision: ContributionRateReviewDecision;
+  decision: SavingRateReviewDecision;
   previousAmount: number;
   newAmount: number;
   effectiveFromMonth: string; // YYYY-MM
@@ -334,7 +334,7 @@ export interface ContributionRateReviewRecord {
   note?: string;
 }
 
-export interface MonthlyContributionRateEntry {
+export interface MonthlySavingRateEntry {
   effectiveFromMonth: string; // YYYY-MM (inclusive)
   amount: number;
   updatedAt?: string;
@@ -356,15 +356,15 @@ export interface FundConfig {
   id: string;
   fundName: string;
   currency: 'BDT' | 'USD' | 'MYR' | 'GBP';
-  monthlyContributionAmount: number;
-  monthlyContributionEffectiveMonth?: string; // YYYY-MM of latest active/scheduled change
-  monthlyContributionSchedule?: MonthlyContributionRateEntry[];
-  contributionReviewIntervalMonths?: number; // Default 6 months
-  contributionRateReviews?: ContributionRateReviewRecord[];
-  lastContributionRateReviewAt?: string;
-  lastContributionRateReviewMonth?: string;
-  lastContributionRateReviewOutcome?: ContributionRateReviewDecision;
-  maxLoanAmount: number;
+  monthlySavingAmount: number;
+  monthlySavingEffectiveMonth?: string; // YYYY-MM of latest active/scheduled change
+  monthlySavingSchedule?: MonthlySavingRateEntry[];
+  savingReviewIntervalMonths?: number; // Default 6 months
+  savingRateReviews?: SavingRateReviewRecord[];
+  lastSavingRateReviewAt?: string;
+  lastSavingRateReviewMonth?: string;
+  lastSavingRateReviewOutcome?: SavingRateReviewDecision;
+  maxQardHasanAmount: number;
   maxInstallmentMonths: number;
   voteThresholdNumerator: number;
   voteThresholdDenominator: number;
@@ -372,7 +372,7 @@ export interface FundConfig {
   maturityDate: string; // YYYY-MM-DD
   maxMembersCap?: number;
   membershipIntakeDeadline?: string; // YYYY-MM-DD
-  loanSavingsCapPct?: number;
+  qardHasanSavingsCapPct?: number;
   monthlyDueDay?: number;
   registrationFeeAmount?: number;
   centralAccount?: CentralAccountConfig;
@@ -395,7 +395,7 @@ export interface FundConfig {
   updatedBy: string;
 }
 
-export type FaqCategory = 'membership' | 'fund' | 'loans' | 'governance';
+export type FaqCategory = 'membership' | 'fund' | 'qardHasans' | 'governance';
 
 export interface FaqItem {
   id: string;
@@ -422,8 +422,8 @@ export type UploadDocumentCategory =
   | 'nominee-kyc-photo'
   | 'nominee-identity-front'
   | 'nominee-identity-back'
-  | 'contribution-receipt'
-  | 'loan-repayment-slip'
+  | 'saving-receipt'
+  | 'qard-hasan-repayment-slip'
   | 'meeting-agenda'
   | 'document';
 
@@ -445,7 +445,7 @@ export interface ReceiptAiExtraction {
   summary: string;
 }
 
-export interface ContributionSensitiveDetails {
+export interface SavingSensitiveDetails {
   referenceId: string;
   senderAccount: string;
   senderAccountHolder?: string;
@@ -454,19 +454,19 @@ export interface ContributionSensitiveDetails {
 
 export type SettlementChannel = 'central_account' | 'p2p';
 export type FundSourceKey =
-  | 'monthly_contributions'
+  | 'monthly_savings'
   | 'installment_refunds'
   | 'central_own_fund'
   | 'mixed';
-export type LoanUrgencyLevel = 'emergency' | 'high' | 'normal';
+export type QardHasanUrgencyLevel = 'emergency' | 'high' | 'normal';
 
 export interface FundSourceAllocationBreakdown {
-  fromMonthlyContributions: number;
+  fromMonthlySavings: number;
   fromInstallmentRefunds: number;
   fromCentralOwnFund: number;
 }
 
-export type P2pAssignmentPaymentType = 'contribution' | 'installment';
+export type P2pAssignmentPaymentType = 'saving' | 'installment';
 export type P2pAssignmentStatus = 'assigned' | 'submitted' | 'completed' | 'cancelled';
 export type P2pAssigneeResponseStatus = 'will_pay' | 'unable_to_pay' | 'custom';
 
@@ -486,7 +486,7 @@ export interface P2pPaymentAssignment {
   payerUserId: string;
   payerName: string;
   payerCode: string;
-  targetLoanId: string;
+  targetQardHasanId: string;
   targetApplicationId?: string;
   recipientUserId: string;
   recipientName: string;
@@ -500,7 +500,7 @@ export interface P2pPaymentAssignment {
   batchGroupId?: string;
   billingMonth?: string;
   billingMonths?: string[];
-  contributionAllocations?: Array<{ billingMonth: string; amount: number }>;
+  savingAllocations?: Array<{ billingMonth: string; amount: number }>;
   installmentNumber?: number;
   installmentNumbers?: number[];
   installmentAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
@@ -524,7 +524,7 @@ export interface P2pPaymentAssignment {
   updatedAt: string;
 }
 
-export interface P2pContributionMonthDueItem {
+export interface P2pSavingMonthDueItem {
   billingMonth: string;
   targetAmount: number;
   approvedAmount: number;
@@ -535,7 +535,7 @@ export interface P2pContributionMonthDueItem {
 }
 
 export interface P2pInstallmentDueItem {
-  loanId: string;
+  qardHasanId: string;
   applicationId: string;
   installmentNumber: number;
   dueDate: string;
@@ -553,7 +553,7 @@ export interface P2pInstallmentDueItem {
 export interface P2pOpenCommitmentItem {
   assignmentId: string;
   paymentType: P2pAssignmentPaymentType;
-  targetLoanId: string;
+  targetQardHasanId: string;
   targetApplicationId?: string;
   recipientUserId: string;
   recipientName: string;
@@ -561,7 +561,7 @@ export interface P2pOpenCommitmentItem {
   assignedAmount: number;
   billingMonth?: string;
   billingMonths?: string[];
-  contributionAllocations?: Array<{ billingMonth: string; amount: number }>;
+  savingAllocations?: Array<{ billingMonth: string; amount: number }>;
   installmentNumber?: number;
   installmentNumbers?: number[];
   installmentAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
@@ -579,19 +579,19 @@ export interface P2pMemberDuesSummary {
   memberName: string;
   memberCode: string;
   relevantMonth: string;
-  currentMonthContributionTarget: number;
-  currentMonthContributionPaidOrPending: number;
-  currentMonthContributionOpenAssigned: number;
-  currentMonthContributionRemainingDue: number;
-  unpaidContributionMonths: P2pContributionMonthDueItem[];
-  totalContributionDueBeforeP2p: number;
-  openAssignedContributionAmount: number;
-  availableContributionAssignableDue: number;
-  remainingCentralContributionPayable: number;
-  hasActiveLoan: boolean;
-  activeLoanId?: string;
-  activeLoanApplicationId?: string;
-  activeLoanTotalRemainingBalance: number;
+  currentMonthSavingTarget: number;
+  currentMonthSavingPaidOrPending: number;
+  currentMonthSavingOpenAssigned: number;
+  currentMonthSavingRemainingDue: number;
+  unpaidSavingMonths: P2pSavingMonthDueItem[];
+  totalSavingDueBeforeP2p: number;
+  openAssignedSavingAmount: number;
+  availableSavingAssignableDue: number;
+  remainingCentralSavingPayable: number;
+  hasActiveQardHasan: boolean;
+  activeQardHasanId?: string;
+  activeQardHasanApplicationId?: string;
+  activeQardHasanTotalRemainingBalance: number;
   currentRelevantKistiDueBeforeP2p: number;
   currentRelevantKistiOpenAssigned: number;
   availableCurrentRelevantKistiAssignableDue: number;
@@ -614,7 +614,7 @@ export interface P2pMemberDuesSummary {
   openCommitments: P2pOpenCommitmentItem[];
 }
 
-export interface Contribution {
+export interface Saving {
   id: string;
   userId: string;
   memberName: string;
@@ -628,11 +628,11 @@ export interface Contribution {
   receiptAiSummary?: string;
   batchGroupId?: string;
   encryptedDetails: EncryptedEnvelope;
-  decryptedDetails?: ContributionSensitiveDetails;
+  decryptedDetails?: SavingSensitiveDetails;
   status: 'pending' | 'awaiting_recipient_ack' | 'approved' | 'rejected';
   settlementChannel?: SettlementChannel;
   p2pAssignmentId?: string;
-  p2pTargetLoanId?: string;
+  p2pTargetQardHasanId?: string;
   p2pTargetApplicationId?: string;
   p2pRecipientUserId?: string;
   p2pRecipientName?: string;
@@ -650,7 +650,7 @@ export interface Contribution {
   entryHash: string;
 }
 
-export interface LoanVote {
+export interface QardHasanVote {
   voterId: string;
   voterName: string;
   voterRole: UserRole;
@@ -661,7 +661,7 @@ export interface LoanVote {
   isSelf?: boolean;
 }
 
-export interface LoanRescheduleRequest {
+export interface QardHasanRescheduleRequest {
   requestedMonths: number;
   reason: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -684,7 +684,7 @@ export interface InstallmentSubmissionEntry {
   settlementChannel: SettlementChannel;
   batchGroupId?: string;
   p2pAssignmentId?: string;
-  p2pTargetLoanId?: string;
+  p2pTargetQardHasanId?: string;
   p2pTargetApplicationId?: string;
   p2pRecipientUserId?: string;
   p2pRecipientName?: string;
@@ -718,7 +718,7 @@ export interface InstallmentItem {
   status: 'scheduled' | 'pending_verification' | 'awaiting_recipient_ack' | 'paid' | 'overdue';
   settlementChannel?: SettlementChannel;
   p2pAssignmentId?: string;
-  p2pTargetLoanId?: string;
+  p2pTargetQardHasanId?: string;
   p2pTargetApplicationId?: string;
   p2pRecipientUserId?: string;
   p2pRecipientName?: string;
@@ -745,7 +745,7 @@ export interface InstallmentItem {
   partialSubmissions?: InstallmentSubmissionEntry[];
 }
 
-export interface LoanSensitiveDetails {
+export interface QardHasanSensitiveDetails {
   emergencyContext: string;
   disbursementAccount: string;
   channel: 'bank' | 'mfs';
@@ -755,22 +755,22 @@ export interface LoanSensitiveDetails {
 }
 
 export interface EligibilityCheck {
-  noActiveLoan: boolean;
+  noActiveQardHasan: boolean;
   noOverdueInstallments: boolean;
   overdueCount?: number;
-  activeLoanId?: string;
+  activeQardHasanId?: string;
   activeApplicationId?: string;
-  returnedLoanId?: string;
+  returnedQardHasanId?: string;
   returnedApplicationId?: string;
   beforeMaturityDate: boolean;
   memberTotalSavings?: number;
-  effectiveMaxLoanAmount?: number;
+  effectiveMaxQardHasanAmount?: number;
   effectiveMaxInstallmentMonths?: number;
   eligible: boolean;
   reasons: string[];
 }
 
-export interface LoanApplicantSignature {
+export interface QardHasanApplicantSignature {
   signedById: string;
   signedByName: string;
   signedByCode: string;
@@ -863,13 +863,13 @@ export interface CentralChequeDisbursementRecord {
   entryNotes?: string;
 }
 
-export interface SignedLoanApplicationDocument {
+export interface SignedQardHasanApplicationDocument {
   schemaVersion: '1.0';
   fundName?: string;
   applicationId: string;
-  loanId: string;
+  qardHasanId: string;
   generatedAt: string;
-  status: LoanRequest['status'];
+  status: QardHasanRequest['status'];
   applicant: {
     userId: string;
     name: string;
@@ -886,7 +886,7 @@ export interface SignedLoanApplicationDocument {
     installmentMonths: number;
     monthlyInstallment: number;
     purpose: string;
-    urgencyLevel?: LoanUrgencyLevel;
+    urgencyLevel?: QardHasanUrgencyLevel;
     emergencyContext?: string;
     channel?: 'bank' | 'mfs';
     provider?: string;
@@ -897,12 +897,12 @@ export interface SignedLoanApplicationDocument {
   eligibilitySnapshot: {
     memberTotalSavings: number;
     savingsCapPct: number;
-    effectiveMaxLoanAmount: number;
+    effectiveMaxQardHasanAmount: number;
     capRule: string;
-    noActiveLoan: boolean;
+    noActiveQardHasan: boolean;
     eligible: boolean;
   };
-  applicantSignature: LoanApplicantSignature;
+  applicantSignature: QardHasanApplicantSignature;
   shuraReviewRound?: number;
   shuraAssignedMembers?: Array<{ memberId: string; memberName: string; memberCode: string }>;
   shuraReviews: ShuraCommitteeReviewEntry[];
@@ -922,7 +922,7 @@ export interface SignedLoanApplicationDocument {
   documentSha256: string;
 }
 
-export interface LoanRequest {
+export interface QardHasanRequest {
   id: string;
   applicationId?: string;
   borrowerId: string;
@@ -932,13 +932,13 @@ export interface LoanRequest {
   installmentMonths: number;
   monthlyInstallment: number;
   purpose: string;
-  urgencyLevel?: LoanUrgencyLevel;
+  urgencyLevel?: QardHasanUrgencyLevel;
   priorityScore?: number;
   priorityUpdatedBy?: string;
   priorityUpdatedAt?: string;
   priorityNote?: string;
   encryptedSensitiveNotes: EncryptedEnvelope;
-  decryptedSensitiveNotes?: LoanSensitiveDetails;
+  decryptedSensitiveNotes?: QardHasanSensitiveDetails;
   status:
     | 'pending_manager_review'
     | 'pending_shura_review'
@@ -950,9 +950,9 @@ export interface LoanRequest {
     | 'active'
     | 'repaid'
     | 'rejected';
-  rescheduleRequest?: LoanRescheduleRequest;
+  rescheduleRequest?: QardHasanRescheduleRequest;
   eligibilitySnapshot: EligibilityCheck;
-  applicantSignature?: LoanApplicantSignature;
+  applicantSignature?: QardHasanApplicantSignature;
   shuraReviewRound?: number;
   shuraRequiredSignatures?: number;
   shuraVotesCount?: number;
@@ -976,9 +976,9 @@ export interface LoanRequest {
   deferredAt?: string;
   deferredBy?: string;
   p2pFundedAmount?: number;
-  p2pFundedContributionsCount?: number;
-  signedApplicationJson?: SignedLoanApplicationDocument;
-  votes: LoanVote[];
+  p2pFundedSavingsCount?: number;
+  signedApplicationJson?: SignedQardHasanApplicationDocument;
+  votes: QardHasanVote[];
   requiredApprovals: number;
   totalEligibleVoters: number;
   voteInitiatedAt?: string;
@@ -992,7 +992,7 @@ export interface LoanRequest {
   totalVotesCast?: number;
   approveCount?: number;
   rejectCount?: number;
-  adminVoteLedger?: LoanVote[];
+  adminVoteLedger?: QardHasanVote[];
   disbursementSignature?: {
     signedById: string;
     signedByName: string;
@@ -1030,7 +1030,7 @@ export interface ProfitDistributionAllocation {
   userId: string;
   memberName: string;
   memberCode: string;
-  contributionWeightPct: number;
+  savingWeightPct: number;
   payoutAmount: number;
 }
 
@@ -1272,7 +1272,7 @@ export interface ProfileChangeRequest {
 }
 
 export interface ActiveBorrowerSummary {
-  loanId: string;
+  qardHasanId: string;
   borrowerId: string;
   borrowerName: string;
   borrowerCode: string;
@@ -1289,7 +1289,7 @@ export interface MonthClearanceEntry {
   memberCode: string;
   role: UserRole;
   cleared: boolean;
-  contributedAmount: number;
+  savedAmount: number;
   targetAmount: number;
   status: 'cleared' | 'pending' | 'due';
 }
@@ -1298,28 +1298,28 @@ export type NotificationType =
   | 'signup_pending_admin'
   | 'signup_activation_issued'
   | 'signup_approved'
-  | 'contribution_placed_manager'
-  | 'contribution_accepted'
-  | 'contribution_rejected'
-  | 'loan_vote_requested'
-  | 'loan_shura_review_requested'
-  | 'loan_shura_declined'
-  | 'loan_shura_all_signed'
-  | 'loan_accounts_handover'
-  | 'loan_accounts_decision_needed'
-  | 'loan_deferred_next_month'
-  | 'loan_disbursed_active'
-  | 'loan_approved_confirmation'
-  | 'loan_rejected_notice'
-  | 'loan_repayment_notice'
-  | 'loan_repayment_rejected'
+  | 'saving_placed_manager'
+  | 'saving_accepted'
+  | 'saving_rejected'
+  | 'qard_hasan_vote_requested'
+  | 'qard_hasan_shura_review_requested'
+  | 'qard_hasan_shura_declined'
+  | 'qard_hasan_shura_all_signed'
+  | 'qard_hasan_accounts_handover'
+  | 'qard_hasan_accounts_decision_needed'
+  | 'qard_hasan_deferred_next_month'
+  | 'qard_hasan_disbursed_active'
+  | 'qard_hasan_approved_confirmation'
+  | 'qard_hasan_rejected_notice'
+  | 'qard_hasan_repayment_notice'
+  | 'qard_hasan_repayment_rejected'
   | 'p2p_transfer_ack_requested'
   | 'p2p_transfer_acknowledged'
   | 'p2p_transfer_disputed'
   | 'p2p_payment_assigned'
   | 'p2p_assignment_reassignment_needed'
   | 'p2p_assignment_payment_details'
-  | 'monthly_contribution_reminder'
+  | 'monthly_saving_reminder'
   | 'monthly_payment_order_issued'
   | 'profit_distribution_notice'
   | 'meeting_scheduled'
@@ -1402,8 +1402,8 @@ export interface AuditLogEntry {
   action: string;
   resourceType:
     | 'auth'
-    | 'contribution'
-    | 'loan'
+    | 'saving'
+    | 'qardHasan'
     | 'vote'
     | 'repayment'
     | 'config'
@@ -1424,7 +1424,7 @@ export interface AuditLogEntry {
 
 export interface MonthlyCashflowPoint {
   month: string;
-  contributions: number;
+  savings: number;
   disbursed: number;
   repaid: number;
 }
@@ -1434,8 +1434,8 @@ export interface LeaderboardEntry {
   memberName: string;
   memberCode: string;
   photoUrl?: string;
-  totalContributed: number;
-  approvedContributionsCount: number;
+  totalSaved: number;
+  approvedSavingsCount: number;
   approvedMonthsCount: number;
   currentStreakMonths: number;
   consistencyScore: number;
@@ -1444,9 +1444,9 @@ export interface LeaderboardEntry {
 }
 
 export interface FundSourcePoolsSummary {
-  monthlyContributionsInflow: number;
-  monthlyContributionsDisbursed: number;
-  monthlyContributionsAvailable: number;
+  monthlySavingsInflow: number;
+  monthlySavingsDisbursed: number;
+  monthlySavingsAvailable: number;
   installmentRefundsInflow: number;
   installmentRefundsDisbursed: number;
   installmentRefundsAvailable: number;
@@ -1458,35 +1458,35 @@ export interface FundSourcePoolsSummary {
 }
 
 export interface MonthlyPriorityQueueItem {
-  loanId: string;
+  qardHasanId: string;
   applicationId?: string;
   borrowerId: string;
   borrowerName: string;
   borrowerCode: string;
   amount: number;
-  urgencyLevel: LoanUrgencyLevel;
+  urgencyLevel: QardHasanUrgencyLevel;
   priorityScore: number;
   requestedAt: string;
-  status: LoanRequest['status'];
+  status: QardHasanRequest['status'];
   recommendedAction: 'allocate_this_month' | 'defer_next_month';
   projectedCumulativeUsage: number;
 }
 
 export interface MonthlyLiquidityPlanSummary {
   monthKey: string;
-  monthlyContributionsCollected: number;
+  monthlySavingsCollected: number;
   monthlyInstallmentRefundsCollected: number;
   monthlyTotalCollection: number;
   monthlyDisbursedSoFar: number;
   monthlyRemainingCapacity: number;
   queuedApprovedDemand: number;
   shortfallAmount: number;
-  deferredLoansCount: number;
+  deferredQardHasansCount: number;
   priorityQueue?: MonthlyPriorityQueueItem[];
 }
 
-export interface P2pTargetLoanOption {
-  loanId: string;
+export interface P2pTargetQardHasanOption {
+  qardHasanId: string;
   applicationId: string;
   borrowerId: string;
   borrowerName: string;
@@ -1497,7 +1497,7 @@ export interface P2pTargetLoanOption {
   p2pOpenAssignedAmount?: number;
   remainingAssignableAmount?: number;
   remainingToFund: number;
-  urgencyLevel: LoanUrgencyLevel;
+  urgencyLevel: QardHasanUrgencyLevel;
   priorityScore: number;
   isDesignatedP2p: boolean;
   fundingSource: FundSourceKey;
@@ -1512,29 +1512,29 @@ export interface DashboardOverview {
   phase: 'qard_hasan' | 'halal_investment';
   daysUntilMaturity: number;
   treasury: {
-    totalContributionsPool: number;
-    approvedContributionsCount?: number;
+    totalSavingsPool: number;
+    approvedSavingsCount?: number;
     amanahHeight: number;
     currentBalance: number;
     qardHasanTotalCurrent: number;
-    totalLoansDisbursed: number;
-    approvedLoansDeducted: number;
+    totalQardHasansDisbursed: number;
+    approvedQardHasansDeducted: number;
     totalRepaid: number;
-    activeLoansOutstanding: number;
+    activeQardHasansOutstanding: number;
     centralBalance: number;
     availableLiquidity: number;
-    pendingContributionsAmount: number;
-    pendingContributionsCount: number;
-    pendingLoansReviewCount: number;
+    pendingSavingsAmount: number;
+    pendingSavingsCount: number;
+    pendingQardHasansReviewCount: number;
     pendingShuraReviewCount: number;
     pendingVotesCount: number;
     pendingDisbursementsCount: number;
-    deferredLoansCount?: number;
+    deferredQardHasansCount?: number;
     pendingRepaymentsCount: number;
     overdueInstallmentsCount: number;
     totalProfitDistributedPool: number;
     activeMembersCount: number;
-    contributingMembersCount: number;
+    savingMembersCount: number;
     pendingMembersCount: number;
     pendingProfileRequestsCount: number;
     openDecisionPollsCount: number;
@@ -1542,8 +1542,8 @@ export interface DashboardOverview {
     unreadNotificationsCount: number;
     emailQueueAttentionCount?: number;
     thisMonthKey: string;
-    thisMonthContributionTarget: number;
-    thisMonthContributionCollected: number;
+    thisMonthSavingTarget: number;
+    thisMonthSavingCollected: number;
     thisMonthDueTarget: number;
     thisMonthDueRemaining: number;
     thisMonthHasanInstallmentNeed: number;
@@ -1556,26 +1556,26 @@ export interface DashboardOverview {
     monthlyLiquidityPlan?: MonthlyLiquidityPlanSummary;
   };
   personal: {
-    totalContributed: number;
-    approvedContributionsCount: number;
-    pendingContributionsCount: number;
+    totalSaved: number;
+    approvedSavingsCount: number;
+    pendingSavingsCount: number;
     pendingP2pAckCount?: number;
-    lastContribution: {
+    lastSaving: {
       id: string;
       billingMonth: string;
       amount: number;
       submittedAt: string;
-      status: Contribution['status'];
+      status: Saving['status'];
     } | null;
-    nextContributionDeadline: string;
-    dueContributionMonths: number;
-    dueContributionAmount: number;
-    activeLoanBalance: number;
-    activeLoanMainAmount: number;
-    activeLoanDueAmount: number;
+    nextSavingDeadline: string;
+    dueSavingMonths: number;
+    dueSavingAmount: number;
+    activeQardHasanBalance: number;
+    activeQardHasanMainAmount: number;
+    activeQardHasanDueAmount: number;
     totalRepaidPersonal: number;
     lastHasanInstallment: {
-      loanId: string;
+      qardHasanId: string;
       applicationId?: string;
       installmentNumber: number;
       amount: number;
@@ -1583,7 +1583,7 @@ export interface DashboardOverview {
     } | null;
     missedInstallmentsCount: number;
     missedInstallmentsAmount: number;
-    nextLoanDeadline: string | null;
+    nextQardHasanDeadline: string | null;
     nextOverallDeadline: string;
     totalProfitDistributed: number;
     eligibility: EligibilityCheck;
@@ -1615,7 +1615,7 @@ export interface MemberPublicProfileAbout {
   joinedAt: string;
 }
 
-export interface MemberPublicProfileContributionItem {
+export interface MemberPublicProfileSavingItem {
   id: string;
   billingMonth: string;
   amount: number;
@@ -1627,20 +1627,20 @@ export interface MemberPublicProfileContributionItem {
 export interface MemberPublicProfileFundSummary {
   currency: FundConfig['currency'];
   monthlyTarget: number;
-  totalContributed: number;
-  approvedContributionsCount: number;
-  pendingContributionsCount: number;
+  totalSaved: number;
+  approvedSavingsCount: number;
+  pendingSavingsCount: number;
   approvedMonthsCount: number;
   currentStreakMonths: number;
   consistencyScore: number;
   currentMonthPaid: boolean;
   fundSharePct: number;
   totalProfitDistributed: number;
-  activeLoanBalance: number;
+  activeQardHasanBalance: number;
   totalRepaid: number;
-  totalLoansTakenCount: number;
-  loansRepaidCount: number;
-  recentContributions: MemberPublicProfileContributionItem[];
+  totalQardHasansTakenCount: number;
+  qardHasansRepaidCount: number;
+  recentSavings: MemberPublicProfileSavingItem[];
 }
 
 export interface MemberPublicProfile {
@@ -1792,8 +1792,8 @@ export interface AdminSystemStatus {
   totals: {
     activeMembers: number;
     pendingMembers: number;
-    contributionsCount: number;
-    loansCount: number;
+    savingsCount: number;
+    qardHasansCount: number;
     halalProjectsCount: number;
     auditLogsCount: number;
   };
@@ -1829,7 +1829,7 @@ export interface MediaSyncReport {
 export type AiRewriteContext =
   | 'meeting_schedule'
   | 'notice'
-  | 'loan_purpose'
+  | 'qard_hasan_purpose'
   | 'poll'
   | 'investment_thesis'
   | 'faq'
@@ -1845,7 +1845,7 @@ export interface AiRewriteResult {
 }
 
 export interface MonthlySheetSummaryMetrics {
-  contributionAmount: number;
+  savingAmount: number;
   qardHasanAmount: number;
   dueHasanaAmount: number;
 }
@@ -1864,13 +1864,13 @@ export interface MonthlySheetMemberRow {
   role: UserRole;
   mobile: string;
   email: string;
-  contributionStatus: 'paid' | 'partial' | 'pending' | 'due';
-  contributionAmount: number;
-  contributionPendingAmount: number;
-  contributionTarget: number;
+  savingStatus: 'paid' | 'partial' | 'pending' | 'due';
+  savingAmount: number;
+  savingPendingAmount: number;
+  savingTarget: number;
   hasQardHasan: boolean;
   qardHasanAmount: number;
-  activeLoanId?: string;
+  activeQardHasanId?: string;
   activeApplicationId?: string;
   dueHasanaAmount: number;
   installmentDueThisMonth: number;
@@ -1879,8 +1879,8 @@ export interface MonthlySheetMemberRow {
   thisMonthInstallmentPaid?: number;
   thisMonthInstallmentDue?: number;
   overallQardDueMonths?: number;
-  overallContributionDueMonths?: number;
-  overallContributionDueAmount?: number;
+  overallSavingDueMonths?: number;
+  overallSavingDueAmount?: number;
   netAmanahBalance?: number;
   previousSummary: MonthlySheetSummaryMetrics;
   thisMonth: MonthlySheetUserThisMonthMetrics;
@@ -2055,8 +2055,8 @@ export interface MonthlyPaymentOrderRow {
   savingsDueBeforeP2p: number;
   savingsP2pAssigned: number;
   savingsCentralDue: number;
-  hasActiveLoan: boolean;
-  activeLoanApplicationId?: string;
+  hasActiveQardHasan: boolean;
+  activeQardHasanApplicationId?: string;
   kistiDueCount: number;
   kistiDueBeforeP2p: number;
   kistiP2pAssigned: number;

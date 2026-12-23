@@ -18,9 +18,9 @@ import {
   Send,
 } from 'lucide-react';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
-  LoanRequest,
+  QardHasanRequest,
   P2pPaymentAssignment,
   PublicUser,
 } from '../../types/cooperative.ts';
@@ -32,8 +32,8 @@ import { useToast } from '../layout/ToastProvider.tsx';
 
 interface MonthlyPaymentAssignmentPanelProps {
   overview: DashboardOverview | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   p2pAssignments: P2pPaymentAssignment[];
   user: PublicUser;
   loading: boolean;
@@ -74,8 +74,8 @@ async function copyTextSafely(value: string): Promise<boolean> {
 
 export function MonthlyPaymentAssignmentPanel({
   overview,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   p2pAssignments,
   user,
   loading,
@@ -87,7 +87,7 @@ export function MonthlyPaymentAssignmentPanel({
   onRefresh,
 }: MonthlyPaymentAssignmentPanelProps) {
   const t = useTranslations('MyAmanah.paymentAssignment');
-  const tContrib = useTranslations('Contributions');
+  const tSaving = useTranslations('Savings');
   const toast = useToast();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -100,11 +100,11 @@ export function MonthlyPaymentAssignmentPanel({
       buildMemberPaymentAssignmentSummary({
         user,
         config: overview?.config || null,
-        contributions,
-        loans,
+        savings,
+        qardHasans,
         p2pAssignments,
       }),
-    [user, overview?.config, contributions, loans, p2pAssignments]
+    [user, overview?.config, savings, qardHasans, p2pAssignments]
   );
 
   async function handleCopy(text: string, key: string, toastTitle: string) {
@@ -144,8 +144,8 @@ export function MonthlyPaymentAssignmentPanel({
     );
   }
 
-  const nextDeadlineLabel = overview?.personal.nextContributionDeadline
-    ? formatShortDate(overview.personal.nextContributionDeadline)
+  const nextDeadlineLabel = overview?.personal.nextSavingDeadline
+    ? formatShortDate(overview.personal.nextSavingDeadline)
     : '—';
 
   return (
@@ -257,8 +257,8 @@ export function MonthlyPaymentAssignmentPanel({
                 const accountText =
                   assignment.recipientAccountFull || assignment.recipientAccountMasked || '';
                 const copyKey = `assign-acct-${assignment.id}`;
-                const isContribution = assignment.paymentType === 'contribution';
-                const periodLabel = isContribution
+                const isSaving = assignment.paymentType === 'saving';
+                const periodLabel = isSaving
                   ? Array.isArray(assignment.billingMonths) && assignment.billingMonths.length > 0
                     ? assignment.billingMonths.map(formatBillingMonth).join(', ')
                     : assignment.billingMonth
@@ -279,13 +279,13 @@ export function MonthlyPaymentAssignmentPanel({
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                           <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                            {isContribution ? (
+                            {isSaving ? (
                               <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             ) : (
                               <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             )}
                             <span>
-                              {isContribution ? t('savingsTypeLabel') : t('installmentTypeLabel')}
+                              {isSaving ? t('savingsTypeLabel') : t('installmentTypeLabel')}
                             </span>
                           </span>
                           <span aria-hidden="true">·</span>
@@ -317,10 +317,10 @@ export function MonthlyPaymentAssignmentPanel({
                           })}
                         </div>
 
-                        {(assignment.targetApplicationId || assignment.targetLoanId) && (
+                        {(assignment.targetApplicationId || assignment.targetQardHasanId) && (
                           <div className="text-xs font-mono text-sky-700 dark:text-sky-400">
                             {t('targetApplicationRef', {
-                              id: assignment.targetApplicationId || assignment.targetLoanId,
+                              id: assignment.targetApplicationId || assignment.targetQardHasanId,
                             })}
                           </div>
                         )}
@@ -358,7 +358,7 @@ export function MonthlyPaymentAssignmentPanel({
                           <button
                             type="button"
                             onClick={() =>
-                              void handleCopy(accountText, copyKey, tContrib('p2pAccountCopiedTitle'))
+                              void handleCopy(accountText, copyKey, tSaving('p2pAccountCopiedTitle'))
                             }
                             className="min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white dark:bg-[#02232D] hover:bg-slate-100 dark:hover:bg-[#082B39] text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
@@ -508,7 +508,7 @@ export function MonthlyPaymentAssignmentPanel({
                   <div className="rounded-xl bg-white/95 dark:bg-[#01141C]/90 border border-emerald-200/90 dark:border-[#12453A] p-3.5 sm:p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {tContrib('centralAccountNumberLabel')}
+                        {tSaving('centralAccountNumberLabel')}
                       </span>
                       <span className="text-xs font-semibold uppercase font-mono text-emerald-700 dark:text-[#00ED64]">
                         {(centralAccount.channel || 'bank').toUpperCase()}
@@ -528,7 +528,7 @@ export function MonthlyPaymentAssignmentPanel({
                           void handleCopy(
                             centralAccount.accountNumber || '',
                             'central-bank-account-number',
-                            tContrib('centralAccountCopiedTitle')
+                            tSaving('centralAccountCopiedTitle')
                           )
                         }
                         className="min-h-[42px] sm:min-h-[36px] px-3.5 py-2 sm:py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0 shadow-xs active:scale-[0.98]"
@@ -564,7 +564,7 @@ export function MonthlyPaymentAssignmentPanel({
                   {centralAccount.accountName && (
                     <div className="py-2 flex items-start justify-between gap-3">
                       <dt className="text-slate-500 dark:text-slate-400 shrink-0">
-                        {tContrib('centralAccountNameLabel')}
+                        {tSaving('centralAccountNameLabel')}
                       </dt>
                       <dd className="font-semibold text-slate-900 dark:text-white text-right">
                         {centralAccount.accountName}
@@ -574,7 +574,7 @@ export function MonthlyPaymentAssignmentPanel({
                   {centralAccount.branch && (
                     <div className="py-2 flex items-start justify-between gap-3">
                       <dt className="text-slate-500 dark:text-slate-400 shrink-0">
-                        {tContrib('centralAccountBranchLabel')}
+                        {tSaving('centralAccountBranchLabel')}
                       </dt>
                       <dd className="font-mono text-slate-800 dark:text-slate-200 text-right">
                         {centralAccount.branch}
@@ -584,7 +584,7 @@ export function MonthlyPaymentAssignmentPanel({
                   {centralAccount.routingNumber && (
                     <div className="py-2 flex items-start justify-between gap-3">
                       <dt className="text-slate-500 dark:text-slate-400 shrink-0">
-                        {tContrib('centralAccountRoutingLabel')}
+                        {tSaving('centralAccountRoutingLabel')}
                       </dt>
                       <dd className="font-mono font-semibold text-slate-800 dark:text-slate-200 text-right flex items-center gap-2">
                         <span>{centralAccount.routingNumber}</span>
@@ -619,8 +619,8 @@ export function MonthlyPaymentAssignmentPanel({
               </>
             ) : (
               <div className="p-4 rounded-xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/75 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                <div className="font-semibold">{tContrib('centralAccountNotSet')}</div>
-                <p className="opacity-90 leading-relaxed">{tContrib('centralAccountNotSetHint')}</p>
+                <div className="font-semibold">{tSaving('centralAccountNotSet')}</div>
+                <p className="opacity-90 leading-relaxed">{tSaving('centralAccountNotSetHint')}</p>
               </div>
             )}
 
@@ -658,7 +658,7 @@ export function MonthlyPaymentAssignmentPanel({
                   type="button"
                   onClick={() =>
                     onPayCentralSavings(
-                      summary.dues?.unpaidContributionMonths[0]?.billingMonth ||
+                      summary.dues?.unpaidSavingMonths[0]?.billingMonth ||
                         summary.currentBillingMonth
                     )
                   }
@@ -694,7 +694,7 @@ export function MonthlyPaymentAssignmentPanel({
                   <span>
                     {t('payCentralKistiBtn', {
                       amount: formatMoney(summary.remainingCentralKistiPayable, ccy),
-                      loanId: summary.activeLoanApplicationId || '',
+                      qardHasanId: summary.activeQardHasanApplicationId || '',
                     })}
                   </span>
                 </button>

@@ -6,10 +6,10 @@ import { BarChart3 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Skeleton from 'react-loading-skeleton';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
   DashboardSectionId,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../../types/cooperative.ts';
 import { formatBillingMonth, getDhakaCurrentYearMonth } from '../../utils/format.ts';
@@ -17,25 +17,25 @@ import { resolveDashboardRoleAccess } from '../../utils/navigation.ts';
 import {
   computeCollectionClearanceStats,
   computeExecutiveStats,
-  computeLoanPortfolioStats,
+  computeQardHasanPortfolioStats,
 } from '../../utils/statisticsAnalytics.ts';
 import { AuditTrendsCharts } from './AuditTrendsCharts.tsx';
-import { ContributionLeaderboard } from '../contributions/ContributionLeaderboard.tsx';
+import { SavingLeaderboard } from '../contributions/ContributionLeaderboard.tsx';
 import {
   CollectionAndClearanceSection,
   FundSourcesAndCapacitySection,
-  LoanPortfolioAnalyticsSection,
+  QardHasanPortfolioAnalyticsSection,
   MembersAnalyticsChartSection,
   StatisticsExecutiveKpis,
 } from './StatisticsPanels.tsx';
 import { TreasuryGrowthChart } from './TreasuryGrowthChart.tsx';
 
-type StatisticsTab = 'all' | 'treasury' | 'loans' | 'members';
+type StatisticsTab = 'all' | 'treasury' | 'qardHasans' | 'members';
 
 interface StatisticsViewProps {
   overview: DashboardOverview | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   user: PublicUser;
   loading: boolean;
   onNavigate: (section: DashboardSectionId) => void;
@@ -44,8 +44,8 @@ interface StatisticsViewProps {
 
 export function StatisticsView({
   overview,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   user,
   loading,
   onNavigate,
@@ -69,9 +69,9 @@ export function StatisticsView({
     [overview, user]
   );
 
-  const loanPortfolio = useMemo(
-    () => computeLoanPortfolioStats(loans, overview?.config ?? null),
-    [loans, overview?.config]
+  const qardHasanPortfolio = useMemo(
+    () => computeQardHasanPortfolioStats(qardHasans, overview?.config ?? null),
+    [qardHasans, overview?.config]
   );
 
   const collectionStats = useMemo(
@@ -82,12 +82,12 @@ export function StatisticsView({
   const tabs: Array<{ id: StatisticsTab; label: string }> = [
     { id: 'all', label: t('tabAll') },
     { id: 'treasury', label: t('tabTreasury') },
-    { id: 'loans', label: t('tabLoans') },
+    { id: 'qardHasans', label: t('tabQardHasans') },
     { id: 'members', label: t('tabMembers') },
   ];
 
   const showTreasury = activeTab === 'all' || activeTab === 'treasury';
-  const showLoans = activeTab === 'all' || activeTab === 'loans';
+  const showQardHasans = activeTab === 'all' || activeTab === 'qardHasans';
   const showMembers = activeTab === 'all' || activeTab === 'members';
 
   return (
@@ -175,8 +175,8 @@ export function StatisticsView({
       {/* Hero Chart: Treasury Growth & Cashflow ComposedChart */}
       {showTreasury && (
         <TreasuryGrowthChart
-          contributions={contributions}
-          loans={loans}
+          savings={savings}
+          qardHasans={qardHasans}
           monthlySeries={monthlySeries}
           currency={ccy}
           currentUserId={user.id}
@@ -184,14 +184,14 @@ export function StatisticsView({
           centralBalance={overview?.treasury.centralBalance || 0}
           projectStartDate={overview?.config.projectStartDate}
           loading={loading}
-          onSubmitContribution={
-            memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
+          onSubmitSaving={
+            memberNavigate ? () => memberNavigate('monthly-savings') : undefined
           }
         />
       )}
 
       {/* Separated Fund Sources Bar Chart + Monthly Capacity Bar Chart */}
-      {(showTreasury || showLoans) && (
+      {(showTreasury || showQardHasans) && (
         <FundSourcesAndCapacitySection
           overview={overview}
           currency={ccy}
@@ -202,11 +202,11 @@ export function StatisticsView({
       )}
 
       {/* Loan Portfolio Visual Suite: Pipeline Donut + Repayment Health Donut + Channel/Urgency Bars */}
-      {showLoans && (
-        <LoanPortfolioAnalyticsSection
-          portfolio={loanPortfolio}
+      {showQardHasans && (
+        <QardHasanPortfolioAnalyticsSection
+          portfolio={qardHasanPortfolio}
           currency={ccy}
-          loading={loading && loans.length === 0}
+          loading={loading && qardHasans.length === 0}
         />
       )}
 
@@ -218,7 +218,7 @@ export function StatisticsView({
           currency={ccy}
           loading={loading && !overview}
           onSubmitSavings={
-            memberNavigate ? () => memberNavigate('monthly-contribution') : undefined
+            memberNavigate ? () => memberNavigate('monthly-savings') : undefined
           }
         />
       )}
@@ -226,8 +226,8 @@ export function StatisticsView({
       {/* Dual Contributions vs Loans Trend Charts */}
       {(activeTab === 'all' || activeTab === 'treasury') && (
         <AuditTrendsCharts
-          contributions={contributions}
-          loans={loans}
+          savings={savings}
+          qardHasans={qardHasans}
           monthlySeries={monthlySeries}
           currency={ccy}
           isReviewer={isReviewer}
@@ -253,7 +253,7 @@ export function StatisticsView({
 
       {/* Full Leaderboard Table only inside Members & Goals tab (keeps All Charts pure graph-first) */}
       {activeTab === 'members' && (
-        <ContributionLeaderboard
+        <SavingLeaderboard
           entries={overview?.leaderboard || []}
           config={overview?.config || null}
           loading={loading && !overview}

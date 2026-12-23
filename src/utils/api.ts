@@ -8,9 +8,9 @@ import type {
   CommitteesOverviewPayload,
   CommitteeKey,
   ConstitutionDocumentInfo,
-  Contribution,
-  ContributionRateReviewDecision,
-  ContributionRateReviewRecord,
+  Saving,
+  SavingRateReviewDecision,
+  SavingRateReviewRecord,
   CoopMeeting,
   CoopNotice,
   DashboardOverview,
@@ -31,8 +31,8 @@ import type {
   FundSourceAllocationBreakdown,
   FundSourceKey,
   HalalProject,
-  LoanRequest,
-  LoanUrgencyLevel,
+  QardHasanRequest,
+  QardHasanUrgencyLevel,
   MaritalStatus,
   MediaSyncReport,
   MemberGender,
@@ -53,7 +53,7 @@ import type {
   P2pAssignmentStatus,
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
-  P2pTargetLoanOption,
+  P2pTargetQardHasanOption,
   PasswordResetRequest,
   PreApprovedPhoneRecord,
   ProfileChangePayload,
@@ -65,7 +65,7 @@ import type {
   RegisteredDeviceSummary,
   SessionRole,
   SettlementChannel,
-  SignedLoanApplicationDocument,
+  SignedQardHasanApplicationDocument,
   StructuredBdAddress,
   UploadDocumentCategory,
   UserRole,
@@ -1109,7 +1109,7 @@ export const api = {
   getDashboard: () => apiRequest<DashboardOverview>('/api/dashboard'),
 
   getP2pTargets: () =>
-    apiRequest<{ targets: P2pTargetLoanOption[] }>('/api/p2p/targets'),
+    apiRequest<{ targets: P2pTargetQardHasanOption[] }>('/api/p2p/targets'),
 
   getP2pAssignments: (params?: {
     paymentType?: P2pAssignmentPaymentType;
@@ -1136,7 +1136,7 @@ export const api = {
       | {
           paymentType: P2pAssignmentPaymentType;
           payerUserId: string;
-          targetLoanId: string;
+          targetQardHasanId: string;
           assignedAmount: number;
           billingMonth?: string;
           billingMonths?: string[];
@@ -1150,12 +1150,12 @@ export const api = {
       | {
           mode: 'both';
           payerUserId: string;
-          targetLoanId: string;
-          contributionAmount: number;
+          targetQardHasanId: string;
+          savingAmount: number;
           installmentAmount: number;
           billingMonth?: string;
           billingMonths?: string[];
-          contributionConsolidated?: boolean;
+          savingConsolidated?: boolean;
           installmentNumber?: number;
           installmentNumbers?: number[];
           installmentConsolidated?: boolean;
@@ -1165,7 +1165,7 @@ export const api = {
         }
       | {
           payerUserId: string;
-          targetLoanId: string;
+          targetQardHasanId: string;
           allocations: Array<{
             paymentType: P2pAssignmentPaymentType;
             assignedAmount: number;
@@ -1214,8 +1214,8 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getContributions: () => apiRequest<{ contributions: Contribution[] }>('/api/contributions'),
-  submitContribution: (payload: {
+  getSavings: () => apiRequest<{ savings: Saving[] }>('/api/savings'),
+  submitSaving: (payload: {
     billingMonth: string;
     billingMonths?: string[];
     amount: number;
@@ -1228,35 +1228,35 @@ export const api = {
     receiptPhotoUrl?: string;
     receiptAiSummary?: string;
     settlementChannel?: SettlementChannel;
-    p2pTargetLoanId?: string;
+    p2pTargetQardHasanId?: string;
     p2pAssignmentId?: string;
   }) =>
-    apiRequest<{ contribution: Contribution; contributions?: Contribution[] }>('/api/contributions', {
+    apiRequest<{ saving: Saving; savings?: Saving[] }>('/api/savings', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  reviewContribution: (id: string, decision: 'approved' | 'rejected', reviewNote?: string) =>
-    apiRequest<{ contribution: Contribution }>(`/api/contributions/${id}/review`, {
+  reviewSaving: (id: string, decision: 'approved' | 'rejected', reviewNote?: string) =>
+    apiRequest<{ saving: Saving }>(`/api/savings/${id}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ decision, reviewNote }),
     }),
-  acknowledgeP2pContribution: (
+  acknowledgeP2pSaving: (
     id: string,
     decision: 'acknowledge' | 'dispute',
     note?: string
   ) =>
-    apiRequest<{ contribution: Contribution }>(`/api/contributions/${id}/p2p-acknowledge`, {
+    apiRequest<{ saving: Saving }>(`/api/savings/${id}/p2p-acknowledge`, {
       method: 'POST',
       body: JSON.stringify({ decision, note }),
     }),
 
-  getEligibility: () => apiRequest<{ eligibility: EligibilityCheck }>('/api/loans/eligibility'),
-  getLoans: () => apiRequest<{ loans: LoanRequest[] }>('/api/loans'),
-  requestLoan: (payload: {
+  getEligibility: () => apiRequest<{ eligibility: EligibilityCheck }>('/api/qard-hasan/eligibility'),
+  getQardHasans: () => apiRequest<{ qardHasans: QardHasanRequest[] }>('/api/qard-hasan'),
+  requestQardHasan: (payload: {
     amount: number;
     installmentMonths: number;
     purpose: string;
-    urgencyLevel?: LoanUrgencyLevel;
+    urgencyLevel?: QardHasanUrgencyLevel;
     emergencyContext?: string;
     channel: 'bank' | 'mfs';
     provider: string;
@@ -1266,17 +1266,17 @@ export const api = {
     authMethod?: 'pin' | 'password' | 'auto';
     authSecret: string;
   }) =>
-    apiRequest<{ loan: LoanRequest }>('/api/loans', {
+    apiRequest<{ qardHasan: QardHasanRequest }>('/api/qard-hasan', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  resubmitLoan: (
+  resubmitQardHasan: (
     id: string,
     payload: {
       amount: number;
       installmentMonths: number;
       purpose: string;
-      urgencyLevel?: LoanUrgencyLevel;
+      urgencyLevel?: QardHasanUrgencyLevel;
       emergencyContext?: string;
       channel: 'bank' | 'mfs';
       provider: string;
@@ -1288,56 +1288,56 @@ export const api = {
       authSecret: string;
     }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/resubmit`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/resubmit`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  shuraReviewLoan: (
+  shuraReviewQardHasan: (
     id: string,
     payload: { decision: 'approve' | 'decline'; reason?: string }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/shura-review`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/shura-review`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  appealLoan: (id: string, appealNote: string) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/appeal`, {
+  appealQardHasan: (id: string, appealNote: string) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/appeal`, {
       method: 'POST',
       body: JSON.stringify({ appealNote }),
     }),
-  acknowledgeDismissLoan: (id: string, note?: string) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/acknowledge-dismiss`, {
+  acknowledgeDismissQardHasan: (id: string, note?: string) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/acknowledge-dismiss`, {
       method: 'POST',
       body: JSON.stringify(note ? { note } : {}),
     }),
-  updateLoanPriority: (
+  updateQardHasanPriority: (
     id: string,
-    payload: { urgencyLevel: LoanUrgencyLevel; note?: string }
+    payload: { urgencyLevel: QardHasanUrgencyLevel; note?: string }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/priority`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/priority`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  accountsPriorityDeferLoans: (payload?: { loanIds?: string[]; note?: string }) =>
+  accountsPriorityDeferQardHasans: (payload?: { qardHasanIds?: string[]; note?: string }) =>
     apiRequest<{
-      deferredLoans: LoanRequest[];
+      deferredQardHasans: QardHasanRequest[];
       monthlyLiquidityPlan: MonthlyLiquidityPlanSummary;
-    }>('/api/loans/accounts-priority-defer', {
+    }>('/api/qard-hasan/accounts-priority-defer', {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     }),
-  accountsReturnLoansToShura: (payload?: { loanIds?: string[]; note?: string }) =>
+  accountsReturnQardHasansToShura: (payload?: { qardHasanIds?: string[]; note?: string }) =>
     apiRequest<{
-      returnedLoans: LoanRequest[];
+      returnedQardHasans: QardHasanRequest[];
       monthKey: string;
       collectionGoal: number;
       totalDemand: number;
       overage: number;
-    }>('/api/loans/accounts-return-to-shura', {
+    }>('/api/qard-hasan/accounts-return-to-shura', {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     }),
-  shuraPriorityActionLoan: (
+  shuraPriorityActionQardHasan: (
     id: string,
     payload: {
       action: 'waitlist_next_month' | 'mark_central_cheque' | 'keep_this_month';
@@ -1345,11 +1345,11 @@ export const api = {
       deferToMonth?: string;
     }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/shura-priority-action`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/shura-priority-action`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  bankChequeDisburseLoan: (
+  bankChequeDisburseQardHasan: (
     id: string,
     payload: {
       chequeNumber: string;
@@ -1359,11 +1359,11 @@ export const api = {
       notes?: string;
     }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/bank-cheque-disburse`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/bank-cheque-disburse`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  accountsDecisionLoan: (
+  accountsDecisionQardHasan: (
     id: string,
     payload: {
       action: 'approve_allocate' | 'defer_next_month' | 'reactivate_deferred';
@@ -1374,11 +1374,11 @@ export const api = {
       note?: string;
     }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/accounts-decision`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/accounts-decision`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  accountsDisburseLoan: (
+  accountsDisburseQardHasan: (
     id: string,
     payload: {
       channel?: 'bank' | 'mfs';
@@ -1391,51 +1391,51 @@ export const api = {
       fundingBreakdown?: Partial<FundSourceAllocationBreakdown>;
     }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/accounts-disburse`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/accounts-disburse`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  getSignedLoanDocument: (id: string) =>
-    apiRequest<{ document: SignedLoanApplicationDocument }>(`/api/loans/${id}/signed-document`),
-  withdrawLoan: (id: string) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/withdraw`, {
+  getSignedQardHasanDocument: (id: string) =>
+    apiRequest<{ document: SignedQardHasanApplicationDocument }>(`/api/qard-hasan/${id}/signed-document`),
+  withdrawQardHasan: (id: string) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/withdraw`, {
       method: 'POST',
     }),
-  initiateLoanVote: (id: string, payload?: { durationHours?: number }) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/initiate-vote`, {
+  initiateQardHasanVote: (id: string, payload?: { durationHours?: number }) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/initiate-vote`, {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     }),
-  extendLoanVoteDeadline: (id: string, additionalHours: number) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/extend-vote-deadline`, {
+  extendQardHasanVoteDeadline: (id: string, additionalHours: number) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/extend-vote-deadline`, {
       method: 'POST',
       body: JSON.stringify({ additionalHours }),
     }),
-  revealLoanVote: (id: string) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/reveal-vote`, {
+  revealQardHasanVote: (id: string) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/reveal-vote`, {
       method: 'POST',
     }),
-  voteLoan: (
+  voteQardHasan: (
     id: string,
     decision: 'approve' | 'reject' | 'upvote' | 'downvote',
     comment?: string
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/vote`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/vote`, {
       method: 'POST',
       body: JSON.stringify({ decision, comment }),
     }),
-  adminReviewLoan: (id: string, decision: 'approve' | 'reject', reviewNote?: string) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/admin-review`, {
+  adminReviewQardHasan: (id: string, decision: 'approve' | 'reject', reviewNote?: string) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/admin-review`, {
       method: 'PATCH',
       body: JSON.stringify({ decision, reviewNote }),
     }),
-  disburseLoan: (id: string, payload?: { transactionNumber?: string }) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${id}/disburse`, {
+  disburseQardHasan: (id: string, payload?: { transactionNumber?: string }) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${id}/disburse`, {
       method: 'POST',
       body: JSON.stringify(payload || {}),
     }),
   submitConsolidatedInstallments: (
-    loanId: string,
+    qardHasanId: string,
     payload: {
       installmentNumbers?: number[];
       amount?: number;
@@ -1446,20 +1446,20 @@ export const api = {
       notes?: string;
       receiptPhotoUrl?: string;
       settlementChannel?: SettlementChannel;
-      p2pTargetLoanId?: string;
+      p2pTargetQardHasanId?: string;
       p2pAssignmentId?: string;
     }
   ) =>
     apiRequest<{
-      loan: LoanRequest;
+      qardHasan: QardHasanRequest;
       batchGroupId?: string;
       coveredAllocations?: Array<{ installmentNumber: number; amount: number; dueDate?: string }>;
-    }>(`/api/loans/${loanId}/installments/submit-consolidated`, {
+    }>(`/api/qard-hasan/${qardHasanId}/installments/submit-consolidated`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   submitInstallmentRepayment: (
-    loanId: string,
+    qardHasanId: string,
     installmentNumber: number,
     payload: {
       amount?: number;
@@ -1470,26 +1470,26 @@ export const api = {
       notes?: string;
       receiptPhotoUrl?: string;
       settlementChannel?: SettlementChannel;
-      p2pTargetLoanId?: string;
+      p2pTargetQardHasanId?: string;
       p2pAssignmentId?: string;
     }
   ) =>
-    apiRequest<{ loan: LoanRequest }>(
-      `/api/loans/${loanId}/installments/${installmentNumber}/submit`,
+    apiRequest<{ qardHasan: QardHasanRequest }>(
+      `/api/qard-hasan/${qardHasanId}/installments/${installmentNumber}/submit`,
       {
         method: 'POST',
         body: JSON.stringify(payload),
       }
     ),
   acknowledgeP2pInstallment: (
-    loanId: string,
+    qardHasanId: string,
     installmentNumber: number,
     decision: 'acknowledge' | 'dispute',
     note?: string,
     submissionId?: string
   ) =>
-    apiRequest<{ loan: LoanRequest }>(
-      `/api/loans/${loanId}/installments/${installmentNumber}/p2p-acknowledge`,
+    apiRequest<{ qardHasan: QardHasanRequest }>(
+      `/api/qard-hasan/${qardHasanId}/installments/${installmentNumber}/p2p-acknowledge`,
       {
         method: 'POST',
         body: JSON.stringify({
@@ -1500,14 +1500,14 @@ export const api = {
       }
     ),
   verifyInstallmentRepayment: (
-    loanId: string,
+    qardHasanId: string,
     installmentNumber: number,
     decision: 'approve' | 'reject',
     reviewNote?: string,
     submissionId?: string
   ) =>
-    apiRequest<{ loan: LoanRequest }>(
-      `/api/loans/${loanId}/installments/${installmentNumber}/verify`,
+    apiRequest<{ qardHasan: QardHasanRequest }>(
+      `/api/qard-hasan/${qardHasanId}/installments/${installmentNumber}/verify`,
       {
         method: 'PATCH',
         body: JSON.stringify({
@@ -1517,17 +1517,17 @@ export const api = {
         }),
       }
     ),
-  requestLoanReschedule: (loanId: string, payload: { requestedMonths: number; reason: string }) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${loanId}/reschedule`, {
+  requestQardHasanReschedule: (qardHasanId: string, payload: { requestedMonths: number; reason: string }) =>
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${qardHasanId}/reschedule`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  reviewLoanReschedule: (
-    loanId: string,
+  reviewQardHasanReschedule: (
+    qardHasanId: string,
     decision: 'approve' | 'reject',
     reviewNote?: string
   ) =>
-    apiRequest<{ loan: LoanRequest }>(`/api/loans/${loanId}/reschedule/review`, {
+    apiRequest<{ qardHasan: QardHasanRequest }>(`/api/qard-hasan/${qardHasanId}/reschedule/review`, {
       method: 'PATCH',
       body: JSON.stringify({ decision, reviewNote }),
     }),
@@ -1764,23 +1764,23 @@ export const api = {
         | null;
       mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig | null;
       centralAccount?: CentralAccountConfig | null;
-      monthlyContributionNote?: string;
+      monthlySavingNote?: string;
     }
   ) =>
     apiRequest<{ config: FundConfig }>('/api/admin/fund-config', {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
-  recordContributionRateReview: (payload: {
-    decision: ContributionRateReviewDecision;
+  recordSavingRateReview: (payload: {
+    decision: SavingRateReviewDecision;
     cycleMonth?: string;
     newAmount?: number;
     effectiveFromMonth?: string;
     note?: string;
     notifyMembers?: boolean;
   }) =>
-    apiRequest<{ config: FundConfig; review: ContributionRateReviewRecord }>(
-      '/api/admin/contribution-review',
+    apiRequest<{ config: FundConfig; review: SavingRateReviewRecord }>(
+      '/api/admin/saving-review',
       {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -2303,7 +2303,7 @@ export const api = {
     return qs ? `/api/reports/monthly-pdf/download?${qs}` : '/api/reports/monthly-pdf/download';
   },
   getCsvReportExportUrl: (
-    type: 'contributions' | 'loans' | 'members' | 'audit',
+    type: 'savings' | 'qardHasans' | 'members' | 'audit',
     scope?: 'admin'
   ) => {
     const params = new URLSearchParams();

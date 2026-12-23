@@ -8,15 +8,15 @@ const ALL_NOTIFICATION_TYPES: NotificationType[] = [
   'signup_pending_admin',
   'signup_activation_issued',
   'signup_approved',
-  'contribution_placed_manager',
-  'contribution_accepted',
-  'contribution_rejected',
-  'loan_vote_requested',
-  'loan_approved_confirmation',
-  'loan_rejected_notice',
-  'loan_repayment_notice',
-  'loan_repayment_rejected',
-  'monthly_contribution_reminder',
+  'saving_placed_manager',
+  'saving_accepted',
+  'saving_rejected',
+  'qard_hasan_vote_requested',
+  'qard_hasan_approved_confirmation',
+  'qard_hasan_rejected_notice',
+  'qard_hasan_repayment_notice',
+  'qard_hasan_repayment_rejected',
+  'monthly_saving_reminder',
   'profit_distribution_notice',
   'meeting_scheduled',
   'decision_vote_requested',
@@ -79,8 +79,8 @@ function createMinimalVault(user: PublicUser, notifications: EmailNotification[]
       id: 'default-config',
       fundName: 'Amanah',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 50000,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -89,8 +89,8 @@ function createMinimalVault(user: PublicUser, notifications: EmailNotification[]
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'System',
     },
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: notifications,
     auditLogs: [],
@@ -107,8 +107,8 @@ describe('Notification bell alerts & unread count alignment', () => {
         user: member,
         userUnread: [notif],
         overview: null,
-        contributions: [],
-        loans: [],
+        savings: [],
+        qardHasans: [],
         tNotif: mockTranslate,
         now: new Date('2026-11-20T10:00:00.000Z'),
       });
@@ -124,7 +124,7 @@ describe('Notification bell alerts & unread count alignment', () => {
       'legacy_unknown_type' as NotificationType,
       { recipientUserId: 'adm-1', recipientEmail: 'admin@example.com' }
     );
-    const adminReminder = createNotification('n-rem', 'monthly_contribution_reminder', {
+    const adminReminder = createNotification('n-rem', 'monthly_saving_reminder', {
       recipientUserId: 'adm-1',
       recipientEmail: 'admin@example.com',
     });
@@ -133,8 +133,8 @@ describe('Notification bell alerts & unread count alignment', () => {
       user: admin,
       userUnread: [legacyNotif, adminReminder],
       overview: null,
-      contributions: [],
-      loans: [],
+      savings: [],
+      qardHasans: [],
       tNotif: mockTranslate,
       now: new Date('2026-11-20T10:00:00.000Z'),
     });
@@ -180,8 +180,8 @@ describe('Notification bell alerts & unread count alignment', () => {
       user: member,
       userUnread: clientUnread,
       overview,
-      contributions: [],
-      loans: [],
+      savings: [],
+      qardHasans: [],
       tNotif: mockTranslate,
     });
     expect(alerts.length).toBeGreaterThanOrEqual(clientUnread.length);
@@ -201,13 +201,13 @@ describe('Notification bell alerts & unread count alignment', () => {
       user: member,
       userUnread: [],
       overview,
-      contributions: [],
-      loans: [],
+      savings: [],
+      qardHasans: [],
       tNotif: mockTranslate,
       now: new Date('2026-12-15T10:00:00.000Z'),
     });
 
-    expect(alerts.some((a) => a.id.startsWith('due-contrib-'))).toBe(false);
+    expect(alerts.some((a) => a.id.startsWith('due-saving-'))).toBe(false);
   });
 
   it('emits an admin bell alert when a 6-month contribution rate review is due and clears after review', () => {
@@ -226,18 +226,18 @@ describe('Notification bell alerts & unread count alignment', () => {
       user: admin,
       userUnread: [],
       overview: overviewDue,
-      contributions: [],
-      loans: [],
+      savings: [],
+      qardHasans: [],
       tNotif: mockTranslate,
       now: decNow,
     });
-    const reviewAlert = alertsDue.find((a) => a.id === 'admin-contrib-review-2026-12');
+    const reviewAlert = alertsDue.find((a) => a.id === 'admin-saving-review-2026-12');
     expect(reviewAlert).toBeDefined();
     expect(reviewAlert?.targetTab).toBe('site-settings');
-    expect(reviewAlert?.settingsFocus).toBe('monthly-contribution');
+    expect(reviewAlert?.settingsFocus).toBe('monthly-savings');
 
     // Recording a "kept" review clears the due alert
-    state.fundConfig.contributionRateReviews = [
+    state.fundConfig.savingRateReviews = [
       {
         id: 'rev-dec',
         cycleMonth: '2026-12',
@@ -252,19 +252,19 @@ describe('Notification bell alerts & unread count alignment', () => {
         reviewedByName: admin.name,
       },
     ];
-    state.fundConfig.lastContributionRateReviewMonth = '2026-12';
-    state.fundConfig.lastContributionRateReviewOutcome = 'kept';
+    state.fundConfig.lastSavingRateReviewMonth = '2026-12';
+    state.fundConfig.lastSavingRateReviewOutcome = 'kept';
 
     const overviewReviewed = buildDashboardOverview(state, admin, decNow);
     const alertsAfter = buildBellAlerts({
       user: admin,
       userUnread: [],
       overview: overviewReviewed,
-      contributions: [],
-      loans: [],
+      savings: [],
+      qardHasans: [],
       tNotif: mockTranslate,
       now: decNow,
     });
-    expect(alertsAfter.some((a) => a.id.startsWith('admin-contrib-review-'))).toBe(false);
+    expect(alertsAfter.some((a) => a.id.startsWith('admin-saving-review-'))).toBe(false);
   });
 });

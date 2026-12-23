@@ -5,7 +5,7 @@ import { MongoClient, type Db } from 'mongodb';
 import type {
   AuditLogEntry,
   CommitteeTerm,
-  Contribution,
+  Saving,
   CoopMeeting,
   CoopNotice,
   DecisionPoll,
@@ -16,7 +16,7 @@ import type {
   FcmDeviceTokenRecord,
   FundConfig,
   HalalProject,
-  LoanRequest,
+  QardHasanRequest,
   MobileMemberOverviewIconsConfig,
   MonthlyPaymentOrderBatch,
   NotificationPreferences,
@@ -31,14 +31,14 @@ import type {
 } from '../types/cooperative.ts';
 import {
   isValidYearMonth,
-  normalizeContributionRateReviews,
-  normalizeContributionScheduleEntries,
+  normalizeSavingRateReviews,
+  normalizeSavingScheduleEntries,
 } from '../utils/contributionSchedule.ts';
 import { sortFaqItems } from '../utils/faqDefaults.ts';
 import { sanitizeMobileMemberOverviewIcons } from '../utils/mobileOverviewTiles.ts';
 import { normalizeBdMobile } from '../utils/phoneWhitelist.ts';
 import { DEFAULT_PROJECT_START_DATE, isValidIsoDateYmd } from '../utils/projectDates.ts';
-import { backfillLegacyLoanApplicationIds } from '../utils/loanApplicationId.ts';
+import { backfillLegacyQardHasanApplicationIds } from '../utils/loanApplicationId.ts';
 import { normalizeUserRoles, resolveEffectiveSessionRole } from '../utils/roles.ts';
 
 export interface StoredRegisteredDevice {
@@ -124,8 +124,8 @@ export interface RevokedTokenRecord {
 export interface DatabaseState {
   users: StoredUser[];
   fundConfig: FundConfig;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   halalProjects: HalalProject[];
   emailNotifications: EmailNotification[];
   auditLogs: AuditLogEntry[];
@@ -149,8 +149,8 @@ export interface DatabaseState {
 export const DATABASE_COLLECTIONS = {
   users: 'users',
   fundConfig: 'fundConfig',
-  contributions: 'contributions',
-  loans: 'loans',
+  savings: 'savings',
+  qardHasans: 'qardHasans',
   halalProjects: 'halalProjects',
   notifications: 'emailNotifications',
   auditLogs: 'auditLogs',
@@ -375,8 +375,8 @@ export function createEmptyDatabaseState(): DatabaseState {
     id: DEFAULT_FUND_CONFIG_ID,
     fundName: 'Jiran — Joint Capital & Housing Fund Group',
     currency: 'BDT',
-    monthlyContributionAmount: 10000,
-    maxLoanAmount: 100000,
+    monthlySavingAmount: 10000,
+    maxQardHasanAmount: 100000,
     maxInstallmentMonths: 10,
     voteThresholdNumerator: 3,
     voteThresholdDenominator: 4,
@@ -384,7 +384,7 @@ export function createEmptyDatabaseState(): DatabaseState {
     maturityDate: '2031-12-31',
     maxMembersCap: 18,
     membershipIntakeDeadline: '2027-07-31',
-    loanSavingsCapPct: 75,
+    qardHasanSavingsCapPct: 75,
     monthlyDueDay: 5,
     registrationFeeAmount: 0,
     monthlyReportAutoEmail: true,
@@ -399,8 +399,8 @@ export function createEmptyDatabaseState(): DatabaseState {
   return {
     users: [],
     fundConfig,
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -426,13 +426,13 @@ function purgeOrphanRecords(state: DatabaseState): { state: DatabaseState; chang
   let changed = false;
   const realUserIds = new Set((state.users || []).map((u) => u.id));
 
-  const beforeContribs = (state.contributions || []).length;
-  state.contributions = (state.contributions || []).filter((c) => realUserIds.has(c.userId));
-  if (state.contributions.length !== beforeContribs) changed = true;
+  const beforeSavings = (state.savings || []).length;
+  state.savings = (state.savings || []).filter((c) => realUserIds.has(c.userId));
+  if (state.savings.length !== beforeSavings) changed = true;
 
-  const beforeLoans = (state.loans || []).length;
-  state.loans = (state.loans || []).filter((l) => realUserIds.has(l.borrowerId));
-  if (state.loans.length !== beforeLoans) changed = true;
+  const beforeQardHasans = (state.qardHasans || []).length;
+  state.qardHasans = (state.qardHasans || []).filter((l) => realUserIds.has(l.borrowerId));
+  if (state.qardHasans.length !== beforeQardHasans) changed = true;
 
   const beforeNotifs = (state.emailNotifications || []).length;
   state.emailNotifications = (state.emailNotifications || []).filter(
@@ -666,64 +666,64 @@ export function normalizeDatabaseState(state: DatabaseState): DatabaseState {
     if (state.fundConfig.monthlyReportAutoEmail === undefined) {
       state.fundConfig.monthlyReportAutoEmail = true;
     }
-    if (state.fundConfig.loanSavingsCapPct === undefined) {
-      state.fundConfig.loanSavingsCapPct = 75;
+    if (state.fundConfig.qardHasanSavingsCapPct === undefined) {
+      state.fundConfig.qardHasanSavingsCapPct = 75;
     }
     if (state.fundConfig.monthlyDueDay === undefined) {
       state.fundConfig.monthlyDueDay = 5;
     }
-    if (!state.fundConfig.maxLoanAmount || state.fundConfig.maxLoanAmount <= 0) {
-      state.fundConfig.maxLoanAmount = 100000;
+    if (!state.fundConfig.maxQardHasanAmount || state.fundConfig.maxQardHasanAmount <= 0) {
+      state.fundConfig.maxQardHasanAmount = 100000;
     }
-    if ('maxLoansPerYear' in state.fundConfig) {
-      delete (state.fundConfig as unknown as Record<string, unknown>).maxLoansPerYear;
+    if ('maxQardHasansPerYear' in state.fundConfig) {
+      delete (state.fundConfig as unknown as Record<string, unknown>).maxQardHasansPerYear;
     }
-    if (state.fundConfig.monthlyContributionSchedule !== undefined) {
-      const normalizedSchedule = normalizeContributionScheduleEntries(
-        state.fundConfig.monthlyContributionSchedule
+    if (state.fundConfig.monthlySavingSchedule !== undefined) {
+      const normalizedSchedule = normalizeSavingScheduleEntries(
+        state.fundConfig.monthlySavingSchedule
       );
       if (normalizedSchedule.length > 0) {
-        state.fundConfig.monthlyContributionSchedule = normalizedSchedule;
+        state.fundConfig.monthlySavingSchedule = normalizedSchedule;
       } else {
-        delete state.fundConfig.monthlyContributionSchedule;
+        delete state.fundConfig.monthlySavingSchedule;
       }
     }
     if (
-      state.fundConfig.monthlyContributionEffectiveMonth !== undefined &&
-      !isValidYearMonth(state.fundConfig.monthlyContributionEffectiveMonth)
+      state.fundConfig.monthlySavingEffectiveMonth !== undefined &&
+      !isValidYearMonth(state.fundConfig.monthlySavingEffectiveMonth)
     ) {
-      delete state.fundConfig.monthlyContributionEffectiveMonth;
+      delete state.fundConfig.monthlySavingEffectiveMonth;
     }
-    if (state.fundConfig.contributionReviewIntervalMonths !== undefined) {
-      const interval = Number(state.fundConfig.contributionReviewIntervalMonths);
+    if (state.fundConfig.savingReviewIntervalMonths !== undefined) {
+      const interval = Number(state.fundConfig.savingReviewIntervalMonths);
       if (Number.isInteger(interval) && interval >= 1 && interval <= 24) {
-        state.fundConfig.contributionReviewIntervalMonths = interval;
+        state.fundConfig.savingReviewIntervalMonths = interval;
       } else {
-        delete state.fundConfig.contributionReviewIntervalMonths;
+        delete state.fundConfig.savingReviewIntervalMonths;
       }
     }
-    if (state.fundConfig.contributionRateReviews !== undefined) {
-      const normalizedReviews = normalizeContributionRateReviews(
-        state.fundConfig.contributionRateReviews
+    if (state.fundConfig.savingRateReviews !== undefined) {
+      const normalizedReviews = normalizeSavingRateReviews(
+        state.fundConfig.savingRateReviews
       );
       if (normalizedReviews.length > 0) {
-        state.fundConfig.contributionRateReviews = normalizedReviews;
+        state.fundConfig.savingRateReviews = normalizedReviews;
       } else {
-        delete state.fundConfig.contributionRateReviews;
+        delete state.fundConfig.savingRateReviews;
       }
     }
     if (
-      state.fundConfig.lastContributionRateReviewMonth !== undefined &&
-      !isValidYearMonth(state.fundConfig.lastContributionRateReviewMonth)
+      state.fundConfig.lastSavingRateReviewMonth !== undefined &&
+      !isValidYearMonth(state.fundConfig.lastSavingRateReviewMonth)
     ) {
-      delete state.fundConfig.lastContributionRateReviewMonth;
+      delete state.fundConfig.lastSavingRateReviewMonth;
     }
     if (
-      state.fundConfig.lastContributionRateReviewOutcome !== undefined &&
-      state.fundConfig.lastContributionRateReviewOutcome !== 'kept' &&
-      state.fundConfig.lastContributionRateReviewOutcome !== 'changed'
+      state.fundConfig.lastSavingRateReviewOutcome !== undefined &&
+      state.fundConfig.lastSavingRateReviewOutcome !== 'kept' &&
+      state.fundConfig.lastSavingRateReviewOutcome !== 'changed'
     ) {
-      delete state.fundConfig.lastContributionRateReviewOutcome;
+      delete state.fundConfig.lastSavingRateReviewOutcome;
     }
     if (state.fundConfig.mobileMemberOverviewIcons !== undefined) {
       const cleanIcons = sanitizeMobileMemberOverviewIcons(
@@ -737,21 +737,21 @@ export function normalizeDatabaseState(state: DatabaseState): DatabaseState {
       }
     }
   }
-  state.loans = backfillLegacyLoanApplicationIds(
-    Array.isArray(state.loans) ? state.loans : [],
+  state.qardHasans = backfillLegacyQardHasanApplicationIds(
+    Array.isArray(state.qardHasans) ? state.qardHasans : [],
     state.users,
     state.fundConfig?.projectStartDate
-  ).map((loan) => {
-    const rawLoan = loan as unknown as Record<string, unknown>;
-    if (rawLoan.status === 'pending_guarantor' || 'guarantors' in rawLoan) {
-      const cleaned = { ...loan };
+  ).map((qardHasan) => {
+    const rawQardHasan = qardHasan as unknown as Record<string, unknown>;
+    if (rawQardHasan.status === 'pending_guarantor' || 'guarantors' in rawQardHasan) {
+      const cleaned = { ...qardHasan };
       if ((cleaned.status as string) === 'pending_guarantor') {
         cleaned.status = 'pending_shura_review';
       }
       delete (cleaned as unknown as Record<string, unknown>).guarantors;
       return cleaned;
     }
-    return loan;
+    return qardHasan;
   });
   const activeVoters = Math.max(1, state.users.filter((u) => u.status === 'active').length);
   const reqApprovals = Math.max(
@@ -973,10 +973,10 @@ export async function initializeDatabase(options?: {
           await Promise.allSettled([
             primaryDatabase.collection(DATABASE_COLLECTIONS.users).createIndex({ id: 1 }, { unique: true }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.users).createIndex({ email: 1 }),
-            primaryDatabase.collection(DATABASE_COLLECTIONS.contributions).createIndex({ id: 1 }, { unique: true }),
-            primaryDatabase.collection(DATABASE_COLLECTIONS.contributions).createIndex({ userId: 1, billingMonth: 1 }),
-            primaryDatabase.collection(DATABASE_COLLECTIONS.loans).createIndex({ id: 1 }, { unique: true }),
-            primaryDatabase.collection(DATABASE_COLLECTIONS.loans).createIndex({ borrowerId: 1, status: 1 }),
+            primaryDatabase.collection(DATABASE_COLLECTIONS.savings).createIndex({ id: 1 }, { unique: true }),
+            primaryDatabase.collection(DATABASE_COLLECTIONS.savings).createIndex({ userId: 1, billingMonth: 1 }),
+            primaryDatabase.collection(DATABASE_COLLECTIONS.qardHasans).createIndex({ id: 1 }, { unique: true }),
+            primaryDatabase.collection(DATABASE_COLLECTIONS.qardHasans).createIndex({ borrowerId: 1, status: 1 }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.halalProjects).createIndex({ id: 1 }, { unique: true }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.notifications).createIndex({ id: 1 }, { unique: true }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.notifications).createIndex({ recipientUserId: 1, createdAt: -1 }),
@@ -1008,7 +1008,7 @@ export async function initializeDatabase(options?: {
             primaryDatabase.collection(DATABASE_COLLECTIONS.committeeTerms).createIndex({ status: 1, termNumber: -1 }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.p2pAssignments).createIndex({ id: 1 }, { unique: true }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.p2pAssignments).createIndex({ payerUserId: 1, status: 1 }),
-            primaryDatabase.collection(DATABASE_COLLECTIONS.p2pAssignments).createIndex({ targetLoanId: 1, status: 1 }),
+            primaryDatabase.collection(DATABASE_COLLECTIONS.p2pAssignments).createIndex({ targetQardHasanId: 1, status: 1 }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.monthlyPaymentOrderBatches).createIndex({ id: 1 }, { unique: true }),
             primaryDatabase.collection(DATABASE_COLLECTIONS.monthlyPaymentOrderBatches).createIndex({ month: 1 }, { unique: true }),
           ]);
@@ -1119,8 +1119,8 @@ async function fetchDatabaseStateFromMongo(database: Db): Promise<DatabaseState>
   const [
     users,
     configDoc,
-    contributions,
-    loans,
+    savings,
+    qardHasans,
     halalProjects,
     emailNotifications,
     auditLogs,
@@ -1140,8 +1140,8 @@ async function fetchDatabaseStateFromMongo(database: Db): Promise<DatabaseState>
   ] = await Promise.all([
     database.collection<StoredUser>(DATABASE_COLLECTIONS.users).find({}, { projection: { _id: 0 } }).toArray(),
     database.collection<FundConfig>(DATABASE_COLLECTIONS.fundConfig).findOne({ id: DEFAULT_FUND_CONFIG_ID }, { projection: { _id: 0 } }),
-    database.collection<Contribution>(DATABASE_COLLECTIONS.contributions).find({}, { projection: { _id: 0 } }).sort({ submittedAt: -1 }).toArray(),
-    database.collection<LoanRequest>(DATABASE_COLLECTIONS.loans).find({}, { projection: { _id: 0 } }).sort({ requestedAt: -1 }).toArray(),
+    database.collection<Saving>(DATABASE_COLLECTIONS.savings).find({}, { projection: { _id: 0 } }).sort({ submittedAt: -1 }).toArray(),
+    database.collection<QardHasanRequest>(DATABASE_COLLECTIONS.qardHasans).find({}, { projection: { _id: 0 } }).sort({ requestedAt: -1 }).toArray(),
     database.collection<HalalProject>(DATABASE_COLLECTIONS.halalProjects).find({}, { projection: { _id: 0 } }).toArray(),
     database.collection<EmailNotification>(DATABASE_COLLECTIONS.notifications).find({}, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
     database.collection<AuditLogEntry>(DATABASE_COLLECTIONS.auditLogs).find({}, { projection: { _id: 0 } }).sort({ timestamp: -1 }).toArray(),
@@ -1163,8 +1163,8 @@ async function fetchDatabaseStateFromMongo(database: Db): Promise<DatabaseState>
   return normalizeDatabaseState({
     users,
     fundConfig: configDoc || createEmptyDatabaseState().fundConfig,
-    contributions,
-    loans,
+    savings,
+    qardHasans,
     halalProjects,
     emailNotifications,
     auditLogs,
@@ -1494,8 +1494,8 @@ async function persistDatabaseCollectionsToMongo(
             { upsert: true }
           )
       : Promise.resolve(),
-    syncCollectionById(database, DATABASE_COLLECTIONS.contributions, current.contributions, next.contributions),
-    syncCollectionById(database, DATABASE_COLLECTIONS.loans, current.loans, next.loans),
+    syncCollectionById(database, DATABASE_COLLECTIONS.savings, current.savings, next.savings),
+    syncCollectionById(database, DATABASE_COLLECTIONS.qardHasans, current.qardHasans, next.qardHasans),
     syncCollectionById(database, DATABASE_COLLECTIONS.halalProjects, current.halalProjects, next.halalProjects),
     syncCollectionById(
       database,

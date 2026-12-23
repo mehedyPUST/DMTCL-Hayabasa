@@ -5,26 +5,26 @@ import {
   buildMemberPublicProfile,
   buildMemberSummaries,
   buildMonthlySheetData,
-  evaluateLoanEligibility,
+  evaluateQardHasanEligibility,
 } from '../src/server/cooperativeService.ts';
 import type { DatabaseState } from '../src/server/database.ts';
 import { createEmptyDatabaseState, normalizeDatabaseState } from '../src/server/database.ts';
 import { sanitizeUser } from '../src/server/auth.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 import { buildMonthlyFundSummaryData } from '../src/server/monthlyReportService.ts';
-import type { Contribution, EligibilityCheck, LoanRequest } from '../src/types/cooperative.ts';
+import type { Saving, EligibilityCheck, QardHasanRequest } from '../src/types/cooperative.ts';
 import {
   computeEffectiveMemberStartMonth,
   DEFAULT_PROJECT_START_DATE,
-  isContributionOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   isValidIsoDateYmd,
   resolveProjectStartDate,
   resolveProjectStartMonth,
 } from '../src/utils/projectDates.ts';
 
 const MOCK_ELIGIBILITY: EligibilityCheck = {
-  noActiveLoan: true,
+  noActiveQardHasan: true,
   noOverdueInstallments: true,
   beforeMaturityDate: true,
   eligible: true,
@@ -37,9 +37,9 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
     ...base.fundConfig,
     projectStartDate,
     maturityDate: '2036-12-31',
-    monthlyContributionAmount: 5000,
-    maxLoanAmount: 50000,
-    loanSavingsCapPct: 75,
+    monthlySavingAmount: 5000,
+    maxQardHasanAmount: 50000,
+    qardHasanSavingsCapPct: 75,
   };
 
   base.users = [
@@ -75,12 +75,12 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
     },
   ];
 
-  const encContrib = encryptSensitiveObject({
+  const encSaving = encryptSensitiveObject({
     senderAccount: '01700000001',
     referenceId: 'TXN-001',
   });
 
-  const contributions: Contribution[] = [
+  const savings: Saving[] = [
     {
       id: 'c-jan-1',
       userId: 'mem-1',
@@ -91,7 +91,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: '***101',
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: '2026-01-05T10:00:00.000Z',
       entryHash: 'h1',
@@ -106,7 +106,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: '***102',
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: '2026-02-05T10:00:00.000Z',
       entryHash: 'h2',
@@ -121,7 +121,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: '***103',
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: '2026-03-05T10:00:00.000Z',
       entryHash: 'h3',
@@ -136,7 +136,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       channel: 'mfs',
       providerName: 'bKash',
       maskedReference: '***104',
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: '2026-04-05T10:00:00.000Z',
       entryHash: 'h4',
@@ -151,21 +151,21 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       channel: 'bank',
       providerName: 'Islami Bank',
       maskedReference: '***203',
-      encryptedDetails: encContrib,
+      encryptedDetails: encSaving,
       status: 'approved',
       submittedAt: '2026-03-08T10:00:00.000Z',
       entryHash: 'h5',
     },
   ];
 
-  const encLoan = encryptSensitiveObject({
+  const encQardHasan = encryptSensitiveObject({
     emergencyContext: 'Household support',
     disbursementAccount: '01700000002',
     channel: 'mfs',
     provider: 'bKash',
   });
 
-  const loans: LoanRequest[] = [
+  const qardHasans: QardHasanRequest[] = [
     {
       id: 'QH-FEB',
       borrowerId: 'mem-2',
@@ -175,7 +175,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       purpose: 'Pre-start emergency loan',
       installmentMonths: 2,
       monthlyInstallment: 2000,
-      encryptedSensitiveNotes: encLoan,
+      encryptedSensitiveNotes: encQardHasan,
       eligibilitySnapshot: MOCK_ELIGIBILITY,
       status: 'repaid',
       votes: [],
@@ -214,7 +214,7 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
       purpose: 'Post-start loan',
       installmentMonths: 3,
       monthlyInstallment: 2000,
-      encryptedSensitiveNotes: encLoan,
+      encryptedSensitiveNotes: encQardHasan,
       eligibilitySnapshot: MOCK_ELIGIBILITY,
       status: 'active',
       votes: [],
@@ -252,8 +252,8 @@ function buildFixtureState(projectStartDate: string): DatabaseState {
     },
   ];
 
-  base.contributions = contributions;
-  base.loans = loans;
+  base.savings = savings;
+  base.qardHasans = qardHasans;
   return base;
 }
 
@@ -272,19 +272,19 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     expect(computeEffectiveMemberStartMonth('2026-05-10T00:00:00Z', '2026-03')).toBe('2026-03');
 
     expect(
-      isContributionOnOrAfterProjectStart(
+      isSavingOnOrAfterProjectStart(
         { billingMonth: '2026-02', submittedAt: '2026-02-05T00:00:00Z' },
         '2026-03-01'
       )
     ).toBe(false);
     expect(
-      isContributionOnOrAfterProjectStart(
+      isSavingOnOrAfterProjectStart(
         { billingMonth: '2026-03', submittedAt: '2026-03-01T00:00:00Z' },
         '2026-03-01'
       )
     ).toBe(true);
     expect(
-      isLoanOnOrAfterProjectStart(
+      isQardHasanOnOrAfterProjectStart(
         { disbursedAt: '2026-02-15T10:00:00.000Z', requestedAt: '2026-02-12T10:00:00.000Z' },
         '2026-03-01'
       )
@@ -298,15 +298,15 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     const janState = buildFixtureState('2026-01-01');
     const janOverview = buildDashboardOverview(janState, sanitizeUser(janState.users[1]), refDate);
 
-    expect(janOverview.treasury.totalContributionsPool).toBe(25000);
-    expect(janOverview.treasury.totalLoansDisbursed).toBe(10000);
+    expect(janOverview.treasury.totalSavingsPool).toBe(25000);
+    expect(janOverview.treasury.totalQardHasansDisbursed).toBe(10000);
     expect(janOverview.treasury.totalRepaid).toBe(6000);
     expect(janOverview.treasury.centralBalance).toBe(21000); // 25000 - 10000 + 6000
-    expect(janOverview.personal.totalContributed).toBe(20000);
-    expect(janOverview.personal.dueContributionMonths).toBe(0);
+    expect(janOverview.personal.totalSaved).toBe(20000);
+    expect(janOverview.personal.dueSavingMonths).toBe(0);
     // mem-1: Jan..Apr = 4 months all paid -> 100% consistency
     const janTariqBoard = janOverview.leaderboard.find((e) => e.userId === 'mem-1');
-    expect(janTariqBoard?.totalContributed).toBe(20000);
+    expect(janTariqBoard?.totalSaved).toBe(20000);
     expect(janTariqBoard?.consistencyScore).toBe(100);
     expect(janTariqBoard?.currentStreakMonths).toBe(4);
     // Expected due pool: both mem-1 and mem-2 start at projectStartDate (Jan..Apr = 2 * 4 * 5000 = 40000)
@@ -317,14 +317,14 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     const marState = buildFixtureState('2026-03-01');
     const marOverview = buildDashboardOverview(marState, sanitizeUser(marState.users[1]), refDate);
 
-    expect(marOverview.treasury.totalContributionsPool).toBe(15000); // c-mar-1, c-apr-1, c-mar-2
-    expect(marOverview.treasury.totalLoansDisbursed).toBe(6000); // only QH-APR
+    expect(marOverview.treasury.totalSavingsPool).toBe(15000); // c-mar-1, c-apr-1, c-mar-2
+    expect(marOverview.treasury.totalQardHasansDisbursed).toBe(6000); // only QH-APR
     expect(marOverview.treasury.totalRepaid).toBe(2000); // only QH-APR inst 1
     expect(marOverview.treasury.centralBalance).toBe(11000); // 15000 - 6000 + 2000
-    expect(marOverview.personal.totalContributed).toBe(10000); // Mar + Apr only
+    expect(marOverview.personal.totalSaved).toBe(10000); // Mar + Apr only
     // mem-1 effective start becomes 2026-03 -> Mar..Apr = 2 months paid -> consistency 100%, streak 2
     const marTariqBoard = marOverview.leaderboard.find((e) => e.userId === 'mem-1');
-    expect(marTariqBoard?.totalContributed).toBe(10000);
+    expect(marTariqBoard?.totalSaved).toBe(10000);
     expect(marTariqBoard?.consistencyScore).toBe(100);
     expect(marTariqBoard?.currentStreakMonths).toBe(2);
     // mem-2 joined 2026-02, clamped to 2026-03 -> Mar..Apr = 2 months expected, 1 month paid -> 50% consistency
@@ -341,12 +341,12 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     const futureState = buildFixtureState('2027-01-01');
     const overview = buildDashboardOverview(futureState, sanitizeUser(futureState.users[2]), refDate);
 
-    expect(overview.treasury.totalContributionsPool).toBe(0);
+    expect(overview.treasury.totalSavingsPool).toBe(0);
     expect(overview.treasury.centralBalance).toBe(0);
     expect(overview.treasury.thisMonthDueTarget).toBe(0);
     expect(overview.treasury.thisMonthDueRemaining).toBe(0);
-    expect(overview.personal.dueContributionMonths).toBe(0);
-    expect(overview.personal.dueContributionAmount).toBe(0);
+    expect(overview.personal.dueSavingMonths).toBe(0);
+    expect(overview.personal.dueSavingAmount).toBe(0);
     expect(overview.monthlySeries).toHaveLength(0);
   });
 
@@ -355,19 +355,19 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
     const marState = buildFixtureState('2026-03-01');
 
     // Eligibility for mem-2: savings from Mar = 5000 -> 75% cap = 3750, and repaid prior loans do not restrict eligibility
-    const eligMar = evaluateLoanEligibility(marState, 'mem-2', refDate);
+    const eligMar = evaluateQardHasanEligibility(marState, 'mem-2', refDate);
     expect(eligMar.eligible).toBe(true);
-    expect(eligMar.noActiveLoan).toBe(true);
+    expect(eligMar.noActiveQardHasan).toBe(true);
     expect(eligMar.memberTotalSavings).toBe(5000);
-    expect(eligMar.effectiveMaxLoanAmount).toBe(3750);
+    expect(eligMar.effectiveMaxQardHasanAmount).toBe(3750);
 
     // Summaries & Public Profiles
     const summaries = buildMemberSummaries(marState);
     const tariqSummary = summaries.find((m) => m.id === 'mem-1');
     const sadiaSummary = summaries.find((m) => m.id === 'mem-2');
-    expect(tariqSummary?.totalContributed).toBe(10000);
-    expect(sadiaSummary?.totalContributed).toBe(5000);
-    expect(sadiaSummary?.hasActiveLoan).toBe(false);
+    expect(tariqSummary?.totalSaved).toBe(10000);
+    expect(sadiaSummary?.totalSaved).toBe(5000);
+    expect(sadiaSummary?.hasActiveQardHasan).toBe(false);
 
     const tariqProfile = buildMemberPublicProfile(
       marState,
@@ -375,7 +375,7 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
       sanitizeUser(marState.users[0]),
       refDate
     );
-    expect(tariqProfile?.fundSummary.totalContributed).toBe(10000);
+    expect(tariqProfile?.fundSummary.totalSaved).toBe(10000);
     expect(tariqProfile?.fundSummary.consistencyScore).toBe(100);
     expect(tariqProfile?.fundSummary.currentStreakMonths).toBe(2);
 
@@ -388,17 +388,17 @@ describe('Project starting date helper & cooperative calculation anchoring', () 
 
     const pdfFeb = buildMonthlyFundSummaryData(marState, '2026-02');
     expect(pdfFeb.projectStartDate).toBe('2026-03-01');
-    expect(pdfFeb.monthContributionsCollected).toBe(0);
-    expect(pdfFeb.monthContributionsTarget).toBe(0);
+    expect(pdfFeb.monthSavingsCollected).toBe(0);
+    expect(pdfFeb.monthSavingsTarget).toBe(0);
 
     // Google Sheets Blueprint
     const tabs = buildGoogleSheetsBlueprint(marState, '2026-04');
     const summaryTab = tabs.find((t) => t.sheetName === 'Fund_Summary');
-    const contribTab = tabs.find((t) => t.sheetName === 'Contributions');
-    const loansTab = tabs.find((t) => t.sheetName === 'Loans');
+    const savingTab = tabs.find((t) => t.sheetName === 'Savings');
+    const qardHasansTab = tabs.find((t) => t.sheetName === 'QardHasans');
     expect(summaryTab?.rows.some((r) => r[0] === 'Project Start Date' && r[1] === '2026-03-01')).toBe(true);
-    expect(contribTab?.rows.length).toBe(4); // header + 3 post-March contributions
-    expect(loansTab?.rows.length).toBe(2); // header + 1 post-March loan
+    expect(savingTab?.rows.length).toBe(4); // header + 3 post-March contributions
+    expect(qardHasansTab?.rows.length).toBe(2); // header + 1 post-March loan
 
     // Vault normalization ensures invalid/missing projectStartDate falls back to DEFAULT_PROJECT_START_DATE
     const badState = buildFixtureState('2026-02-31');

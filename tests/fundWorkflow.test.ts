@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseState } from '../src/server/database.ts';
-import type { FundConfig, LoanRequest, LoanSensitiveDetails, PreApprovedPhoneRecord } from '../src/types/cooperative.ts';
+import type { FundConfig, QardHasanRequest, QardHasanSensitiveDetails, PreApprovedPhoneRecord } from '../src/types/cooperative.ts';
 import { decryptSensitiveObject, encryptSensitiveObject } from '../src/server/crypto.ts';
 import { buildDashboardOverview } from '../src/server/cooperativeService.ts';
 import {
@@ -20,10 +20,10 @@ function buildFundConfig(): FundConfig {
     fundName: 'Amanah Cooperative Society',
     currency: 'BDT',
     projectStartDate: '2026-01-01',
-    monthlyContributionAmount: 5000,
+    monthlySavingAmount: 5000,
     monthlyDueDay: 10,
-    maxLoanAmount: 50000,
-    loanSavingsCapPct: 75,
+    maxQardHasanAmount: 50000,
+    qardHasanSavingsCapPct: 75,
     maxInstallmentMonths: 12,
     voteThresholdNumerator: 2,
     voteThresholdDenominator: 3,
@@ -114,7 +114,7 @@ function makeWorkflowVaultState(): DatabaseState {
       },
     ],
     preApprovedPhones: [] as PreApprovedPhoneRecord[],
-    contributions: [
+    savings: [
       {
         id: 'c-seed-1',
         userId: 'u-accounts',
@@ -135,9 +135,9 @@ function makeWorkflowVaultState(): DatabaseState {
         entryHash: 'h-seed-1',
       },
     ],
-    loans: [
+    qardHasans: [
       {
-        id: 'loan-p2p-target',
+        id: 'qard-hasan-p2p-target',
         applicationId: 'APP-QH-P2P-1',
         borrowerId: 'u-borrower-p2p',
         borrowerName: 'Amina Borrower',
@@ -168,9 +168,9 @@ function makeWorkflowVaultState(): DatabaseState {
           decidedAt: '2026-04-02T01:00:00.000Z',
           action: 'approve_allocate',
           settlementChannel: 'p2p',
-          fundingSource: 'monthly_contributions',
+          fundingSource: 'monthly_savings',
           fundingBreakdown: {
-            fromMonthlyContributions: 10000,
+            fromMonthlySavings: 10000,
             fromInstallmentRefunds: 0,
             fromCentralOwnFund: 0,
           },
@@ -196,17 +196,17 @@ function makeWorkflowVaultState(): DatabaseState {
         totalRepaid: 0,
         remainingBalance: 10000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
           eligible: true,
           reasons: [],
         },
-        entryHash: 'h-loan-p2p',
+        entryHash: 'h-qard-hasan-p2p',
       },
       {
-        id: 'loan-active-payer',
+        id: 'qard-hasan-active-payer',
         applicationId: 'APP-QH-ACT-1',
         borrowerId: 'u-sender',
         borrowerName: 'Bilal Payer',
@@ -234,9 +234,9 @@ function makeWorkflowVaultState(): DatabaseState {
           decidedAt: '2026-03-02T00:00:00.000Z',
           action: 'approve_allocate',
           settlementChannel: 'central_account',
-          fundingSource: 'monthly_contributions',
+          fundingSource: 'monthly_savings',
           fundingBreakdown: {
-            fromMonthlyContributions: 6000,
+            fromMonthlySavings: 6000,
             fromInstallmentRefunds: 0,
             fromCentralOwnFund: 0,
           },
@@ -254,17 +254,17 @@ function makeWorkflowVaultState(): DatabaseState {
         totalRepaid: 0,
         remainingBalance: 6000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
           eligible: true,
           reasons: [],
         },
-        entryHash: 'h-loan-active',
+        entryHash: 'h-qard-hasan-active',
       },
       {
-        id: 'loan-low-priority',
+        id: 'qard-hasan-low-priority',
         applicationId: 'APP-QH-LOW-1',
         borrowerId: 'u-normal-borrower',
         borrowerName: 'Zayd Applicant',
@@ -298,14 +298,14 @@ function makeWorkflowVaultState(): DatabaseState {
         totalRepaid: 0,
         remainingBalance: 25000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
           eligible: true,
           reasons: [],
         },
-        entryHash: 'h-loan-low',
+        entryHash: 'h-qard-hasan-low',
       },
     ],
     halalProjects: [],
@@ -418,10 +418,10 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
 
   it('tracks separated monthly savings, installment refunds, central cash, and P2P settled pools accurately', () => {
     const breakdownCheck = normalizeFundingBreakdown({
-      loanAmount: 10000,
+      qardHasanAmount: 10000,
       requestedSource: 'mixed',
       requestedBreakdown: {
-        fromMonthlyContributions: 4000,
+        fromMonthlySavings: 4000,
         fromInstallmentRefunds: 3500,
         fromCentralOwnFund: 2500,
       },
@@ -432,10 +432,10 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     }
 
     const badBreakdown = normalizeFundingBreakdown({
-      loanAmount: 10000,
+      qardHasanAmount: 10000,
       requestedSource: 'mixed',
       requestedBreakdown: {
-        fromMonthlyContributions: 5000,
+        fromMonthlySavings: 5000,
         fromInstallmentRefunds: 1000,
         fromCentralOwnFund: 1000,
       },
@@ -444,19 +444,19 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
 
     // Seed an active loan funded 4000 from monthly savings + 2000 from installment refunds via central
     // and one P2P approved contribution + one P2P installment paid
-    const loan = mockState.loans[1];
-    loan.accountsDecision!.fundingSource = 'mixed';
-    loan.accountsDecision!.fundingBreakdown = {
-      fromMonthlyContributions: 4000,
+    const qardHasan = mockState.qardHasans[1];
+    qardHasan.accountsDecision!.fundingSource = 'mixed';
+    qardHasan.accountsDecision!.fundingBreakdown = {
+      fromMonthlySavings: 4000,
       fromInstallmentRefunds: 2000,
       fromCentralOwnFund: 0,
     };
-    loan.installments[0].status = 'paid';
-    loan.installments[0].paidAmount = 6000;
-    loan.installments[0].settlementChannel = 'p2p';
-    loan.totalRepaid = 6000;
+    qardHasan.installments[0].status = 'paid';
+    qardHasan.installments[0].paidAmount = 6000;
+    qardHasan.installments[0].settlementChannel = 'p2p';
+    qardHasan.totalRepaid = 6000;
 
-    mockState.contributions.push({
+    mockState.savings.push({
       id: 'c-p2p-ack',
       userId: 'u-normal-borrower',
       memberName: 'Zayd Applicant',
@@ -475,9 +475,9 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     });
 
     const pools = computeSeparatedFundPools(mockState);
-    expect(pools.monthlyContributionsInflow).toBe(23000);
-    expect(pools.monthlyContributionsDisbursed).toBe(4000);
-    expect(pools.monthlyContributionsAvailable).toBe(19000);
+    expect(pools.monthlySavingsInflow).toBe(23000);
+    expect(pools.monthlySavingsDisbursed).toBe(4000);
+    expect(pools.monthlySavingsAvailable).toBe(19000);
     expect(pools.installmentRefundsInflow).toBe(6000);
     expect(pools.installmentRefundsDisbursed).toBe(2000);
     expect(pools.installmentRefundsAvailable).toBe(4000);
@@ -497,12 +497,12 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(plan.shortfallAmount).toBe(15000);
     expect(plan.priorityQueue).toBeDefined();
     expect(plan.priorityQueue?.[0]).toMatchObject({
-      loanId: 'loan-p2p-target',
+      qardHasanId: 'qard-hasan-p2p-target',
       urgencyLevel: 'emergency',
       recommendedAction: 'allocate_this_month',
     });
     expect(plan.priorityQueue?.[1]).toMatchObject({
-      loanId: 'loan-low-priority',
+      qardHasanId: 'qard-hasan-low-priority',
       urgencyLevel: 'normal',
       recommendedAction: 'defer_next_month',
     });
@@ -516,7 +516,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     const { monthKey } = getDhakaCurrentYearMonth();
 
     // 1. Bilal submits a P2P contribution to Amina's P2P target loan
-    const submitRes = await fetch(`${baseUrl}/api/contributions`, {
+    const submitRes = await fetch(`${baseUrl}/api/savings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -530,25 +530,25 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         senderAccount: '01799001122',
         referenceId: 'TRX-P2P-7788',
         settlementChannel: 'p2p',
-        p2pTargetLoanId: 'loan-p2p-target',
+        p2pTargetQardHasanId: 'qard-hasan-p2p-target',
       }),
     });
     expect(submitRes.status).toBe(201);
-    const createdContrib = (await submitRes.json()).contribution;
-    expect(createdContrib.status).toBe('awaiting_recipient_ack');
-    expect(createdContrib.p2pRecipientUserId).toBe('u-borrower-p2p');
+    const createdSaving = (await submitRes.json()).saving;
+    expect(createdSaving.status).toBe('awaiting_recipient_ack');
+    expect(createdSaving.p2pRecipientUserId).toBe('u-borrower-p2p');
 
     // Before acknowledgement, totals MUST NOT include the 5000 P2P transfer
     const beforeOverview = buildDashboardOverview(mockState, {
       ...mockState.users[0],
       roles: ['admin', 'member'],
     });
-    expect(beforeOverview.treasury.totalContributionsPool).toBe(20000);
+    expect(beforeOverview.treasury.totalSavingsPool).toBe(20000);
     expect(beforeOverview.treasury.fundSources?.p2pPendingAckCount).toBe(1);
     expect(beforeOverview.treasury.fundSources?.p2pPendingAckAmount).toBe(5000);
 
     // 2. Accounts Committee / Admin cannot central-review a P2P item (409)
-    const centralTry = await fetch(`${baseUrl}/api/contributions/${createdContrib.id}/review`, {
+    const centralTry = await fetch(`${baseUrl}/api/savings/${createdSaving.id}/review`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -559,7 +559,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(centralTry.status).toBe(409);
 
     // 3. Wrong user (sender or accounts member) cannot P2P-acknowledge on behalf of recipient (403)
-    const wrongAck = await fetch(`${baseUrl}/api/contributions/${createdContrib.id}/p2p-acknowledge`, {
+    const wrongAck = await fetch(`${baseUrl}/api/savings/${createdSaving.id}/p2p-acknowledge`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -570,7 +570,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(wrongAck.status).toBe(403);
 
     // 4. Designated recipient (Amina) acknowledges receipt -> status becomes approved, P2P totals & loan p2pFundedAmount update
-    const ackRes = await fetch(`${baseUrl}/api/contributions/${createdContrib.id}/p2p-acknowledge`, {
+    const ackRes = await fetch(`${baseUrl}/api/savings/${createdSaving.id}/p2p-acknowledge`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -580,18 +580,18 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     });
     expect(ackRes.status).toBe(200);
     const ackData = await ackRes.json();
-    expect(ackData.contribution.status).toBe('approved');
+    expect(ackData.saving.status).toBe('approved');
 
     const afterOverview = buildDashboardOverview(mockState, {
       ...mockState.users[0],
       roles: ['admin', 'member'],
     });
-    expect(afterOverview.treasury.totalContributionsPool).toBe(25000);
+    expect(afterOverview.treasury.totalSavingsPool).toBe(25000);
     expect(afterOverview.treasury.fundSources?.p2pDirectSettledTotal).toBe(5000);
-    expect(mockState.loans[0].p2pFundedAmount).toBe(5000);
+    expect(mockState.qardHasans[0].p2pFundedAmount).toBe(5000);
 
     // 5. Same P2P acknowledgment flow for kisti installment repayment + dispute path check
-    const kistiRes = await fetch(`${baseUrl}/api/loans/loan-active-payer/installments/1/submit`, {
+    const kistiRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-active-payer/installments/1/submit`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -604,16 +604,16 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         senderAccount: '01799001122',
         referenceId: 'KISTI-P2P-1',
         settlementChannel: 'p2p',
-        p2pTargetLoanId: 'loan-p2p-target',
+        p2pTargetQardHasanId: 'qard-hasan-p2p-target',
       }),
     });
     expect(kistiRes.status).toBe(200);
-    const instAfterSubmit = mockState.loans[1].installments[0];
+    const instAfterSubmit = mockState.qardHasans[1].installments[0];
     expect(instAfterSubmit.status).toBe('awaiting_recipient_ack');
 
     // Central verification blocked on P2P installment (409)
     const centralInstTry = await fetch(
-      `${baseUrl}/api/loans/loan-active-payer/installments/1/verify`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-active-payer/installments/1/verify`,
       {
         method: 'PATCH',
         headers: {
@@ -627,7 +627,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
 
     // Recipient Amina disputes kisti -> resets to scheduled with correction note, excluded from repaid
     const disputeInst = await fetch(
-      `${baseUrl}/api/loans/loan-active-payer/installments/1/p2p-acknowledge`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-active-payer/installments/1/p2p-acknowledge`,
       {
         method: 'POST',
         headers: {
@@ -638,12 +638,12 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
       }
     );
     expect(disputeInst.status).toBe(200);
-    expect(['scheduled', 'overdue']).toContain(mockState.loans[1].installments[0].status);
-    expect(mockState.loans[1].installments[0].rejectionNote).toBe('TrxID not received');
-    expect(mockState.loans[1].totalRepaid).toBe(0);
+    expect(['scheduled', 'overdue']).toContain(mockState.qardHasans[1].installments[0].status);
+    expect(mockState.qardHasans[1].installments[0].rejectionNote).toBe('TrxID not received');
+    expect(mockState.qardHasans[1].totalRepaid).toBe(0);
 
     // Non-Accounts Admin is blocked from central accounts priority deferral when Accounts Committee is seated (403)
-    const nonAccountsDefer = await fetch(`${baseUrl}/api/loans/accounts-priority-defer`, {
+    const nonAccountsDefer = await fetch(`${baseUrl}/api/qard-hasan/accounts-priority-defer`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -654,7 +654,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(nonAccountsDefer.status).toBe(403);
 
     // Seated Accounts Committee runs priority deferral -> low-priority loan deferred to next month
-    const accountsDefer = await fetch(`${baseUrl}/api/loans/accounts-priority-defer`, {
+    const accountsDefer = await fetch(`${baseUrl}/api/qard-hasan/accounts-priority-defer`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -664,9 +664,9 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     });
     expect(accountsDefer.status).toBe(200);
     const deferBody = await accountsDefer.json();
-    expect(deferBody.deferredLoans.map((l: LoanRequest) => l.id)).toEqual(['loan-low-priority']);
-    expect(mockState.loans[2].status).toBe('deferred_next_month');
-    expect(mockState.loans[0].status).toBe('approved_pending_disbursement');
+    expect(deferBody.deferredQardHasans.map((l: QardHasanRequest) => l.id)).toEqual(['qard-hasan-low-priority']);
+    expect(mockState.qardHasans[2].status).toBe('deferred_next_month');
+    expect(mockState.qardHasans[0].status).toBe('approved_pending_disbursement');
   });
 
   it('routes central deposit & installment approvals to the 1-person SMS Receiver and queues Qard Hasan apps in Shura Desk', async () => {
@@ -707,7 +707,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     activeTerm.smsReceiverMemberId = 'u-normal-borrower';
 
     // 1. Bilal submits a central account contribution
-    const contribRes = await fetch(`${baseUrl}/api/contributions`, {
+    const savingRes = await fetch(`${baseUrl}/api/savings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -723,12 +723,12 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         settlementChannel: 'central_account',
       }),
     });
-    expect(contribRes.status).toBe(201);
-    const centralContrib = (await contribRes.json()).contribution;
+    expect(savingRes.status).toBe(201);
+    const centralSaving = (await savingRes.json()).saving;
 
     // Accounts Committee, Admin, and non-SMS Bank Holder are blocked (403)
     for (const token of [accountsToken, adminToken, otherHolderToken]) {
-      const blocked = await fetch(`${baseUrl}/api/contributions/${centralContrib.id}/review`, {
+      const blocked = await fetch(`${baseUrl}/api/savings/${centralSaving.id}/review`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': token },
         body: JSON.stringify({ decision: 'approved' }),
@@ -737,16 +737,16 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     }
 
     // Designated 1-person SMS Receiver approves the central deposit (200)
-    const approvedContrib = await fetch(`${baseUrl}/api/contributions/${centralContrib.id}/review`, {
+    const approvedSaving = await fetch(`${baseUrl}/api/savings/${centralSaving.id}/review`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': receiverToken },
       body: JSON.stringify({ decision: 'approved' }),
     });
-    expect(approvedContrib.status).toBe(200);
-    expect((await approvedContrib.json()).contribution.status).toBe('approved');
+    expect(approvedSaving.status).toBe(200);
+    expect((await approvedSaving.json()).saving.status).toBe('approved');
 
     // 2. Bilal submits a central installment repayment -> only SMS Receiver can verify
-    const instSubmit = await fetch(`${baseUrl}/api/loans/loan-active-payer/installments/1/submit`, {
+    const instSubmit = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-active-payer/installments/1/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': otherHolderToken },
       body: JSON.stringify({
@@ -760,7 +760,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(instSubmit.status).toBe(200);
 
     const blockedInstVerify = await fetch(
-      `${baseUrl}/api/loans/loan-active-payer/installments/1/verify`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-active-payer/installments/1/verify`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
@@ -770,7 +770,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(blockedInstVerify.status).toBe(403);
 
     const approvedInstVerify = await fetch(
-      `${baseUrl}/api/loans/loan-active-payer/installments/1/verify`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-active-payer/installments/1/verify`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': receiverToken },
@@ -780,7 +780,7 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(approvedInstVerify.status).toBe(200);
 
     // 2b. Special rule: Designated SMS Receiver CAN approve their own Central Account deposit
-    const selfContribRes = await fetch(`${baseUrl}/api/contributions`, {
+    const selfSavingRes = await fetch(`${baseUrl}/api/savings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -796,25 +796,25 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         settlementChannel: 'central_account',
       }),
     });
-    expect(selfContribRes.status).toBe(201);
-    const selfContrib = (await selfContribRes.json()).contribution;
+    expect(selfSavingRes.status).toBe(201);
+    const selfSaving = (await selfSavingRes.json()).saving;
 
-    const selfApproveRes = await fetch(`${baseUrl}/api/contributions/${selfContrib.id}/review`, {
+    const selfApproveRes = await fetch(`${baseUrl}/api/savings/${selfSaving.id}/review`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': receiverToken },
       body: JSON.stringify({ decision: 'approved' }),
     });
     expect(selfApproveRes.status).toBe(200);
     const selfApprovedBody = await selfApproveRes.json();
-    expect(selfApprovedBody.contribution.status).toBe('approved');
-    expect(selfApprovedBody.contribution.reviewNote).toContain('Self-confirmed');
+    expect(selfApprovedBody.saving.status).toBe('approved');
+    expect(selfApprovedBody.saving.reviewNote).toContain('Self-confirmed');
     const selfAuditEntry = mockState.auditLogs.find(
-      (a) => a.action === 'CONTRIBUTION_APPROVED' && a.resourceId === selfContrib.id
+      (a) => a.action === 'SAVING_APPROVED' && a.resourceId === selfSaving.id
     );
     expect(selfAuditEntry).toBeDefined();
 
     // 3. Submit a fresh Qard Hasan application -> enters pending_shura_review, increments treasury.pendingShuraReviewCount, and Shura can sign
-    mockState.contributions.push({
+    mockState.savings.push({
       id: 'c-amina-savings',
       userId: 'u-borrower-p2p',
       memberName: 'Amina Borrower',
@@ -831,9 +831,9 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
       entryHash: 'h-amna-1',
     });
     // Mark Amina's earlier target loan repaid so she is eligible to submit a fresh Qard Hasan application
-    mockState.loans[0].status = 'repaid';
+    mockState.qardHasans[0].status = 'repaid';
 
-    const loanApplyRes = await fetch(`${baseUrl}/api/loans`, {
+    const qardHasanApplyRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
       body: JSON.stringify({
@@ -850,12 +850,12 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
         authSecret: 'Password123!',
       }),
     });
-    expect(loanApplyRes.status).toBe(201);
-    const submittedLoan = (await loanApplyRes.json()).loan as LoanRequest;
-    expect(submittedLoan.status).toBe('pending_shura_review');
-    const savedLoanRecord = mockState.loans.find((l) => l.id === submittedLoan.id)!;
-    const savedBankDetails = decryptSensitiveObject<LoanSensitiveDetails>(
-      savedLoanRecord.encryptedSensitiveNotes
+    expect(qardHasanApplyRes.status).toBe(201);
+    const submittedQardHasan = (await qardHasanApplyRes.json()).qardHasan as QardHasanRequest;
+    expect(submittedQardHasan.status).toBe('pending_shura_review');
+    const savedQardHasanRecord = mockState.qardHasans.find((l) => l.id === submittedQardHasan.id)!;
+    const savedBankDetails = decryptSensitiveObject<QardHasanSensitiveDetails>(
+      savedQardHasanRecord.encryptedSensitiveNotes
     );
     expect(savedBankDetails.channel).toBe('bank');
     expect(savedBankDetails.provider).toBe('Dutch-Bangla Bank PLC');
@@ -863,28 +863,28 @@ describe('Dual-channel P2P / Central accounting, separated fund pools & priority
     expect(savedBankDetails.bankBranch).toBe('Motijheel Branch, Dhaka');
     expect(savedBankDetails.bankAccountName).toBe('Amina Borrower');
 
-    const overviewAfterLoan = buildDashboardOverview(mockState, {
+    const overviewAfterQardHasan = buildDashboardOverview(mockState, {
       ...mockState.users[1],
       roles: ['member'],
     });
-    expect(overviewAfterLoan.treasury.pendingShuraReviewCount).toBe(1);
+    expect(overviewAfterQardHasan.treasury.pendingShuraReviewCount).toBe(1);
 
     // Shura member can see it in GET /api/loans and sign it
-    const loansListRes = await fetch(`${baseUrl}/api/loans`, {
+    const qardHasansListRes = await fetch(`${baseUrl}/api/qard-hasan`, {
       headers: { 'x-amanah-session': accountsToken },
     });
-    expect(loansListRes.status).toBe(200);
-    const listedLoans = (await loansListRes.json()).loans as LoanRequest[];
-    expect(listedLoans.some((l) => l.id === submittedLoan.id && l.status === 'pending_shura_review')).toBe(
+    expect(qardHasansListRes.status).toBe(200);
+    const listedQardHasans = (await qardHasansListRes.json()).qardHasans as QardHasanRequest[];
+    expect(listedQardHasans.some((l) => l.id === submittedQardHasan.id && l.status === 'pending_shura_review')).toBe(
       true
     );
 
-    const shuraSignRes = await fetch(`${baseUrl}/api/loans/${submittedLoan.id}/shura-review`, {
+    const shuraSignRes = await fetch(`${baseUrl}/api/qard-hasan/${submittedQardHasan.id}/shura-review`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
       body: JSON.stringify({ decision: 'approve', reason: 'Verified savings cap' }),
     });
     expect(shuraSignRes.status).toBe(200);
-    expect((await shuraSignRes.json()).loan.shuraReviews).toHaveLength(1);
+    expect((await shuraSignRes.json()).qardHasan.shuraReviews).toHaveLength(1);
   });
 });

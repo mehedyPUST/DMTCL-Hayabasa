@@ -40,8 +40,8 @@ import { MotionCard } from '../layout/MotionCard.tsx';
 
 type AuditCategoryFilter =
   | 'all'
-  | 'loan_changes'
-  | 'contributions'
+  | 'qard_hasan_changes'
+  | 'savings'
   | 'system_settings'
   | 'user_access'
   | 'rejections';
@@ -73,29 +73,29 @@ const REJECTION_ACTIONS = new Set([
   'MEMBER_SIGNUP_REJECTED',
   'MEMBER_REMOVED_BY_ADMIN',
   'MEMBER_SUSPENDED',
-  'LOAN_ADMIN_REJECTED',
-  'LOAN_QUORUM_REJECTED',
-  'CONTRIBUTION_REJECTED',
+  'QARD_HASAN_ADMIN_REJECTED',
+  'QARD_HASAN_QUORUM_REJECTED',
+  'SAVING_REJECTED',
   'REPAYMENT_REJECTED',
 ]);
 
-const LOAN_STATUS_ACTIONS = new Set([
-  'LOAN_REQUEST_CREATED',
-  'LOAN_ADMIN_APPROVED',
-  'LOAN_ADMIN_REJECTED',
-  'LOAN_QUORUM_APPROVED',
-  'LOAN_QUORUM_REJECTED',
-  'LOAN_DISBURSED',
-  'LOAN_REPAID_COMPLETED',
-  'LOAN_VOTE_CAST',
+const QARD_HASAN_STATUS_ACTIONS = new Set([
+  'QARD_HASAN_REQUEST_CREATED',
+  'QARD_HASAN_ADMIN_APPROVED',
+  'QARD_HASAN_ADMIN_REJECTED',
+  'QARD_HASAN_QUORUM_APPROVED',
+  'QARD_HASAN_QUORUM_REJECTED',
+  'QARD_HASAN_DISBURSED',
+  'QARD_HASAN_REPAID_COMPLETED',
+  'QARD_HASAN_VOTE_CAST',
   'HALAL_PROJECT_CREATED',
   'INVESTMENT_VOTE_CAST',
 ]);
 
-const CONTRIBUTION_PAYMENT_ACTIONS = new Set([
-  'CONTRIBUTION_SUBMITTED',
-  'CONTRIBUTION_APPROVED',
-  'CONTRIBUTION_REJECTED',
+const SAVING_PAYMENT_ACTIONS = new Set([
+  'SAVING_SUBMITTED',
+  'SAVING_APPROVED',
+  'SAVING_REJECTED',
   'REPAYMENT_SUBMITTED',
   'REPAYMENT_VERIFIED',
   'REPAYMENT_REJECTED',
@@ -160,9 +160,9 @@ function getAuditVisualMeta(action: string) {
     };
   }
   if (
-    action === 'LOAN_ADMIN_REJECTED' ||
-    action === 'LOAN_QUORUM_REJECTED' ||
-    action === 'CONTRIBUTION_REJECTED' ||
+    action === 'QARD_HASAN_ADMIN_REJECTED' ||
+    action === 'QARD_HASAN_QUORUM_REJECTED' ||
+    action === 'SAVING_REJECTED' ||
     action === 'REPAYMENT_REJECTED'
   ) {
     return {
@@ -172,28 +172,28 @@ function getAuditVisualMeta(action: string) {
       Icon: XCircle,
     };
   }
-  if (action === 'LOAN_REQUEST_CREATED') {
+  if (action === 'QARD_HASAN_REQUEST_CREATED') {
     return {
-      labelKey: 'newLoanRequest' as const,
+      labelKey: 'newQardHasanRequest' as const,
       tone: 'text-amber-700 dark:text-amber-400',
       iconBg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60',
       Icon: HandCoins,
     };
   }
   if (
-    action === 'LOAN_ADMIN_APPROVED' ||
-    action === 'LOAN_QUORUM_APPROVED' ||
-    action === 'LOAN_DISBURSED' ||
-    action === 'LOAN_REPAID_COMPLETED'
+    action === 'QARD_HASAN_ADMIN_APPROVED' ||
+    action === 'QARD_HASAN_QUORUM_APPROVED' ||
+    action === 'QARD_HASAN_DISBURSED' ||
+    action === 'QARD_HASAN_REPAID_COMPLETED'
   ) {
     return {
-      labelKey: 'loanStatusUpdate' as const,
+      labelKey: 'qardHasanStatusUpdate' as const,
       tone: 'text-emerald-700 dark:text-emerald-400',
       iconBg: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60',
       Icon: HandCoins,
     };
   }
-  if (action === 'LOAN_VOTE_CAST' || action === 'INVESTMENT_VOTE_CAST' || action === 'HALAL_PROJECT_CREATED') {
+  if (action === 'QARD_HASAN_VOTE_CAST' || action === 'INVESTMENT_VOTE_CAST' || action === 'HALAL_PROJECT_CREATED') {
     return {
       labelKey: 'anonymizedBallot' as const,
       tone: 'text-amber-700 dark:text-amber-400',
@@ -201,7 +201,7 @@ function getAuditVisualMeta(action: string) {
       Icon: HandCoins,
     };
   }
-  if (action === 'CONTRIBUTION_SUBMITTED' || action === 'REPAYMENT_SUBMITTED') {
+  if (action === 'SAVING_SUBMITTED' || action === 'REPAYMENT_SUBMITTED') {
     return {
       labelKey: 'paymentSubmitted' as const,
       tone: 'text-amber-700 dark:text-amber-400',
@@ -209,9 +209,9 @@ function getAuditVisualMeta(action: string) {
       Icon: CreditCard,
     };
   }
-  if (action === 'CONTRIBUTION_APPROVED' || action === 'REPAYMENT_VERIFIED') {
+  if (action === 'SAVING_APPROVED' || action === 'REPAYMENT_VERIFIED') {
     return {
-      labelKey: 'contributionVerified' as const,
+      labelKey: 'savingVerified' as const,
       tone: 'text-emerald-700 dark:text-emerald-400',
       iconBg: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60',
       Icon: CheckCircle2,
@@ -448,11 +448,11 @@ export function AuditLogView({
 
     const liveEvents = [
       'audit:updated',
-      'loan:created',
-      'loan:reviewed',
-      'loan:voted',
-      'contribution:submitted',
-      'contribution:reviewed',
+      'qardHasan:created',
+      'qardHasan:reviewed',
+      'qardHasan:voted',
+      'saving:submitted',
+      'saving:reviewed',
       'repayment:submitted',
       'repayment:verified',
       'config:updated',
@@ -486,15 +486,15 @@ export function AuditLogView({
   }, [canViewAuditLogs, fetchAuditLogs]);
 
   const metrics = useMemo(() => {
-    const loanStatusEvents = logs.filter((l) => LOAN_STATUS_ACTIONS.has(l.action)).length;
-    const contributionEvents = logs.filter((l) => CONTRIBUTION_PAYMENT_ACTIONS.has(l.action)).length;
+    const qardHasanStatusEvents = logs.filter((l) => QARD_HASAN_STATUS_ACTIONS.has(l.action)).length;
+    const savingEvents = logs.filter((l) => SAVING_PAYMENT_ACTIONS.has(l.action)).length;
     const systemSettingsEvents = logs.filter((l) => SYSTEM_SETTINGS_ACTIONS.has(l.action)).length;
     const userEvents = logs.filter((l) => USER_APPROVAL_ACTIONS.has(l.action)).length;
     const rejectedEvents = logs.filter((l) => REJECTION_ACTIONS.has(l.action)).length;
     return {
       total: logs.length,
-      loanStatusEvents,
-      contributionEvents,
+      qardHasanStatusEvents,
+      savingEvents,
       systemSettingsEvents,
       userEvents,
       rejectedEvents,
@@ -518,10 +518,10 @@ export function AuditLogView({
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return logs.filter((entry) => {
-      if (categoryFilter === 'loan_changes' && !LOAN_STATUS_ACTIONS.has(entry.action)) {
+      if (categoryFilter === 'qard_hasan_changes' && !QARD_HASAN_STATUS_ACTIONS.has(entry.action)) {
         return false;
       }
-      if (categoryFilter === 'contributions' && !CONTRIBUTION_PAYMENT_ACTIONS.has(entry.action)) {
+      if (categoryFilter === 'savings' && !SAVING_PAYMENT_ACTIONS.has(entry.action)) {
         return false;
       }
       if (categoryFilter === 'system_settings' && !SYSTEM_SETTINGS_ACTIONS.has(entry.action)) {
@@ -680,18 +680,18 @@ export function AuditLogView({
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
             <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
-              <span>{t('kpiLoanEvents')}</span>
+              <span>{t('kpiQardHasanEvents')}</span>
               <HandCoins className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
             </div>
             <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {loading && logs.length === 0 ? (
                 <Skeleton width={48} height={28} />
               ) : (
-                metrics.loanStatusEvents
+                metrics.qardHasanStatusEvents
               )}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              {t('kpiLoanDesc')}
+              {t('kpiQardHasanDesc')}
             </div>
           </MotionCard>
 
@@ -701,18 +701,18 @@ export function AuditLogView({
             className="backdrop-blur-xl border ring-1 ring-inset ring-white/70 dark:ring-white/5 rounded-2xl p-3.5 sm:p-4 space-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.42)] hover:shadow-md transition-all duration-200"
           >
             <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
-              <span>{t('kpiContributionEvents')}</span>
+              <span>{t('kpiSavingEvents')}</span>
               <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             </div>
             <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {loading && logs.length === 0 ? (
                 <Skeleton width={48} height={28} />
               ) : (
-                metrics.contributionEvents
+                metrics.savingEvents
               )}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              {t('kpiContributionDesc')}
+              {t('kpiSavingDesc')}
             </div>
           </MotionCard>
 
@@ -922,8 +922,8 @@ export function AuditLogView({
             {(
               [
                 { id: 'all', label: t('tabAll', { count: metrics.total }) },
-                { id: 'loan_changes', label: t('tabLoans', { count: metrics.loanStatusEvents }) },
-                { id: 'contributions', label: t('tabContributions', { count: metrics.contributionEvents }) },
+                { id: 'qard_hasan_changes', label: t('tabQardHasans', { count: metrics.qardHasanStatusEvents }) },
+                { id: 'savings', label: t('tabSavings', { count: metrics.savingEvents }) },
                 { id: 'system_settings', label: t('tabSettings', { count: metrics.systemSettingsEvents }) },
                 { id: 'user_access', label: t('tabMembers', { count: metrics.userEvents }) },
                 { id: 'rejections', label: t('tabRejections', { count: metrics.rejectedEvents }) },

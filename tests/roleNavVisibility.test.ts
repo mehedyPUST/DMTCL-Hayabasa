@@ -38,7 +38,7 @@ import { buildBellAlerts } from '../src/utils/notificationAlerts.ts';
 const ALL_SECTIONS: readonly DashboardSectionId[] = [
   'fund-overview',
   'my-amanah',
-  'monthly-contribution',
+  'monthly-savings',
   'qard-hasan',
   'transaction-history',
   'statistics',
@@ -61,20 +61,20 @@ const ALL_NOTIFICATION_TYPES: readonly NotificationType[] = [
   'signup_pending_admin',
   'signup_activation_issued',
   'signup_approved',
-  'contribution_placed_manager',
-  'contribution_accepted',
-  'contribution_rejected',
-  'loan_vote_requested',
-  'loan_shura_review_requested',
-  'loan_shura_declined',
-  'loan_shura_all_signed',
-  'loan_accounts_handover',
-  'loan_approved_confirmation',
-  'loan_disbursed_active',
-  'loan_rejected_notice',
-  'loan_repayment_notice',
-  'loan_repayment_rejected',
-  'monthly_contribution_reminder',
+  'saving_placed_manager',
+  'saving_accepted',
+  'saving_rejected',
+  'qard_hasan_vote_requested',
+  'qard_hasan_shura_review_requested',
+  'qard_hasan_shura_declined',
+  'qard_hasan_shura_all_signed',
+  'qard_hasan_accounts_handover',
+  'qard_hasan_approved_confirmation',
+  'qard_hasan_disbursed_active',
+  'qard_hasan_rejected_notice',
+  'qard_hasan_repayment_notice',
+  'qard_hasan_repayment_rejected',
+  'monthly_saving_reminder',
   'profit_distribution_notice',
   'meeting_scheduled',
   'decision_vote_requested',
@@ -123,8 +123,8 @@ function createVaultForUser(user: PublicUser): DatabaseState {
       id: 'default-config',
       fundName: 'Amanah',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 50000,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -133,8 +133,8 @@ function createVaultForUser(user: PublicUser): DatabaseState {
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'System',
     },
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -174,14 +174,14 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
           'voting',
           'transaction-history',
         ],
-        expectedDenied: ['my-amanah', 'monthly-contribution', 'qard-hasan'],
+        expectedDenied: ['my-amanah', 'monthly-savings', 'qard-hasan'],
       },
       {
         role: 'shura_member',
         expectedAllowed: [
           'fund-overview',
           'my-amanah',
-          'monthly-contribution',
+          'monthly-savings',
           'qard-hasan',
           'committee-desk',
           'member-registry',
@@ -194,7 +194,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         expectedAllowed: [
           'fund-overview',
           'my-amanah',
-          'monthly-contribution',
+          'monthly-savings',
           'qard-hasan',
           'committee-desk',
           'member-registry',
@@ -207,7 +207,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         expectedAllowed: [
           'fund-overview',
           'my-amanah',
-          'monthly-contribution',
+          'monthly-savings',
           'qard-hasan',
           'committee-desk',
           'voting',
@@ -219,7 +219,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         expectedAllowed: [
           'fund-overview',
           'my-amanah',
-          'monthly-contribution',
+          'monthly-savings',
           'qard-hasan',
           'voting',
         ],
@@ -284,7 +284,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       normalizeRequestedDashboardSection('my-amanah', null, adminAccess)
     ).toMatchObject({ section: 'fund-overview', wasRedirected: true });
     expect(
-      normalizeRequestedDashboardSection('monthly-contribution', null, adminAccess)
+      normalizeRequestedDashboardSection('monthly-savings', null, adminAccess)
     ).toMatchObject({ section: 'fund-overview', wasRedirected: true });
     expect(
       normalizeRequestedDashboardSection('qard-hasan', null, adminAccess)
@@ -298,10 +298,10 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     });
 
     expect(
-      normalizeRequestedDashboardSection('monthly-contribution', null, memberAccess)
+      normalizeRequestedDashboardSection('monthly-savings', null, memberAccess)
     ).toMatchObject({
       section: 'my-amanah',
-      myAmanahTab: 'contributions',
+      myAmanahTab: 'savings',
       wasRedirected: false,
     });
     expect(
@@ -326,13 +326,13 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     );
     expect(shuraTabs).toEqual(['qard-hasan', 'ballots', 'meetings-profiles']);
     expect(
-      canAccessCommitteeDeskTab('contributions', resolveRoleAccessForSessionRole('shura_member'))
+      canAccessCommitteeDeskTab('savings', resolveRoleAccessForSessionRole('shura_member'))
     ).toBe(false);
 
     const bankTabs = getAllowedCommitteeDeskTabs(
       resolveRoleAccessForSessionRole('bank_holder')
     );
-    expect(bankTabs).toEqual(['contributions', 'installments']);
+    expect(bankTabs).toEqual(['savings', 'installments']);
     expect(
       canAccessCommitteeDeskTab('qard-hasan', resolveRoleAccessForSessionRole('bank_holder'))
     ).toBe(false);
@@ -355,7 +355,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     }).map((t) => t.id);
 
     expect(bankOnlyIds).toContain('committee-desk');
-    expect(bankOnlyIds).not.toContain('verify-contributions');
+    expect(bankOnlyIds).not.toContain('verify-savings');
     expect(bankOnlyIds).not.toContain('verify-installments');
     expect(bankOnlyIds).not.toContain('member-registry');
     expect(bankOnlyIds).not.toContain('review-qard-hasan');
@@ -373,7 +373,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     }).map((t) => t.id);
 
     expect(bankSmsIds).toContain('committee-desk');
-    expect(bankSmsIds).toContain('verify-contributions');
+    expect(bankSmsIds).toContain('verify-savings');
     expect(bankSmsIds).toContain('verify-installments');
     expect(bankSmsIds).not.toContain('member-registry');
     expect(bankSmsIds).not.toContain('review-qard-hasan');
@@ -394,14 +394,14 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
     expect(shuraIds).toContain('member-registry');
     expect(shuraIds).toContain('review-qard-hasan');
     expect(shuraIds).toContain('approval-queues');
-    expect(shuraIds).not.toContain('verify-contributions');
+    expect(shuraIds).not.toContain('verify-savings');
     expect(shuraIds).not.toContain('verify-installments');
 
     const resolvedBank = resolveMemberMobileOverviewIcons({
       userIcons: null,
       coopIcons: {
         services: ['member-registry', 'committee-desk', 'approval-queues', 'my-amanah'],
-        more: ['review-qard-hasan', 'verify-contributions', 'site-settings'],
+        more: ['review-qard-hasan', 'verify-savings', 'site-settings'],
       },
       isManager: true,
       isAdmin: false,
@@ -443,8 +443,8 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       overview.personal.isShuraMember = cfg.sessionRole === 'shura_member';
       overview.personal.isBankHolderMember = cfg.sessionRole === 'bank_holder';
       overview.personal.isSmsReceiver = Boolean(cfg.isSmsReceiver);
-      overview.treasury.pendingContributionsCount = 2;
-      overview.treasury.pendingLoansReviewCount = 1;
+      overview.treasury.pendingSavingsCount = 2;
+      overview.treasury.pendingQardHasansReviewCount = 1;
       overview.treasury.pendingShuraReviewCount = 1;
 
       const access = resolveDashboardRoleAccess(user, overview.personal);
@@ -456,7 +456,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         recipientName: user.name,
         recipientUserId: user.id,
         subject:
-          type === 'loan_vote_requested'
+          type === 'qard_hasan_vote_requested'
             ? 'Ready to initiate vote for LN-01'
             : `Subject for ${type}`,
         body: `Body for ${type}`,
@@ -470,8 +470,8 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
         user,
         userUnread: unread,
         overview,
-        contributions: [],
-        loans: [],
+        savings: [],
+        qardHasans: [],
         tNotif: mockTranslate,
         now: new Date('2026-11-20T10:00:00.000Z'),
       });
@@ -651,7 +651,7 @@ describe('Role-based dashboard section, URL & Committee Desk visibility', () => 
       'shura_member',
       'accounts_committee',
     ]);
-    expect(getAllowedSessionRolesForDeskTab('contributions')).toEqual([
+    expect(getAllowedSessionRolesForDeskTab('savings')).toEqual([
       'admin',
       'accounts_committee',
       'bank_holder',

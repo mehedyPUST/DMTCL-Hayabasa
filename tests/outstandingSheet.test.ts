@@ -14,11 +14,11 @@ function makeSummary(overrides: Partial<P2pMemberDuesSummary> = {}): P2pMemberDu
     memberName: 'Rahim Uddin',
     memberCode: 'AC001',
     relevantMonth: '2026-12',
-    currentMonthContributionTarget: 3000,
-    currentMonthContributionPaidOrPending: 0,
-    currentMonthContributionOpenAssigned: 0,
-    currentMonthContributionRemainingDue: 3000,
-    unpaidContributionMonths: [
+    currentMonthSavingTarget: 3000,
+    currentMonthSavingPaidOrPending: 0,
+    currentMonthSavingOpenAssigned: 0,
+    currentMonthSavingRemainingDue: 3000,
+    unpaidSavingMonths: [
       {
         billingMonth: '2026-12',
         targetAmount: 3000,
@@ -29,12 +29,12 @@ function makeSummary(overrides: Partial<P2pMemberDuesSummary> = {}): P2pMemberDu
         remainingAssignableAmount: 3000,
       },
     ],
-    totalContributionDueBeforeP2p: 3000,
-    openAssignedContributionAmount: 0,
-    availableContributionAssignableDue: 3000,
-    remainingCentralContributionPayable: 3000,
-    hasActiveLoan: false,
-    activeLoanTotalRemainingBalance: 0,
+    totalSavingDueBeforeP2p: 3000,
+    openAssignedSavingAmount: 0,
+    availableSavingAssignableDue: 3000,
+    remainingCentralSavingPayable: 3000,
+    hasActiveQardHasan: false,
+    activeQardHasanTotalRemainingBalance: 0,
     currentRelevantKistiDueBeforeP2p: 0,
     currentRelevantKistiOpenAssigned: 0,
     availableCurrentRelevantKistiAssignableDue: 0,
@@ -60,9 +60,9 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
       memberId: 'u-10',
       memberCode: 'AC010',
       memberName: 'Karim Hasan',
-      totalContributionDueBeforeP2p: 6000,
-      currentMonthContributionRemainingDue: 3000,
-      unpaidContributionMonths: [
+      totalSavingDueBeforeP2p: 6000,
+      currentMonthSavingRemainingDue: 3000,
+      unpaidSavingMonths: [
         {
           billingMonth: '2026-11',
           targetAmount: 3000,
@@ -82,13 +82,13 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
           remainingAssignableAmount: 3000,
         },
       ],
-      hasActiveLoan: true,
-      activeLoanApplicationId: 'QH-2026-004',
-      activeLoanTotalRemainingBalance: 18000,
+      hasActiveQardHasan: true,
+      activeQardHasanApplicationId: 'QH-2026-004',
+      activeQardHasanTotalRemainingBalance: 18000,
       totalKistiDueBeforeP2p: 2000,
       dueInstallments: [
         {
-          loanId: 'l-1',
+          qardHasanId: 'l-1',
           applicationId: 'QH-2026-004',
           installmentNumber: 1,
           dueDate: '2026-11-15',
@@ -110,8 +110,8 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
       memberId: 'u-2',
       memberCode: 'AC002',
       memberName: 'Nadia Islam',
-      totalContributionDueBeforeP2p: 3000,
-      currentMonthContributionRemainingDue: 3000,
+      totalSavingDueBeforeP2p: 3000,
+      currentMonthSavingRemainingDue: 3000,
       totalDueBeforeP2p: 3000,
       totalOpenP2pAssignedAmount: 3000,
       remainingAssignableTotalDue: 0,
@@ -120,9 +120,9 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
       memberId: 'u-3',
       memberCode: 'AC003',
       memberName: 'Tariq Ali',
-      totalContributionDueBeforeP2p: 0,
-      currentMonthContributionRemainingDue: 0,
-      unpaidContributionMonths: [],
+      totalSavingDueBeforeP2p: 0,
+      currentMonthSavingRemainingDue: 0,
+      unpaidSavingMonths: [],
       totalDueBeforeP2p: 0,
       totalInFlightP2pSubmittedAmount: 0,
       remainingAssignableTotalDue: 0,
@@ -131,9 +131,9 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
       memberId: 'u-4',
       memberCode: 'AC004',
       memberName: '=FORMULA_NAME',
-      totalContributionDueBeforeP2p: 0,
-      currentMonthContributionRemainingDue: 0,
-      unpaidContributionMonths: [],
+      totalSavingDueBeforeP2p: 0,
+      currentMonthSavingRemainingDue: 0,
+      unpaidSavingMonths: [],
       totalDueBeforeP2p: 0,
       totalInFlightP2pSubmittedAmount: 3000,
       remainingAssignableTotalDue: 0,
@@ -156,11 +156,11 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
       memberCount: 4,
       withDueCount: 2,
       overdueCount: 1,
-      activeLoanCount: 1,
+      activeQardHasanCount: 1,
       clearedCount: 1,
       savingsTotalDue: 9000,
       kistiTotalDue: 2000,
-      activeLoanBalance: 18000,
+      activeQardHasanBalance: 18000,
       totalOutstanding: 11000,
       openP2pAssigned: 3000,
       inFlightP2pSubmitted: 3000,
@@ -180,8 +180,8 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
     const overdueOnly = filterAndSortOutstandingRows(rows, { filter: 'overdue' });
     expect(overdueOnly.map((r) => r.memberId)).toEqual(['u-10']);
 
-    const loanSearch = filterAndSortOutstandingRows(rows, { search: 'qh-2026-004' });
-    expect(loanSearch.map((r) => r.memberId)).toEqual(['u-10']);
+    const qardHasanSearch = filterAndSortOutstandingRows(rows, { search: 'qh-2026-004' });
+    expect(qardHasanSearch.map((r) => r.memberId)).toEqual(['u-10']);
 
     const withP2p = filterAndSortOutstandingRows(rows, { filter: 'has_p2p' });
     expect(withP2p.map((r) => r.memberId).sort()).toEqual(['u-2', 'u-4']);
@@ -197,8 +197,8 @@ describe('Accounts Desk member outstanding sheet helpers', () => {
       savingsDue: 'Savings Due',
       unpaidMonths: 'Unpaid Mo',
       kistiDue: 'Kisti Due',
-      loanId: 'Loan ID',
-      loanBalance: 'Loan Balance',
+      qardHasanId: 'Loan ID',
+      qardHasanBalance: 'Loan Balance',
       totalOutstanding: 'Total Outstanding',
       p2pAssigned: 'P2P Assigned',
       inFlightSent: 'Sent',

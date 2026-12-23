@@ -5,7 +5,7 @@ import {
   adminDeleteVerifyLimiter,
   adminPasswordResetLimiter,
   appendAuditLog,
-  applyMonthlyContributionRateChange,
+  applyMonthlySavingRateChange,
   archiveAndRenewCommitteeTermInState,
   assertStepUpTotp,
   bcrypt,
@@ -15,7 +15,7 @@ import {
   buildMemberPublicProfile,
   buildMemberSummaries,
   checkImageKitHealth,
-  computeContributionRateReviewStatus,
+  computeSavingRateReviewStatus,
   computeEmailQueueStats,
   createCommitteeTermInState,
   crypto,
@@ -56,8 +56,8 @@ import {
   maskReference,
   mergeEmailTemplateCollections,
   normalizeBdMobile,
-  normalizeContributionRateReviews,
-  normalizeContributionScheduleEntries,
+  normalizeSavingRateReviews,
+  normalizeSavingScheduleEntries,
   normalizeEmail,
   normalizeMemberIdInput,
   normalizeUserRoles,
@@ -70,8 +70,8 @@ import {
   requireGovernanceAccess,
   requireRole,
   resolveAvailableSessionRoles,
-  resolveContributionReviewIntervalMonths,
-  resolveMonthlyContributionTarget,
+  resolveSavingReviewIntervalMonths,
+  resolveMonthlySavingTarget,
   resolvePreApprovedPhonesWithJoinStatus,
   retryAllFailedEmailQueueItems,
   retryEmailQueueItemNow,
@@ -99,8 +99,8 @@ import {
   type AuthenticatedRequest,
   type CentralAccountConfig,
   type CommitteeKey,
-  type ContributionRateReviewDecision,
-  type ContributionRateReviewRecord,
+  type SavingRateReviewDecision,
+  type SavingRateReviewRecord,
   type EmailTemplateCollection,
   type FundConfig,
   type MediaSyncReport,
@@ -151,9 +151,9 @@ apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest,
           m.registrationDetails?.presentAddressDetails,
           m.registrationDetails?.presentAddress
         ),
-        totalContributed: m.totalContributed,
-        approvedContributionsCount: m.approvedContributionsCount,
-        monthlyTarget: resolveMonthlyContributionTarget(state.fundConfig),
+        totalSaved: m.totalSaved,
+        approvedSavingsCount: m.approvedSavingsCount,
+        monthlyTarget: resolveMonthlySavingTarget(state.fundConfig),
       }))
       .sort((a, b) => a.memberCode.localeCompare(b.memberCode));
 
@@ -1255,46 +1255,46 @@ apiRouter.patch(
               rec.memberCode = normalizedMemberCode;
             }
           }
-          for (const contrib of draft.contributions || []) {
-            if (contrib.userId === id) {
-              contrib.memberCode = normalizedMemberCode;
+          for (const saving of draft.savings || []) {
+            if (saving.userId === id) {
+              saving.memberCode = normalizedMemberCode;
             }
-            if (contrib.p2pRecipientUserId === id) {
-              contrib.p2pRecipientCode = normalizedMemberCode;
+            if (saving.p2pRecipientUserId === id) {
+              saving.p2pRecipientCode = normalizedMemberCode;
             }
           }
-          for (const loan of draft.loans || []) {
-            if (loan.borrowerId === id) {
-              loan.borrowerCode = normalizedMemberCode;
+          for (const qardHasan of draft.qardHasans || []) {
+            if (qardHasan.borrowerId === id) {
+              qardHasan.borrowerCode = normalizedMemberCode;
             }
-            if (loan.applicantSignature?.signedById === id) {
-              loan.applicantSignature.signedByCode = normalizedMemberCode;
+            if (qardHasan.applicantSignature?.signedById === id) {
+              qardHasan.applicantSignature.signedByCode = normalizedMemberCode;
             }
-            for (const assigned of loan.shuraAssignedMembers || []) {
+            for (const assigned of qardHasan.shuraAssignedMembers || []) {
               if (assigned.memberId === id) {
                 assigned.memberCode = normalizedMemberCode;
               }
             }
-            for (const review of loan.shuraReviews || []) {
+            for (const review of qardHasan.shuraReviews || []) {
               if (review.memberId === id) {
                 review.memberCode = normalizedMemberCode;
               }
             }
-            for (const hist of loan.shuraReviewHistory || []) {
+            for (const hist of qardHasan.shuraReviewHistory || []) {
               if (hist.memberId === id) {
                 hist.memberCode = normalizedMemberCode;
               }
             }
-            if (loan.shuraDeclineSummary?.declinedById === id) {
-              loan.shuraDeclineSummary.declinedByCode = normalizedMemberCode;
+            if (qardHasan.shuraDeclineSummary?.declinedById === id) {
+              qardHasan.shuraDeclineSummary.declinedByCode = normalizedMemberCode;
             }
-            if (loan.accountsDecision?.decidedById === id) {
-              loan.accountsDecision.decidedByCode = normalizedMemberCode;
+            if (qardHasan.accountsDecision?.decidedById === id) {
+              qardHasan.accountsDecision.decidedByCode = normalizedMemberCode;
             }
-            if (loan.accountsDisbursement?.disbursedById === id) {
-              loan.accountsDisbursement.disbursedByCode = normalizedMemberCode;
+            if (qardHasan.accountsDisbursement?.disbursedById === id) {
+              qardHasan.accountsDisbursement.disbursedByCode = normalizedMemberCode;
             }
-            for (const inst of loan.installments || []) {
+            for (const inst of qardHasan.installments || []) {
               if (inst.p2pRecipientUserId === id) {
                 inst.p2pRecipientCode = normalizedMemberCode;
               }
@@ -1788,17 +1788,17 @@ apiRouter.post(
           return draft;
         }
 
-        const hasActiveLoan = draft.loans.some(
+        const hasActiveQardHasan = draft.qardHasans.some(
           (l) =>
             l.borrowerId === target.id &&
             (l.status === 'active' || l.status === 'approved_pending_disbursement')
         );
-        if (hasActiveLoan) {
+        if (hasActiveQardHasan) {
           failure = {
             status: 400,
             error:
               'Cannot delete a user who has an active or disbursement-approved Qard Hasan loan. Suspend the account instead.',
-            code: 'USER_HAS_ACTIVE_LOAN',
+            code: 'USER_HAS_ACTIVE_QARD_HASAN',
           };
           return draft;
         }
@@ -1980,13 +1980,13 @@ apiRouter.delete(
         if (idx === -1) return draft;
         const target = draft.users[idx];
 
-        const hasActiveLoan = draft.loans.some(
+        const hasActiveQardHasan = draft.qardHasans.some(
           (l) =>
             l.borrowerId === target.id &&
             (l.status === 'active' || l.status === 'approved_pending_disbursement')
         );
-        if (hasActiveLoan) {
-          throw new Error('USER_HAS_ACTIVE_LOAN');
+        if (hasActiveQardHasan) {
+          throw new Error('USER_HAS_ACTIVE_QARD_HASAN');
         }
 
         const adminRecord = draft.users.find((u) => u.id === viewer.id);
@@ -2144,7 +2144,7 @@ apiRouter.delete(
       });
       res.json({ members: buildMemberSummaries(nextState, true) });
     } catch (err) {
-      if (err instanceof Error && err.message === 'USER_HAS_ACTIVE_LOAN') {
+      if (err instanceof Error && err.message === 'USER_HAS_ACTIVE_QARD_HASAN') {
         res.status(400).json({
           error:
             'Cannot delete a user who has an active or disbursement-approved Qard Hasan loan. Suspend the account instead.',
@@ -2442,7 +2442,7 @@ apiRouter.patch(
       > & {
         mobileMemberOverviewIcons?: MobileMemberOverviewIconsConfig | null;
         centralAccount?: CentralAccountConfig | null;
-        monthlyContributionNote?: string;
+        monthlySavingNote?: string;
       };
 
       const hasCentralAccountField = Object.prototype.hasOwnProperty.call(
@@ -2481,37 +2481,37 @@ apiRouter.patch(
         }
       }
 
-      const monthlyContributionAmount = Number(body.monthlyContributionAmount);
-      const maxLoanAmount = Number(body.maxLoanAmount);
+      const monthlySavingAmount = Number(body.monthlySavingAmount);
+      const maxQardHasanAmount = Number(body.maxQardHasanAmount);
       const maxInstallmentMonths = Number(body.maxInstallmentMonths);
       const voteThresholdNumerator = Number(body.voteThresholdNumerator);
       const voteThresholdDenominator = Number(body.voteThresholdDenominator);
 
       if (
-        body.monthlyContributionAmount !== undefined &&
-        (!Number.isFinite(monthlyContributionAmount) || monthlyContributionAmount <= 0)
+        body.monthlySavingAmount !== undefined &&
+        (!Number.isFinite(monthlySavingAmount) || monthlySavingAmount <= 0)
       ) {
         res.status(400).json({ error: 'Monthly savings amount must be greater than zero.' });
         return;
       }
       if (
-        body.monthlyContributionEffectiveMonth !== undefined &&
-        body.monthlyContributionEffectiveMonth !== '' &&
-        !isValidYearMonth(body.monthlyContributionEffectiveMonth)
+        body.monthlySavingEffectiveMonth !== undefined &&
+        body.monthlySavingEffectiveMonth !== '' &&
+        !isValidYearMonth(body.monthlySavingEffectiveMonth)
       ) {
         res.status(400).json({
           error: 'Monthly savings effective month must be a valid YYYY-MM month.',
         });
         return;
       }
-      if (body.monthlyContributionSchedule !== undefined) {
-        if (!Array.isArray(body.monthlyContributionSchedule)) {
+      if (body.monthlySavingSchedule !== undefined) {
+        if (!Array.isArray(body.monthlySavingSchedule)) {
           res.status(400).json({
             error: 'Monthly savings schedule must be an array.',
           });
           return;
         }
-        for (const entry of body.monthlyContributionSchedule) {
+        for (const entry of body.monthlySavingSchedule) {
           const entryAmt = Number(entry?.amount);
           if (
             !entry ||
@@ -2526,8 +2526,8 @@ apiRouter.patch(
           }
         }
       }
-      if (body.contributionReviewIntervalMonths !== undefined) {
-        const interval = Number(body.contributionReviewIntervalMonths);
+      if (body.savingReviewIntervalMonths !== undefined) {
+        const interval = Number(body.savingReviewIntervalMonths);
         if (!Number.isInteger(interval) || interval < 1 || interval > 24) {
           res.status(400).json({
             error: 'Savings review interval must be an integer between 1 and 24 months.',
@@ -2536,8 +2536,8 @@ apiRouter.patch(
         }
       }
       if (
-        body.maxLoanAmount !== undefined &&
-        (!Number.isFinite(maxLoanAmount) || maxLoanAmount <= 0)
+        body.maxQardHasanAmount !== undefined &&
+        (!Number.isFinite(maxQardHasanAmount) || maxQardHasanAmount <= 0)
       ) {
         res.status(400).json({ error: 'Maximum loan amount must be greater than zero.' });
         return;
@@ -2650,114 +2650,114 @@ apiRouter.patch(
           cfg.currency = body.currency;
         }
         const currentMonthYm = getDhakaCurrentYearMonth().monthKey;
-        const prevSchedule = normalizeContributionScheduleEntries(cfg.monthlyContributionSchedule);
-        const prevEffectiveRate = resolveMonthlyContributionTarget(cfg, currentMonthYm);
-        const prevEffectiveMonth = cfg.monthlyContributionEffectiveMonth;
+        const prevSchedule = normalizeSavingScheduleEntries(cfg.monthlySavingSchedule);
+        const prevEffectiveRate = resolveMonthlySavingTarget(cfg, currentMonthYm);
+        const prevEffectiveMonth = cfg.monthlySavingEffectiveMonth;
 
-        if (Array.isArray(body.monthlyContributionSchedule)) {
-          const incomingSchedule = normalizeContributionScheduleEntries(
-            body.monthlyContributionSchedule
+        if (Array.isArray(body.monthlySavingSchedule)) {
+          const incomingSchedule = normalizeSavingScheduleEntries(
+            body.monthlySavingSchedule
           );
           if (JSON.stringify(prevSchedule) !== JSON.stringify(incomingSchedule)) {
-            changes.monthlyContributionSchedule = {
+            changes.monthlySavingSchedule = {
               from: prevSchedule,
               to: incomingSchedule,
             };
           }
           if (incomingSchedule.length > 0) {
-            cfg.monthlyContributionSchedule = incomingSchedule;
+            cfg.monthlySavingSchedule = incomingSchedule;
           } else {
-            delete cfg.monthlyContributionSchedule;
+            delete cfg.monthlySavingSchedule;
           }
         }
 
-        if (body.monthlyContributionAmount !== undefined) {
-          const requestedEffectiveMonth = isValidYearMonth(body.monthlyContributionEffectiveMonth)
-            ? body.monthlyContributionEffectiveMonth.trim()
+        if (body.monthlySavingAmount !== undefined) {
+          const requestedEffectiveMonth = isValidYearMonth(body.monthlySavingEffectiveMonth)
+            ? body.monthlySavingEffectiveMonth.trim()
             : currentMonthYm;
-          const targetBeforeForRequestedMonth = resolveMonthlyContributionTarget(
+          const targetBeforeForRequestedMonth = resolveMonthlySavingTarget(
             cfg,
             requestedEffectiveMonth
           );
           const hasExplicitEffectiveMonth = isValidYearMonth(
-            body.monthlyContributionEffectiveMonth
+            body.monthlySavingEffectiveMonth
           );
           const rateChanged =
-            monthlyContributionAmount !== targetBeforeForRequestedMonth ||
-            monthlyContributionAmount !== cfg.monthlyContributionAmount ||
+            monthlySavingAmount !== targetBeforeForRequestedMonth ||
+            monthlySavingAmount !== cfg.monthlySavingAmount ||
             (hasExplicitEffectiveMonth &&
-              requestedEffectiveMonth !== cfg.monthlyContributionEffectiveMonth &&
-              monthlyContributionAmount !== targetBeforeForRequestedMonth);
+              requestedEffectiveMonth !== cfg.monthlySavingEffectiveMonth &&
+              monthlySavingAmount !== targetBeforeForRequestedMonth);
 
-          if (rateChanged || (hasExplicitEffectiveMonth && prevSchedule.length === 0 && monthlyContributionAmount !== cfg.monthlyContributionAmount)) {
+          if (rateChanged || (hasExplicitEffectiveMonth && prevSchedule.length === 0 && monthlySavingAmount !== cfg.monthlySavingAmount)) {
             const projectStartYm = (
               isValidIsoDateYmd(body.projectStartDate)
                 ? body.projectStartDate
                 : cfg.projectStartDate || DEFAULT_PROJECT_START_DATE
             ).slice(0, 7);
-            const earliestContribYm = draft.contributions
+            const earliestSavingYm = draft.savings
               .map((c) => c.billingMonth)
               .filter((ym) => isValidYearMonth(ym) && ym >= projectStartYm)
               .sort((a, b) => a.localeCompare(b))[0];
-            const applied = applyMonthlyContributionRateChange(cfg, {
-              amount: monthlyContributionAmount,
+            const applied = applyMonthlySavingRateChange(cfg, {
+              amount: monthlySavingAmount,
               effectiveFromMonth: requestedEffectiveMonth,
               actorName: viewer.name,
-              earliestAnchorMonth: earliestContribYm,
+              earliestAnchorMonth: earliestSavingYm,
               note:
-                typeof body.monthlyContributionNote === 'string'
-                  ? body.monthlyContributionNote
+                typeof body.monthlySavingNote === 'string'
+                  ? body.monthlySavingNote
                   : undefined,
             });
-            cfg.monthlyContributionSchedule = applied.schedule;
-            cfg.monthlyContributionEffectiveMonth = applied.effectiveFromMonth;
-            cfg.monthlyContributionAmount = applied.activeAmount;
-            changes.monthlyContributionAmount = {
+            cfg.monthlySavingSchedule = applied.schedule;
+            cfg.monthlySavingEffectiveMonth = applied.effectiveFromMonth;
+            cfg.monthlySavingAmount = applied.activeAmount;
+            changes.monthlySavingAmount = {
               from: prevEffectiveRate,
               to: applied.activeAmount,
             };
-            changes.monthlyContributionEffectiveMonth = {
+            changes.monthlySavingEffectiveMonth = {
               from: prevEffectiveMonth,
               to: applied.effectiveFromMonth,
             };
-            changes.monthlyContributionSchedule = {
+            changes.monthlySavingSchedule = {
               from: prevSchedule,
               to: applied.schedule,
             };
-          } else if (Array.isArray(body.monthlyContributionSchedule)) {
-            const resolvedActive = resolveMonthlyContributionTarget(cfg, currentMonthYm);
-            if (resolvedActive !== cfg.monthlyContributionAmount) {
-              changes.monthlyContributionAmount = {
-                from: cfg.monthlyContributionAmount,
+          } else if (Array.isArray(body.monthlySavingSchedule)) {
+            const resolvedActive = resolveMonthlySavingTarget(cfg, currentMonthYm);
+            if (resolvedActive !== cfg.monthlySavingAmount) {
+              changes.monthlySavingAmount = {
+                from: cfg.monthlySavingAmount,
                 to: resolvedActive,
               };
-              cfg.monthlyContributionAmount = resolvedActive;
+              cfg.monthlySavingAmount = resolvedActive;
             }
           }
-        } else if (Array.isArray(body.monthlyContributionSchedule)) {
-          const resolvedActive = resolveMonthlyContributionTarget(cfg, currentMonthYm);
-          if (resolvedActive !== cfg.monthlyContributionAmount) {
-            changes.monthlyContributionAmount = {
-              from: cfg.monthlyContributionAmount,
+        } else if (Array.isArray(body.monthlySavingSchedule)) {
+          const resolvedActive = resolveMonthlySavingTarget(cfg, currentMonthYm);
+          if (resolvedActive !== cfg.monthlySavingAmount) {
+            changes.monthlySavingAmount = {
+              from: cfg.monthlySavingAmount,
               to: resolvedActive,
             };
-            cfg.monthlyContributionAmount = resolvedActive;
+            cfg.monthlySavingAmount = resolvedActive;
           }
         }
-        if (body.contributionReviewIntervalMonths !== undefined) {
-          const nextInterval = Number(body.contributionReviewIntervalMonths);
-          const prevInterval = resolveContributionReviewIntervalMonths(cfg);
+        if (body.savingReviewIntervalMonths !== undefined) {
+          const nextInterval = Number(body.savingReviewIntervalMonths);
+          const prevInterval = resolveSavingReviewIntervalMonths(cfg);
           if (nextInterval !== prevInterval) {
-            changes.contributionReviewIntervalMonths = {
+            changes.savingReviewIntervalMonths = {
               from: prevInterval,
               to: nextInterval,
             };
           }
-          cfg.contributionReviewIntervalMonths = nextInterval;
+          cfg.savingReviewIntervalMonths = nextInterval;
         }
-        if (body.maxLoanAmount !== undefined && maxLoanAmount !== cfg.maxLoanAmount) {
-          changes.maxLoanAmount = { from: cfg.maxLoanAmount, to: maxLoanAmount };
-          cfg.maxLoanAmount = maxLoanAmount;
+        if (body.maxQardHasanAmount !== undefined && maxQardHasanAmount !== cfg.maxQardHasanAmount) {
+          changes.maxQardHasanAmount = { from: cfg.maxQardHasanAmount, to: maxQardHasanAmount };
+          cfg.maxQardHasanAmount = maxQardHasanAmount;
         }
         if (
           body.maxInstallmentMonths !== undefined &&
@@ -2810,15 +2810,15 @@ apiRouter.patch(
           }
         }
         if (
-          body.loanSavingsCapPct !== undefined &&
-          Number.isFinite(Number(body.loanSavingsCapPct)) &&
-          Number(body.loanSavingsCapPct) >= 0 &&
-          Number(body.loanSavingsCapPct) <= 100
+          body.qardHasanSavingsCapPct !== undefined &&
+          Number.isFinite(Number(body.qardHasanSavingsCapPct)) &&
+          Number(body.qardHasanSavingsCapPct) >= 0 &&
+          Number(body.qardHasanSavingsCapPct) <= 100
         ) {
-          const nextVal = Number(body.loanSavingsCapPct);
-          if (nextVal !== cfg.loanSavingsCapPct) {
-            changes.loanSavingsCapPct = { from: cfg.loanSavingsCapPct ?? 75, to: nextVal };
-            cfg.loanSavingsCapPct = nextVal;
+          const nextVal = Number(body.qardHasanSavingsCapPct);
+          if (nextVal !== cfg.qardHasanSavingsCapPct) {
+            changes.qardHasanSavingsCapPct = { from: cfg.qardHasanSavingsCapPct ?? 75, to: nextVal };
+            cfg.qardHasanSavingsCapPct = nextVal;
           }
         }
         if (
@@ -2958,10 +2958,10 @@ apiRouter.patch(
             maturityDate: cfg.maturityDate,
             voteThresholdNumerator: cfg.voteThresholdNumerator,
             voteThresholdDenominator: cfg.voteThresholdDenominator,
-            monthlyContributionAmount: cfg.monthlyContributionAmount,
-            monthlyContributionEffectiveMonth: cfg.monthlyContributionEffectiveMonth,
-            monthlyContributionSchedule: cfg.monthlyContributionSchedule,
-            maxLoanAmount: cfg.maxLoanAmount,
+            monthlySavingAmount: cfg.monthlySavingAmount,
+            monthlySavingEffectiveMonth: cfg.monthlySavingEffectiveMonth,
+            monthlySavingSchedule: cfg.monthlySavingSchedule,
+            maxQardHasanAmount: cfg.maxQardHasanAmount,
             currency: cfg.currency,
             autoSyncSheet: cfg.autoSyncSheet,
             ...(Object.keys(changes).length > 0 ? { changes } : {}),
@@ -2989,7 +2989,7 @@ apiRouter.patch(
 );
 
 apiRouter.post(
-  '/admin/contribution-review',
+  '/admin/saving-review',
   requireAuth,
   requireRole(['admin']),
   async (req: AuthenticatedRequest, res) => {
@@ -3010,7 +3010,7 @@ apiRouter.post(
         res.status(400).json({ error: 'Decision must be either "kept" or "changed".' });
         return;
       }
-      const decision: ContributionRateReviewDecision = rawDecision;
+      const decision: SavingRateReviewDecision = rawDecision;
 
       if (body.cycleMonth !== undefined && body.cycleMonth !== '' && !isValidYearMonth(body.cycleMonth)) {
         res.status(400).json({ error: 'Review cycle month must use YYYY-MM format.' });
@@ -3033,7 +3033,7 @@ apiRouter.post(
       const notifyMembers = Boolean(body.notifyMembers);
 
       const currentCfg = await loadFundConfigOnly();
-      const reviewStatus = computeContributionRateReviewStatus(currentCfg, now);
+      const reviewStatus = computeSavingRateReviewStatus(currentCfg, now);
       const cycleMonth = isValidYearMonth(body.cycleMonth)
         ? body.cycleMonth.trim()
         : reviewStatus.activeCycleMonth;
@@ -3041,7 +3041,7 @@ apiRouter.post(
         ? body.effectiveFromMonth.trim()
         : currentMonthYm;
 
-      const previousAmount = resolveMonthlyContributionTarget(currentCfg, currentMonthYm, now);
+      const previousAmount = resolveMonthlySavingTarget(currentCfg, currentMonthYm, now);
       let validatedNewAmount = previousAmount;
 
       if (decision === 'changed') {
@@ -3052,7 +3052,7 @@ apiRouter.post(
           });
           return;
         }
-        const baselineAtEffective = resolveMonthlyContributionTarget(
+        const baselineAtEffective = resolveMonthlySavingTarget(
           currentCfg,
           effectiveFromMonth,
           now
@@ -3067,35 +3067,35 @@ apiRouter.post(
         validatedNewAmount = parsedAmount;
       }
 
-      let recordedReview: ContributionRateReviewRecord | null = null;
+      let recordedReview: SavingRateReviewRecord | null = null;
 
       const nextState = await updateDatabaseState((draft) => {
         const cfg = draft.fundConfig;
-        const intervalMonths = resolveContributionReviewIntervalMonths(cfg);
+        const intervalMonths = resolveSavingReviewIntervalMonths(cfg);
         const periodStartMonth = shiftYearMonth(cycleMonth, -(intervalMonths - 1));
         const periodEndMonth = cycleMonth;
-        const prevRateForMonth = resolveMonthlyContributionTarget(cfg, currentMonthYm, now);
+        const prevRateForMonth = resolveMonthlySavingTarget(cfg, currentMonthYm, now);
 
         if (decision === 'changed') {
           const projectStartYm = (cfg.projectStartDate || DEFAULT_PROJECT_START_DATE).slice(0, 7);
-          const earliestContribYm = draft.contributions
+          const earliestSavingYm = draft.savings
             .map((c) => c.billingMonth)
             .filter((ym) => isValidYearMonth(ym) && ym >= projectStartYm)
             .sort((a, b) => a.localeCompare(b))[0];
-          const applied = applyMonthlyContributionRateChange(cfg, {
+          const applied = applyMonthlySavingRateChange(cfg, {
             amount: validatedNewAmount,
             effectiveFromMonth,
             actorName: viewer.name,
-            earliestAnchorMonth: earliestContribYm,
+            earliestAnchorMonth: earliestSavingYm,
             referenceDate: now,
             note: cleanNote || `${intervalMonths}-month savings rate review`,
           });
-          cfg.monthlyContributionSchedule = applied.schedule;
-          cfg.monthlyContributionEffectiveMonth = applied.effectiveFromMonth;
-          cfg.monthlyContributionAmount = applied.activeAmount;
+          cfg.monthlySavingSchedule = applied.schedule;
+          cfg.monthlySavingEffectiveMonth = applied.effectiveFromMonth;
+          cfg.monthlySavingAmount = applied.activeAmount;
         }
 
-        const reviewEntry: ContributionRateReviewRecord = {
+        const reviewEntry: SavingRateReviewRecord = {
           id: `rate-rev-${cycleMonth}-${Date.now()}`,
           cycleMonth,
           periodStartMonth,
@@ -3110,23 +3110,23 @@ apiRouter.post(
           ...(cleanNote ? { note: cleanNote } : {}),
         };
 
-        const existingReviews = normalizeContributionRateReviews(cfg.contributionRateReviews).filter(
+        const existingReviews = normalizeSavingRateReviews(cfg.savingRateReviews).filter(
           (r) => r.cycleMonth !== cycleMonth
         );
-        cfg.contributionRateReviews = normalizeContributionRateReviews([
+        cfg.savingRateReviews = normalizeSavingRateReviews([
           ...existingReviews,
           reviewEntry,
         ]);
-        cfg.lastContributionRateReviewAt = nowIso;
-        cfg.lastContributionRateReviewMonth = cycleMonth;
-        cfg.lastContributionRateReviewOutcome = decision;
+        cfg.lastSavingRateReviewAt = nowIso;
+        cfg.lastSavingRateReviewMonth = cycleMonth;
+        cfg.lastSavingRateReviewOutcome = decision;
         cfg.updatedAt = nowIso;
         cfg.updatedBy = viewer.name;
         recordedReview = reviewEntry;
 
         appendAuditLog(draft, {
           actor: viewer,
-          action: 'CONTRIBUTION_RATE_REVIEWED',
+          action: 'SAVING_RATE_REVIEWED',
           resourceType: 'config',
           resourceId: cfg.id,
           summary:
@@ -3171,12 +3171,12 @@ apiRouter.post(
       });
 
       broadcastRealtimeEvent('config:updated', {
-        monthlyContributionAmount: nextState.fundConfig.monthlyContributionAmount,
-        lastContributionRateReviewMonth: cycleMonth,
-        lastContributionRateReviewOutcome: decision,
+        monthlySavingAmount: nextState.fundConfig.monthlySavingAmount,
+        lastSavingRateReviewMonth: cycleMonth,
+        lastSavingRateReviewOutcome: decision,
       });
       broadcastRealtimeEvent('audit:updated', {
-        action: 'CONTRIBUTION_RATE_REVIEWED',
+        action: 'SAVING_RATE_REVIEWED',
         resourceType: 'config',
         resourceId: nextState.fundConfig.id,
       });
@@ -3254,8 +3254,8 @@ apiRouter.get(
           pendingMembers: state.users.filter(
             (u) => u.status === 'pending_approval' || u.status === 'pending_activation'
           ).length,
-          contributionsCount: state.contributions.length,
-          loansCount: state.loans.length,
+          savingsCount: state.savings.length,
+          qardHasansCount: state.qardHasans.length,
           halalProjectsCount: state.halalProjects.length,
           auditLogsCount: state.auditLogs.length,
         },
@@ -3866,10 +3866,10 @@ apiRouter.post(
                           ? 'nominee-identity-front'
                           : safeName.startsWith('nominee-identity-back')
                             ? 'nominee-identity-back'
-                            : safeName.startsWith('contribution-receipt')
-                              ? 'contribution-receipt'
-                              : safeName.startsWith('loan-repayment-slip')
-                                ? 'loan-repayment-slip'
+                            : safeName.startsWith('saving-receipt')
+                              ? 'saving-receipt'
+                              : safeName.startsWith('qard-hasan-repayment-slip')
+                                ? 'qard-hasan-repayment-slip'
                                 : 'document';
           try {
             const buf = fs.readFileSync(filePath);
@@ -4028,14 +4028,14 @@ apiRouter.post(
             }
           }
 
-          for (const c of draft.contributions || []) {
+          for (const c of draft.savings || []) {
             if (c.receiptPhotoUrl && localMigratedMap.has(c.receiptPhotoUrl)) {
               c.receiptPhotoUrl = localMigratedMap.get(c.receiptPhotoUrl)!.url;
               migratedLocalCount += 1;
             }
           }
 
-          for (const l of draft.loans || []) {
+          for (const l of draft.qardHasans || []) {
             if (
               l.accountsDisbursement?.receiptPhotoUrl &&
               localMigratedMap.has(l.accountsDisbursement.receiptPhotoUrl)
@@ -4100,8 +4100,8 @@ apiRouter.post(
       if (migratedLocalCount > 0 || repairedPhotoDriftCount > 0) {
         broadcastRealtimeEvent('config:updated', {});
         broadcastRealtimeEvent('members:updated', {});
-        broadcastRealtimeEvent('contributions:updated', {});
-        broadcastRealtimeEvent('loan:reviewed', {});
+        broadcastRealtimeEvent('savings:updated', {});
+        broadcastRealtimeEvent('qardHasan:reviewed', {});
       }
 
       const summaryAfter = summarizeVaultMediaUrls(state, cfg?.urlEndpoint);

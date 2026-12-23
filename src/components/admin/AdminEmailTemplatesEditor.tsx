@@ -794,9 +794,9 @@ export function AdminEmailTemplatesEditor({
                         </span>
                       </div>
                       <div className="flex justify-between px-3 py-2">
-                        <span className="text-slate-500 dark:text-slate-400">{t('previewActiveLoanTotal')}</span>
+                        <span className="text-slate-500 dark:text-slate-400">{t('previewActiveQardHasanTotal')}</span>
                         <span className="font-mono font-bold text-slate-900 dark:text-white">
-                          {previewSampleVars.activeLoanTotal}
+                          {previewSampleVars.activeQardHasanTotal}
                         </span>
                       </div>
                       <div className="flex justify-between px-3 py-2">

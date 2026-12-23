@@ -284,7 +284,7 @@ export interface NotificationTargetOptions {
     CommitteeAccessSummary,
     'isShuraMember' | 'isAccountsMember' | 'isBankHolderMember' | 'isSmsReceiver'
   >;
-  isBorrowerOfRelatedLoan?: boolean;
+  isBorrowerOfRelatedQardHasan?: boolean;
   isAdmin?: boolean;
   isMember?: boolean;
 }
@@ -313,38 +313,38 @@ export function resolveNotificationTargetUrl(
       case 'profile_update_reviewed':
       case 'member_code_updated':
         return '/dashboard?page=my-profile';
-      case 'contribution_placed_manager':
-        return isStaff ? '/dashboard?page=governance-desk' : '/dashboard?page=monthly-contribution';
+      case 'saving_placed_manager':
+        return isStaff ? '/dashboard?page=governance-desk' : '/dashboard?page=monthly-savings';
       case 'p2p_payment_assigned':
         return lower.includes('installment') || subject.includes('কিস্তি')
           ? '/dashboard?page=qard-hasan'
-          : '/dashboard?page=monthly-contribution';
+          : '/dashboard?page=monthly-savings';
       case 'p2p_assignment_reassignment_needed':
         return isStaff ? '/dashboard?page=governance-desk&tab=p2p-routing' : '/dashboard?page=notifications';
       case 'p2p_assignment_payment_details':
         return '/dashboard?page=qard-hasan';
-      case 'contribution_accepted':
-      case 'contribution_rejected':
-      case 'monthly_contribution_reminder':
+      case 'saving_accepted':
+      case 'saving_rejected':
+      case 'monthly_saving_reminder':
         return recipientRole === 'admin'
           ? '/dashboard?page=notifications'
-          : '/dashboard?page=monthly-contribution';
-      case 'loan_vote_requested':
+          : '/dashboard?page=monthly-savings';
+      case 'qard_hasan_vote_requested':
         if (isStaff && (lower.includes('initiate vote') || lower.includes('ready to initiate'))) {
           return '/dashboard?page=governance-desk';
         }
         return '/dashboard?page=voting';
       case 'decision_vote_requested':
         return '/dashboard?page=voting';
-      case 'loan_shura_review_requested':
-      case 'loan_shura_declined':
-      case 'loan_shura_all_signed':
-      case 'loan_accounts_handover':
-      case 'loan_disbursed_active':
-      case 'loan_approved_confirmation':
-      case 'loan_rejected_notice':
-      case 'loan_repayment_notice':
-      case 'loan_repayment_rejected':
+      case 'qard_hasan_shura_review_requested':
+      case 'qard_hasan_shura_declined':
+      case 'qard_hasan_shura_all_signed':
+      case 'qard_hasan_accounts_handover':
+      case 'qard_hasan_disbursed_active':
+      case 'qard_hasan_approved_confirmation':
+      case 'qard_hasan_rejected_notice':
+      case 'qard_hasan_repayment_notice':
+      case 'qard_hasan_repayment_rejected':
         return recipientRole === 'admin'
           ? '/dashboard?page=notifications'
           : '/dashboard?page=qard-hasan';
@@ -401,21 +401,21 @@ export function resolveNotificationTargetUrl(
       return !isAdmin && hasMemberRole && (isShura || isAccounts || isBankHolder)
         ? appendPushRoleParam('/dashboard?page=my-profile', 'member')
         : '/dashboard?page=my-profile';
-    case 'contribution_placed_manager': {
+    case 'saving_placed_manager': {
       const reviewerRole = pickDepositReviewerRole();
       if (reviewerRole) {
         return appendPushRoleParam(
-          `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=contributions`,
+          `/dashboard?page=${getCommitteeDeskUrlSlug(reviewerRole)}&tab=savings`,
           reviewerRole
         );
       }
-      return appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam);
+      return appendPushRoleParam('/dashboard?page=monthly-savings', personalRoleParam);
     }
     case 'p2p_payment_assigned': {
       const targetPage =
         lower.includes('installment') || subject.includes('কিস্তি')
           ? '/dashboard?page=qard-hasan'
-          : '/dashboard?page=monthly-contribution';
+          : '/dashboard?page=monthly-savings';
       return appendPushRoleParam(targetPage, personalRoleParam);
     }
     case 'p2p_assignment_reassignment_needed': {
@@ -432,13 +432,13 @@ export function resolveNotificationTargetUrl(
       return hasMemberRole
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
-    case 'contribution_accepted':
-    case 'contribution_rejected':
-    case 'monthly_contribution_reminder':
+    case 'saving_accepted':
+    case 'saving_rejected':
+    case 'monthly_saving_reminder':
       return hasMemberRole
-        ? appendPushRoleParam('/dashboard?page=monthly-contribution', personalRoleParam)
+        ? appendPushRoleParam('/dashboard?page=monthly-savings', personalRoleParam)
         : '/dashboard?page=notifications';
-    case 'loan_shura_review_requested': {
+    case 'qard_hasan_shura_review_requested': {
       const reviewerRole = pickShuraOrAdminRole();
       if (reviewerRole) {
         return appendPushRoleParam(
@@ -450,10 +450,10 @@ export function resolveNotificationTargetUrl(
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
-    case 'loan_accounts_handover': {
+    case 'qard_hasan_accounts_handover': {
       if (lower.includes('cheque disbursement ready')) {
         if (isBankHolder) {
-          return appendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
+          return appendPushRoleParam('/dashboard?page=bank-desk&tab=savings', 'bank_holder');
         }
         const accountsRole = pickAccountsOrAdminRole();
         if (accountsRole) {
@@ -472,13 +472,13 @@ export function resolveNotificationTargetUrl(
           );
         }
         if (isBankHolder) {
-          return appendPushRoleParam('/dashboard?page=bank-desk&tab=contributions', 'bank_holder');
+          return appendPushRoleParam('/dashboard?page=bank-desk&tab=savings', 'bank_holder');
         }
       }
       if (
         lower.includes('forwarded to accounts committee') ||
         lower.includes('funding plan decided') ||
-        options.isBorrowerOfRelatedLoan
+        options.isBorrowerOfRelatedQardHasan
       ) {
         return hasMemberRole
           ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
@@ -495,7 +495,7 @@ export function resolveNotificationTargetUrl(
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
-    case 'loan_vote_requested': {
+    case 'qard_hasan_vote_requested': {
       if (lower.includes('initiate vote') || lower.includes('ready to initiate')) {
         const deskRole = isShura
           ? 'shura_member'
@@ -526,7 +526,7 @@ export function resolveNotificationTargetUrl(
       return !isAdmin && !isShura && hasMemberRole
         ? appendPushRoleParam('/dashboard?page=voting', 'member')
         : '/dashboard?page=voting';
-    case 'loan_repayment_notice': {
+    case 'qard_hasan_repayment_notice': {
       if (
         lower.includes('installment verification') ||
         lower.includes('kisti verification') ||
@@ -553,12 +553,12 @@ export function resolveNotificationTargetUrl(
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
     }
-    case 'loan_shura_declined':
-    case 'loan_shura_all_signed':
-    case 'loan_disbursed_active':
-    case 'loan_approved_confirmation':
-    case 'loan_rejected_notice':
-    case 'loan_repayment_rejected':
+    case 'qard_hasan_shura_declined':
+    case 'qard_hasan_shura_all_signed':
+    case 'qard_hasan_disbursed_active':
+    case 'qard_hasan_approved_confirmation':
+    case 'qard_hasan_rejected_notice':
+    case 'qard_hasan_repayment_rejected':
       return hasMemberRole
         ? appendPushRoleParam('/dashboard?page=qard-hasan', personalRoleParam)
         : '/dashboard?page=notifications';
@@ -788,12 +788,12 @@ export async function dispatchPushForNewNotifications(
     if (recipient.notificationPreferences?.pushAlerts === false) continue;
 
     const committeeAccess = getMemberCommitteeAccess(state, recipient.id);
-    const relatedLoan = notif.relatedId
-      ? (state.loans || []).find((l) => l.id === notif.relatedId)
+    const relatedQardHasan = notif.relatedId
+      ? (state.qardHasans || []).find((l) => l.id === notif.relatedId)
       : undefined;
     const url = resolveNotificationTargetUrl(notif.type, recipient.role, notif.subject, {
       committeeAccess,
-      isBorrowerOfRelatedLoan: Boolean(relatedLoan && relatedLoan.borrowerId === recipient.id),
+      isBorrowerOfRelatedQardHasan: Boolean(relatedQardHasan && relatedQardHasan.borrowerId === recipient.id),
       isAdmin: userHasRole(recipient, 'admin'),
       isMember: userHasRole(recipient, 'member'),
     });

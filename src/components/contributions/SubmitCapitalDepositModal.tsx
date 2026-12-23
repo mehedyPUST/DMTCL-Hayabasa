@@ -25,7 +25,7 @@ import type {
   FundConfig,
   MemberPrimaryBankInfo,
   P2pPaymentAssignment,
-  P2pTargetLoanOption,
+  P2pTargetQardHasanOption,
   PublicUser,
   ReceiptAiExtraction,
   SettlementChannel,
@@ -41,7 +41,7 @@ import {
   round2,
 } from '../../utils/format.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
-import { allocateContributionAmountFifo } from '../../utils/p2pDues.ts';
+import { allocateSavingAmountFifo } from '../../utils/p2pDues.ts';
 import { toSafeHref } from '../../utils/safeUrl.ts';
 import { ProviderSelect } from '../forms/ProviderSelect.tsx';
 import { useToast } from '../layout/ToastProvider.tsx';
@@ -95,14 +95,14 @@ export interface SubmitCapitalDepositModalProps {
   // Settlement channel & P2P
   settlementChannel: SettlementChannel;
   onSelectSettlementChannel: (next: SettlementChannel) => void;
-  myAssignedP2pContributions: P2pPaymentAssignment[];
+  myAssignedP2pSavings: P2pPaymentAssignment[];
   activeP2pAssignment: P2pPaymentAssignment | null;
   onSelectP2pDirective: (directive: P2pPaymentAssignment) => void;
   onDetachP2pDirective: () => void;
-  p2pTargets: P2pTargetLoanOption[];
+  p2pTargets: P2pTargetQardHasanOption[];
   loadingP2pTargets: boolean;
-  p2pTargetLoanId: string;
-  onSelectP2pTargetLoanId: (loanId: string) => void;
+  p2pTargetQardHasanId: string;
+  onSelectP2pTargetQardHasanId: (qardHasanId: string) => void;
 
   // Transfer proof & receipt
   channel: 'bank' | 'mfs';
@@ -201,14 +201,14 @@ export function SubmitCapitalDepositModal({
   onResetExpectedAmount,
   settlementChannel,
   onSelectSettlementChannel,
-  myAssignedP2pContributions,
+  myAssignedP2pSavings,
   activeP2pAssignment,
   onSelectP2pDirective,
   onDetachP2pDirective,
   p2pTargets,
   loadingP2pTargets,
-  p2pTargetLoanId,
-  onSelectP2pTargetLoanId,
+  p2pTargetQardHasanId,
+  onSelectP2pTargetQardHasanId,
   channel,
   onSelectChannel,
   providerName,
@@ -230,8 +230,8 @@ export function SubmitCapitalDepositModal({
   senderInputRef,
   onSubmit,
 }: SubmitCapitalDepositModalProps) {
-  const t = useTranslations('Contributions');
-  const tm = useTranslations('Contributions.depositModal');
+  const t = useTranslations('Savings');
+  const tm = useTranslations('Savings.depositModal');
   const tCommon = useTranslations('Common');
   const toast = useToast();
 
@@ -347,9 +347,9 @@ export function SubmitCapitalDepositModal({
   const selectedP2pTarget = useMemo(
     () =>
       settlementChannel === 'p2p'
-        ? p2pTargets.find((item) => item.loanId === p2pTargetLoanId) || null
+        ? p2pTargets.find((item) => item.qardHasanId === p2pTargetQardHasanId) || null
         : null,
-    [settlementChannel, p2pTargets, p2pTargetLoanId]
+    [settlementChannel, p2pTargets, p2pTargetQardHasanId]
   );
 
   const fifoSplit = useMemo(() => {
@@ -363,7 +363,7 @@ export function SubmitCapitalDepositModal({
             : m.target;
       remMap.set(m.billingMonth, cap);
     }
-    return allocateContributionAmountFifo(
+    return allocateSavingAmountFifo(
       numericAmount,
       effectiveBillingMonths,
       remMap
@@ -395,7 +395,7 @@ export function SubmitCapitalDepositModal({
   const assignedMatchingDirective = useMemo(() => {
     if (activeP2pAssignment) return activeP2pAssignment;
     return (
-      myAssignedP2pContributions.find((dir) => {
+      myAssignedP2pSavings.find((dir) => {
         const covered =
           Array.isArray(dir.billingMonths) && dir.billingMonths.length > 0
             ? dir.billingMonths
@@ -403,9 +403,9 @@ export function SubmitCapitalDepositModal({
               ? [dir.billingMonth]
               : [];
         return covered.some((m) => effectiveBillingMonths.includes(m));
-      }) || myAssignedP2pContributions[0] || null
+      }) || myAssignedP2pSavings[0] || null
     );
-  }, [activeP2pAssignment, myAssignedP2pContributions, effectiveBillingMonths]);
+  }, [activeP2pAssignment, myAssignedP2pSavings, effectiveBillingMonths]);
 
   const centralBlockedByP2p =
     settlementChannel === 'central_account' &&
@@ -738,7 +738,7 @@ export function SubmitCapitalDepositModal({
                               </span>
                               <span className="font-mono text-sky-700 dark:text-sky-400">
                                 {activeP2pAssignment.targetApplicationId ||
-                                  activeP2pAssignment.targetLoanId}
+                                  activeP2pAssignment.targetQardHasanId}
                               </span>
                             </div>
 
@@ -799,13 +799,13 @@ export function SubmitCapitalDepositModal({
                         </div>
                       ) : (
                         <>
-                          {myAssignedP2pContributions.length > 0 && (
+                          {myAssignedP2pSavings.length > 0 && (
                             <div className="space-y-2">
                               <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                                 {tm('selectOneAssignmentHint')}
                               </p>
                               <div className="divide-y divide-slate-200 dark:divide-[#163948] border border-slate-200 dark:border-[#163948] rounded-xl overflow-hidden bg-slate-50/60 dark:bg-[#01141C]/60">
-                                {myAssignedP2pContributions.map((dir) => (
+                                {myAssignedP2pSavings.map((dir) => (
                                   <button
                                     key={dir.id}
                                     type="button"
@@ -852,7 +852,7 @@ export function SubmitCapitalDepositModal({
                               htmlFor="capital-deposit-p2p-target"
                               className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                             >
-                              {myAssignedP2pContributions.length > 0
+                              {myAssignedP2pSavings.length > 0
                                 ? tm('voluntaryTargetLabel')
                                 : t('p2pTargetSelectLabel')}
                             </label>
@@ -868,8 +868,8 @@ export function SubmitCapitalDepositModal({
                               <>
                                 <select
                                   id="capital-deposit-p2p-target"
-                                  value={p2pTargetLoanId}
-                                  onChange={(e) => onSelectP2pTargetLoanId(e.target.value)}
+                                  value={p2pTargetQardHasanId}
+                                  onChange={(e) => onSelectP2pTargetQardHasanId(e.target.value)}
                                   className="w-full min-h-[42px] px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#163948] bg-white dark:bg-[#01131B] text-slate-900 dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
                                 >
                                   {p2pTargets.map((target) => {
@@ -877,12 +877,12 @@ export function SubmitCapitalDepositModal({
                                       target.remainingAssignableAmount ?? target.remainingToFund;
                                     return (
                                       <option
-                                        key={target.loanId}
-                                        value={target.loanId}
+                                        key={target.qardHasanId}
+                                        value={target.qardHasanId}
                                         disabled={rem <= 0}
                                       >
                                         {target.borrowerName} ({target.borrowerCode}) ·{' '}
-                                        {target.applicationId || target.loanId} ·{' '}
+                                        {target.applicationId || target.qardHasanId} ·{' '}
                                         {t('remainingShort')} {formatMoney(rem, ccy)}
                                       </option>
                                     );
@@ -908,19 +908,19 @@ export function SubmitCapitalDepositModal({
                                               selectedP2pTarget.disbursementAccount ||
                                                 selectedP2pTarget.accountMasked ||
                                                 '',
-                                              `target-${selectedP2pTarget.loanId}`,
+                                              `target-${selectedP2pTarget.qardHasanId}`,
                                               t('p2pAccountCopiedTitle')
                                             )
                                           }
                                           className="inline-flex items-center gap-1 font-semibold text-sky-800 dark:text-sky-300 hover:underline cursor-pointer whitespace-nowrap"
                                         >
-                                          {copiedKey === `target-${selectedP2pTarget.loanId}` ? (
+                                          {copiedKey === `target-${selectedP2pTarget.qardHasanId}` ? (
                                             <Check className="w-3 h-3" aria-hidden="true" />
                                           ) : (
                                             <Copy className="w-3 h-3" aria-hidden="true" />
                                           )}
                                           <span>
-                                            {copiedKey === `target-${selectedP2pTarget.loanId}`
+                                            {copiedKey === `target-${selectedP2pTarget.qardHasanId}`
                                               ? t('copiedShort')
                                               : t('copyAccountBtn')}
                                           </span>

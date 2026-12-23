@@ -187,7 +187,7 @@ export function BalanceSheetMemberModal({
     }
   };
 
-  const renderStatusText = (status: MonthlySheetMemberRow['contributionStatus']) => {
+  const renderStatusText = (status: MonthlySheetMemberRow['savingStatus']) => {
     switch (status) {
       case 'paid':
         return (
@@ -226,8 +226,8 @@ export function BalanceSheetMemberModal({
     ? round2(row.thisMonth.qardHasanAmount - row.thisMonth.repaidAmount)
     : 0;
   const targetPct =
-    row && row.contributionTarget > 0
-      ? Math.min(100, Math.round((row.thisMonth.contributionAmount / row.contributionTarget) * 100))
+    row && row.savingTarget > 0
+      ? Math.min(100, Math.round((row.thisMonth.savingAmount / row.savingTarget) * 100))
       : 0;
 
   const initials = row
@@ -298,7 +298,7 @@ export function BalanceSheetMemberModal({
                     <span aria-hidden="true">·</span>
                     <span>{translateRoleLabel(row.role, locale)}</span>
                     <span aria-hidden="true">·</span>
-                    {renderStatusText(row.contributionStatus)}
+                    {renderStatusText(row.savingStatus)}
                     {profile?.status && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -483,7 +483,7 @@ export function BalanceSheetMemberModal({
                     Balance Sheet Ledger — {fullMonthLabel}
                   </h3>
                   <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    Target {formatMoney(row.contributionTarget, currency)} · {targetPct}% met
+                    Target {formatMoney(row.savingTarget, currency)} · {targetPct}% met
                   </span>
                 </div>
 
@@ -506,28 +506,28 @@ export function BalanceSheetMemberModal({
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       <tr>
                         <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">
-                          Contribution
+                          Saving
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {row.previousSummary.contributionAmount > 0
-                            ? formatMoney(row.previousSummary.contributionAmount, currency)
+                          {row.previousSummary.savingAmount > 0
+                            ? formatMoney(row.previousSummary.savingAmount, currency)
                             : '—'}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums whitespace-nowrap bg-emerald-50/20 dark:bg-emerald-950/15">
-                          {row.thisMonth.contributionAmount > 0 ? (
+                          {row.thisMonth.savingAmount > 0 ? (
                             <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                              +{formatMoney(row.thisMonth.contributionAmount, currency)}
+                              +{formatMoney(row.thisMonth.savingAmount, currency)}
                             </span>
-                          ) : row.contributionPendingAmount > 0 ? (
+                          ) : row.savingPendingAmount > 0 ? (
                             <span className="text-amber-700 dark:text-amber-400">
-                              {formatMoney(row.contributionPendingAmount, currency)} pending
+                              {formatMoney(row.savingPendingAmount, currency)} pending
                             </span>
                           ) : (
                             <span className="text-slate-400 dark:text-slate-600">—</span>
                           )}
                         </td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                          {formatMoney(row.thisMonthSummary.contributionAmount, currency)}
+                          {formatMoney(row.thisMonthSummary.savingAmount, currency)}
                         </td>
                       </tr>
 
@@ -616,7 +616,7 @@ export function BalanceSheetMemberModal({
                         typeof row.netAmanahBalance === 'number'
                           ? row.netAmanahBalance
                           : round2(
-                              row.thisMonthSummary.contributionAmount -
+                              row.thisMonthSummary.savingAmount -
                                 row.thisMonthSummary.dueHasanaAmount
                             );
                       return (
@@ -638,19 +638,19 @@ export function BalanceSheetMemberModal({
                   </div>
                   <div className="px-3.5 py-2.5 flex items-center justify-between sm:block gap-2">
                     <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                      {tSheet('cardOverallContrib')}
+                      {tSheet('cardOverallSaving')}
                     </span>
                     <span
                       className={`text-sm font-bold ${
-                        (row.overallContributionDueMonths ?? 0) === 0
+                        (row.overallSavingDueMonths ?? 0) === 0
                           ? 'text-emerald-700 dark:text-emerald-400'
                           : 'text-rose-700 dark:text-rose-400'
                       }`}
                     >
-                      {(row.overallContributionDueMonths ?? 0) === 0
+                      {(row.overallSavingDueMonths ?? 0) === 0
                         ? tSheet('statusClear')
                         : tSheet('dueCountMonths', {
-                            count: row.overallContributionDueMonths ?? 0,
+                            count: row.overallSavingDueMonths ?? 0,
                           })}
                     </span>
                   </div>
@@ -696,10 +696,10 @@ export function BalanceSheetMemberModal({
                     <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-slate-200/80 dark:border-slate-800 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
                       <div className="p-3">
                         <div className="text-xs text-slate-500 dark:text-slate-400">
-                          Total Contributed
+                          Total Saved
                         </div>
                         <div className="mt-1 font-mono tabular-nums text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                          {formatMoney(profile.fundSummary.totalContributed, profile.fundSummary.currency)}
+                          {formatMoney(profile.fundSummary.totalSaved, profile.fundSummary.currency)}
                         </div>
                         <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                           {profile.fundSummary.fundSharePct}% pool share
@@ -724,7 +724,7 @@ export function BalanceSheetMemberModal({
                           Qard History
                         </div>
                         <div className="mt-1 font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
-                          {profile.fundSummary.loansRepaidCount}/{profile.fundSummary.totalLoansTakenCount} repaid
+                          {profile.fundSummary.qardHasansRepaidCount}/{profile.fundSummary.totalQardHasansTakenCount} repaid
                         </div>
                       </div>
                     </div>
@@ -736,16 +736,16 @@ export function BalanceSheetMemberModal({
                           Recent Approved Deposits
                         </span>
                         <span className="font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
-                          {profile.fundSummary.approvedContributionsCount} verified
-                          {profile.fundSummary.pendingContributionsCount > 0
-                            ? ` · ${profile.fundSummary.pendingContributionsCount} pending`
+                          {profile.fundSummary.approvedSavingsCount} verified
+                          {profile.fundSummary.pendingSavingsCount > 0
+                            ? ` · ${profile.fundSummary.pendingSavingsCount} pending`
                             : ''}
                         </span>
                       </div>
 
-                      {profile.fundSummary.recentContributions.length === 0 ? (
+                      {profile.fundSummary.recentSavings.length === 0 ? (
                         <p className="text-[13px] text-slate-500 dark:text-slate-400 py-2">
-                          No approved contribution deposits recorded yet.
+                          No approved savings deposits recorded yet.
                         </p>
                       ) : (
                         <div className="overflow-x-auto border border-slate-200/90 dark:border-slate-800 rounded-xl">
@@ -759,7 +759,7 @@ export function BalanceSheetMemberModal({
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                              {profile.fundSummary.recentContributions.slice(0, 5).map((item) => (
+                              {profile.fundSummary.recentSavings.slice(0, 5).map((item) => (
                                 <tr key={item.id}>
                                   <td className="py-2 px-3 font-mono font-semibold text-slate-900 dark:text-white">
                                     {item.billingMonth}

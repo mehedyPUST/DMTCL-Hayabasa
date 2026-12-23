@@ -16,8 +16,8 @@ const LIFECYCLE_IMAGE_URL =
   'https://i.ibb.co.com/S4dSNDDf/Gemini-Generated-Image-78977406ad2fca69.jpg';
 
 export interface PublicHeroFundTerms {
-  monthlyContributionAmount?: number;
-  maxLoanAmount?: number;
+  monthlySavingAmount?: number;
+  maxQardHasanAmount?: number;
   maxInstallmentMonths?: number;
   currency?: FundConfig['currency'];
 }
@@ -37,15 +37,15 @@ export function Hero({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   const currency = publicTerms?.currency || 'BDT';
-  const liveMaxLoan =
-    typeof publicTerms?.maxLoanAmount === 'number' && publicTerms.maxLoanAmount > 0
-      ? formatMoney(publicTerms.maxLoanAmount, currency)
+  const liveMaxQardHasan =
+    typeof publicTerms?.maxQardHasanAmount === 'number' && publicTerms.maxQardHasanAmount > 0
+      ? formatMoney(publicTerms.maxQardHasanAmount, currency)
       : tHero('terms.ceilingValue');
-  const liveMonthlyContrib =
-    typeof publicTerms?.monthlyContributionAmount === 'number' &&
-    publicTerms.monthlyContributionAmount > 0
-      ? formatMoney(publicTerms.monthlyContributionAmount, currency)
-      : tHero('terms.contribValue');
+  const liveMonthlySaving =
+    typeof publicTerms?.monthlySavingAmount === 'number' &&
+    publicTerms.monthlySavingAmount > 0
+      ? formatMoney(publicTerms.monthlySavingAmount, currency)
+      : tHero('terms.savingValue');
 
   const keyTerms: Array<{
     key: string;
@@ -59,16 +59,16 @@ export function Hero({
       key: 'ceiling',
       kicker: tHero('terms.ceilingKicker'),
       meta: tHero('terms.ceilingMeta'),
-      value: liveMaxLoan,
+      value: liveMaxQardHasan,
       sublabel: tHero('terms.ceilingSub'),
       kickerClass: 'text-emerald-700 dark:text-[#00ED64]',
     },
     {
-      key: 'contrib',
-      kicker: tHero('terms.contribKicker'),
-      meta: tHero('terms.contribMeta'),
-      value: liveMonthlyContrib,
-      sublabel: tHero('terms.contribSub'),
+      key: 'saving',
+      kicker: tHero('terms.savingKicker'),
+      meta: tHero('terms.savingMeta'),
+      value: liveMonthlySaving,
+      sublabel: tHero('terms.savingSub'),
       kickerClass: 'text-teal-700 dark:text-teal-300',
     },
     {
@@ -124,7 +124,7 @@ export function Hero({
               </h1>
 
               <p className="text-[15px] sm:text-base text-slate-600 dark:text-slate-300 leading-[1.7] max-w-2xl animate__animated animate__fadeInUp amanah-stagger-2">
-                {tHero('subheadline', { monthlyAmount: liveMonthlyContrib })}
+                {tHero('subheadline', { monthlyAmount: liveMonthlySaving })}
               </p>
 
               <p className="text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-300/95 animate__animated animate__fadeInUp amanah-stagger-2">

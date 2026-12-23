@@ -15,7 +15,7 @@ import { useTranslations } from 'next-intl';
 import type {
   FundConfig,
   P2pMemberDuesSummary,
-  P2pTargetLoanOption,
+  P2pTargetQardHasanOption,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { formatMoney, round2 } from '../../utils/format.ts';
@@ -33,7 +33,7 @@ import {
 
 interface MultiMemberP2pAssignModalProps {
   open: boolean;
-  targetLoan: P2pTargetLoanOption | null;
+  targetQardHasan: P2pTargetQardHasanOption | null;
   payerDuesList: P2pMemberDuesSummary[];
   loadingDues: boolean;
   relevantMonth: string;
@@ -50,7 +50,7 @@ interface MultiMemberP2pAssignModalProps {
 
 export function MultiMemberP2pAssignModal({
   open,
-  targetLoan,
+  targetQardHasan,
   payerDuesList,
   loadingDues,
   relevantMonth,
@@ -74,7 +74,7 @@ export function MultiMemberP2pAssignModal({
       setSubmitError(null);
       setSubmitting(false);
     }
-  }, [open, targetLoan?.loanId]);
+  }, [open, targetQardHasan?.qardHasanId]);
 
   useEffect(() => {
     if (!open) return;
@@ -85,21 +85,21 @@ export function MultiMemberP2pAssignModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, submitting, onClose]);
 
-  const loanRemaining = useMemo(() => {
-    if (!targetLoan) return 0;
+  const qardHasanRemaining = useMemo(() => {
+    if (!targetQardHasan) return 0;
     return round2(
-      Math.max(0, targetLoan.remainingAssignableAmount ?? targetLoan.remainingToFund ?? 0)
+      Math.max(0, targetQardHasan.remainingAssignableAmount ?? targetQardHasan.remainingToFund ?? 0)
     );
-  }, [targetLoan]);
+  }, [targetQardHasan]);
 
-  const loanAlreadyCovered = useMemo(() => {
-    if (!targetLoan) return 0;
+  const qardHasanAlreadyCovered = useMemo(() => {
+    if (!targetQardHasan) return 0;
     return round2(
-      Math.max(0, targetLoan.p2pFundedAmount || 0) +
-        Math.max(0, targetLoan.p2pInFlightSubmittedAmount || 0) +
-        Math.max(0, targetLoan.p2pOpenAssignedAmount || 0)
+      Math.max(0, targetQardHasan.p2pFundedAmount || 0) +
+        Math.max(0, targetQardHasan.p2pInFlightSubmittedAmount || 0) +
+        Math.max(0, targetQardHasan.p2pOpenAssignedAmount || 0)
     );
-  }, [targetLoan]);
+  }, [targetQardHasan]);
 
   const memberById = useMemo(() => {
     const map = new Map<string, P2pMemberDuesSummary>();
@@ -108,7 +108,7 @@ export function MultiMemberP2pAssignModal({
   }, [payerDuesList]);
 
   const sortedGroups = useMemo(() => {
-    if (!targetLoan) {
+    if (!targetQardHasan) {
       return { freshAvailable: [], partiallyAssignedAvailable: [], unavailable: [] };
     }
     const q = search.trim().toLowerCase();
@@ -118,8 +118,8 @@ export function MultiMemberP2pAssignModal({
             m.memberName.toLowerCase().includes(q) || m.memberCode.toLowerCase().includes(q)
         )
       : payerDuesList;
-    return sortAssignableMembers(filtered, targetLoan.borrowerId);
-  }, [payerDuesList, targetLoan, search]);
+    return sortAssignableMembers(filtered, targetQardHasan.borrowerId);
+  }, [payerDuesList, targetQardHasan, search]);
 
   const selectedEntries = useMemo(() => {
     const entries: Array<{
@@ -159,17 +159,17 @@ export function MultiMemberP2pAssignModal({
     [selectedEntries]
   );
 
-  const remainingAfterSelection = round2(loanRemaining - selectedTotal);
-  const exceedsLoanRemaining = selectedTotal > loanRemaining + 0.005;
+  const remainingAfterSelection = round2(qardHasanRemaining - selectedTotal);
+  const exceedsQardHasanRemaining = selectedTotal > qardHasanRemaining + 0.005;
   const hasInvalidEntry = selectedEntries.some((e) => Boolean(e.invalidReason));
   const isCompletePreview =
-    loanRemaining > 0 && !exceedsLoanRemaining && Math.abs(remainingAfterSelection) <= 0.005;
+    qardHasanRemaining > 0 && !exceedsQardHasanRemaining && Math.abs(remainingAfterSelection) <= 0.005;
   const canSubmit =
     !submitting &&
     selectedEntries.length > 0 &&
     !hasInvalidEntry &&
-    !exceedsLoanRemaining &&
-    loanRemaining > 0;
+    !exceedsQardHasanRemaining &&
+    qardHasanRemaining > 0;
 
   function toggleMember(member: P2pMemberDuesSummary) {
     if (submitting) return;
@@ -187,10 +187,10 @@ export function MultiMemberP2pAssignModal({
           return sum + (Number.isFinite(val) && val > 0 ? val : 0);
         }, 0)
       );
-      const availableLoanGap = round2(Math.max(0, loanRemaining - otherSelected));
+      const availableQardHasanGap = round2(Math.max(0, qardHasanRemaining - otherSelected));
       const suggested =
-        availableLoanGap > 0
-          ? computeSuggestedSelectionAmount(member, mode, availableLoanGap)
+        availableQardHasanGap > 0
+          ? computeSuggestedSelectionAmount(member, mode, availableQardHasanGap)
           : getMemberModeMax(member, mode);
       return {
         ...prev,
@@ -228,7 +228,7 @@ export function MultiMemberP2pAssignModal({
           return sum + (Number.isFinite(val) && val > 0 ? val : 0);
         }, 0)
       );
-      const availableGap = round2(Math.max(0, loanRemaining - otherSelected));
+      const availableGap = round2(Math.max(0, qardHasanRemaining - otherSelected));
       let nextAmount = Number.isFinite(currentNum) && currentNum > 0 ? currentNum : availableGap;
       if (nextAmount > maxForNext) nextAmount = maxForNext;
       if (availableGap > 0 && nextAmount > availableGap) nextAmount = availableGap;
@@ -254,7 +254,7 @@ export function MultiMemberP2pAssignModal({
           return sum + (Number.isFinite(val) && val > 0 ? val : 0);
         }, 0)
       );
-      const gap = round2(Math.max(0, loanRemaining - otherSelected));
+      const gap = round2(Math.max(0, qardHasanRemaining - otherSelected));
       const suggested = computeSuggestedSelectionAmount(member, mode, gap);
       return {
         ...prev,
@@ -267,7 +267,7 @@ export function MultiMemberP2pAssignModal({
   }
 
   async function handleConfirm() {
-    if (!targetLoan || !canSubmit) return;
+    if (!targetQardHasan || !canSubmit) return;
     setSubmitting(true);
     setSubmitError(null);
 
@@ -279,7 +279,7 @@ export function MultiMemberP2pAssignModal({
     for (const entry of selectedEntries) {
       const payload = buildMemberAssignmentPayload({
         member: entry.member,
-        targetLoanId: targetLoan.loanId,
+        targetQardHasanId: targetQardHasan.qardHasanId,
         relevantMonth,
         amount: entry.amount,
         mode: entry.mode,
@@ -298,7 +298,7 @@ export function MultiMemberP2pAssignModal({
       }
     }
 
-    const remainingAfter = round2(Math.max(0, loanRemaining - assignedTotal));
+    const remainingAfter = round2(Math.max(0, qardHasanRemaining - assignedTotal));
     setSubmitting(false);
 
     if (assignedCount > 0) {
@@ -318,7 +318,7 @@ export function MultiMemberP2pAssignModal({
     member: P2pMemberDuesSummary,
     variant: 'fresh' | 'partial' | 'unavailable'
   ) {
-    const { contribCap, kistiCap, totalCap } = getMemberAssignableCaps(member);
+    const { savingCap, kistiCap, totalCap } = getMemberAssignableCaps(member);
     const selectedDraft = drafts[member.memberId];
     const isSelected = Boolean(selectedDraft);
     const isDisabled = variant === 'unavailable' || submitting;
@@ -326,7 +326,7 @@ export function MultiMemberP2pAssignModal({
       Math.max(0, member.totalOpenP2pAssignedAmount || 0) +
         Math.max(0, member.totalInFlightP2pSubmittedAmount || 0)
     );
-    const hasBothDues = contribCap > 0 && kistiCap > 0;
+    const hasBothDues = savingCap > 0 && kistiCap > 0;
     const modeMax = selectedDraft ? getMemberModeMax(member, selectedDraft.mode) : totalCap;
     const enteredNum = selectedDraft ? Number(selectedDraft.amount) : 0;
     const entryError =
@@ -411,9 +411,9 @@ export function MultiMemberP2pAssignModal({
 
                 {totalCap > 0 && (
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    {contribCap > 0 && (
+                    {savingCap > 0 && (
                       <span>
-                        {th('savingsLabel')}: {formatMoney(contribCap, ccy)}
+                        {th('savingsLabel')}: {formatMoney(savingCap, ccy)}
                       </span>
                     )}
                     {kistiCap > 0 && (
@@ -479,7 +479,7 @@ export function MultiMemberP2pAssignModal({
 
                   {hasBothDues && (
                     <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-0.5 text-[11px] shrink-0 self-start sm:self-center">
-                      {(['auto', 'contribution', 'installment'] as const).map((m) => {
+                      {(['auto', 'saving', 'installment'] as const).map((m) => {
                         const active = selectedDraft.mode === m;
                         return (
                           <button
@@ -494,7 +494,7 @@ export function MultiMemberP2pAssignModal({
                           >
                             {m === 'auto'
                               ? th('multiModal.modeAuto')
-                              : m === 'contribution'
+                              : m === 'saving'
                                 ? th('savingsLabel')
                                 : th('kistiLabel')}
                           </button>
@@ -508,10 +508,10 @@ export function MultiMemberP2pAssignModal({
                   <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
                     {entryError}
                   </p>
-                ) : splitPreview && splitPreview.contributionAmount > 0 && splitPreview.installmentAmount > 0 ? (
+                ) : splitPreview && splitPreview.savingAmount > 0 && splitPreview.installmentAmount > 0 ? (
                   <p className="text-[11px] font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
                     {th('multiModal.splitPreview', {
-                      savings: formatMoney(splitPreview.contributionAmount, ccy),
+                      savings: formatMoney(splitPreview.savingAmount, ccy),
                       kisti: formatMoney(splitPreview.installmentAmount, ccy),
                     })}
                   </p>
@@ -526,7 +526,7 @@ export function MultiMemberP2pAssignModal({
 
   return (
     <AnimatePresence>
-      {open && targetLoan && (
+      {open && targetQardHasan && (
         <div
           className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center sm:p-4"
           role="dialog"
@@ -556,25 +556,25 @@ export function MultiMemberP2pAssignModal({
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   <ArrowRightLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="font-mono">{targetLoan.applicationId || targetLoan.loanId}</span>
+                  <span className="font-mono">{targetQardHasan.applicationId || targetQardHasan.qardHasanId}</span>
                 </div>
                 <h3
                   id="p2p-multi-assign-title"
                   className="text-base font-bold text-slate-900 dark:text-white truncate"
                 >
-                  {th('multiModal.title', { name: targetLoan.borrowerName })}
+                  {th('multiModal.title', { name: targetQardHasan.borrowerName })}
                 </h3>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   <span>
-                    {th('multiModal.loanTotal')}: {formatMoney(targetLoan.amount, ccy)}
+                    {th('multiModal.qardHasanTotal')}: {formatMoney(targetQardHasan.amount, ccy)}
                   </span>
-                  {loanAlreadyCovered > 0 && (
+                  {qardHasanAlreadyCovered > 0 && (
                     <span>
-                      {th('multiModal.alreadyCovered')}: {formatMoney(loanAlreadyCovered, ccy)}
+                      {th('multiModal.alreadyCovered')}: {formatMoney(qardHasanAlreadyCovered, ccy)}
                     </span>
                   )}
                   <span className="font-semibold text-slate-900 dark:text-white">
-                    {th('remainingToAssign')}: {formatMoney(loanRemaining, ccy)}
+                    {th('remainingToAssign')}: {formatMoney(qardHasanRemaining, ccy)}
                   </span>
                 </div>
               </div>
@@ -673,12 +673,12 @@ export function MultiMemberP2pAssignModal({
                 </div>
               )}
 
-              {exceedsLoanRemaining && (
+              {exceedsQardHasanRemaining && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900/70 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
-                    {th('multiModal.exceedsLoanRemaining', {
-                      excess: formatMoney(round2(selectedTotal - loanRemaining), ccy),
+                    {th('multiModal.exceedsQardHasanRemaining', {
+                      excess: formatMoney(round2(selectedTotal - qardHasanRemaining), ccy),
                     })}
                   </span>
                 </div>
@@ -690,7 +690,7 @@ export function MultiMemberP2pAssignModal({
                     {th('multiModal.neededLabel')}
                   </div>
                   <div className="font-mono text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {formatMoney(loanRemaining, ccy)}
+                    {formatMoney(qardHasanRemaining, ccy)}
                   </div>
                 </div>
                 <div>
@@ -699,7 +699,7 @@ export function MultiMemberP2pAssignModal({
                   </div>
                   <div
                     className={`font-mono text-sm font-bold tabular-nums ${
-                      exceedsLoanRemaining
+                      exceedsQardHasanRemaining
                         ? 'text-rose-600 dark:text-rose-400'
                         : selectedTotal > 0
                           ? 'text-emerald-700 dark:text-emerald-400'
@@ -717,7 +717,7 @@ export function MultiMemberP2pAssignModal({
                     className={`font-mono text-sm font-bold tabular-nums inline-flex items-center justify-end gap-1 ${
                       isCompletePreview
                         ? 'text-emerald-700 dark:text-emerald-400'
-                        : exceedsLoanRemaining
+                        : exceedsQardHasanRemaining
                           ? 'text-rose-600 dark:text-rose-400'
                           : 'text-slate-900 dark:text-white'
                     }`}
@@ -726,8 +726,8 @@ export function MultiMemberP2pAssignModal({
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     )}
                     <span>
-                      {exceedsLoanRemaining
-                        ? `+${formatMoney(round2(selectedTotal - loanRemaining), ccy)}`
+                      {exceedsQardHasanRemaining
+                        ? `+${formatMoney(round2(selectedTotal - qardHasanRemaining), ccy)}`
                         : formatMoney(Math.max(0, remainingAfterSelection), ccy)}
                     </span>
                   </div>

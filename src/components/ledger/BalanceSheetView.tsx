@@ -48,7 +48,7 @@ import type {
   PublicUser,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
-import { resolveMonthlyContributionTarget } from '../../utils/contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from '../../utils/contributionSchedule.ts';
 import { formatMoney, getDhakaCurrentYearMonth, round2 } from '../../utils/format.ts';
 import type { WorkspaceSessionInfo } from '../../utils/googleWorkspace.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
@@ -78,13 +78,13 @@ type SortField =
   | 'serialNo'
   | 'name'
   | 'memberCode'
-  | 'prevContrib'
+  | 'prevSaving'
   | 'prevQard'
   | 'prevDue'
-  | 'currContrib'
+  | 'currSaving'
   | 'currQard'
   | 'currRefund'
-  | 'closingContrib'
+  | 'closingSaving'
   | 'closingQard'
   | 'closingDue'
   | 'status';
@@ -168,7 +168,7 @@ function escapeCsvCell(value: string | number): string {
   return str;
 }
 
-function statusSortRank(status: MonthlySheetMemberRow['contributionStatus']): number {
+function statusSortRank(status: MonthlySheetMemberRow['savingStatus']): number {
   switch (status) {
     case 'paid':
       return 0;
@@ -602,21 +602,21 @@ export function BalanceSheetView({
     let pending = 0;
     let unpaid = 0;
     let qardHasan = 0;
-    let pendingContributionTotal = 0;
+    let pendingSavingTotal = 0;
     let installmentDueTotal = 0;
 
     for (const r of rows) {
-      if (r.contributionStatus === 'paid') {
+      if (r.savingStatus === 'paid') {
         paid += 1;
       } else {
         unpaid += 1;
-        if (r.contributionStatus === 'partial') partial += 1;
-        else if (r.contributionStatus === 'pending') pending += 1;
+        if (r.savingStatus === 'partial') partial += 1;
+        else if (r.savingStatus === 'pending') pending += 1;
       }
       if (r.hasQardHasan || r.thisMonthSummary.qardHasanAmount > 0 || r.thisMonth.repaidAmount > 0) {
         qardHasan += 1;
       }
-      pendingContributionTotal += r.contributionPendingAmount || 0;
+      pendingSavingTotal += r.savingPendingAmount || 0;
       installmentDueTotal += r.installmentDueThisMonth || 0;
     }
 
@@ -628,7 +628,7 @@ export function BalanceSheetView({
       due: unpaid,
       strictlyUnpaid: Math.max(0, unpaid - partial - pending),
       qardHasan,
-      pendingContributionTotal: round2(pendingContributionTotal),
+      pendingSavingTotal: round2(pendingSavingTotal),
       installmentDueTotal: round2(installmentDueTotal),
     };
   }, [rows]);
@@ -639,7 +639,7 @@ export function BalanceSheetView({
       ? 0
       : sheet
         ? round2(sheet.monthlyTarget)
-        : round2(resolveMonthlyContributionTarget(config, activeMonth));
+        : round2(resolveMonthlySavingTarget(config, activeMonth));
   const expectedCollection = useMemo(
     () => round2(rows.length * monthlyTarget),
     [rows.length, monthlyTarget]
@@ -647,7 +647,7 @@ export function BalanceSheetView({
 
   const collectionRatePct = useMemo(() => {
     if (!sheet || expectedCollection <= 0) return 0;
-    return Math.round((sheet.thisMonthOnly.contributionAmount / expectedCollection) * 100);
+    return Math.round((sheet.thisMonthOnly.savingAmount / expectedCollection) * 100);
   }, [sheet, expectedCollection]);
 
   const netLiquidFund = useMemo(() => {
@@ -666,7 +666,7 @@ export function BalanceSheetView({
         netCashFlow: 0,
       };
     }
-    const inflow = round2(sheet.thisMonthOnly.contributionAmount + sheet.thisMonthRepaidAmount);
+    const inflow = round2(sheet.thisMonthOnly.savingAmount + sheet.thisMonthRepaidAmount);
     const outflow = round2(sheet.thisMonthOnly.qardHasanAmount);
     const netCashFlow = round2(inflow - outflow);
     return { inflow, outflow, netCashFlow };
@@ -697,8 +697,8 @@ export function BalanceSheetView({
         case 'memberCode':
           cmp = a.memberCode.localeCompare(b.memberCode);
           break;
-        case 'prevContrib':
-          cmp = a.previousSummary.contributionAmount - b.previousSummary.contributionAmount;
+        case 'prevSaving':
+          cmp = a.previousSummary.savingAmount - b.previousSummary.savingAmount;
           break;
         case 'prevQard':
           cmp = a.previousSummary.qardHasanAmount - b.previousSummary.qardHasanAmount;
@@ -706,8 +706,8 @@ export function BalanceSheetView({
         case 'prevDue':
           cmp = a.previousSummary.dueHasanaAmount - b.previousSummary.dueHasanaAmount;
           break;
-        case 'currContrib':
-          cmp = a.thisMonth.contributionAmount - b.thisMonth.contributionAmount;
+        case 'currSaving':
+          cmp = a.thisMonth.savingAmount - b.thisMonth.savingAmount;
           break;
         case 'currQard':
           cmp = a.thisMonth.qardHasanAmount - b.thisMonth.qardHasanAmount;
@@ -715,8 +715,8 @@ export function BalanceSheetView({
         case 'currRefund':
           cmp = a.thisMonth.repaidAmount - b.thisMonth.repaidAmount;
           break;
-        case 'closingContrib':
-          cmp = a.thisMonthSummary.contributionAmount - b.thisMonthSummary.contributionAmount;
+        case 'closingSaving':
+          cmp = a.thisMonthSummary.savingAmount - b.thisMonthSummary.savingAmount;
           break;
         case 'closingQard':
           cmp = a.thisMonthSummary.qardHasanAmount - b.thisMonthSummary.qardHasanAmount;
@@ -725,7 +725,7 @@ export function BalanceSheetView({
           cmp = a.thisMonthSummary.dueHasanaAmount - b.thisMonthSummary.dueHasanaAmount;
           break;
         case 'status':
-          cmp = statusSortRank(a.contributionStatus) - statusSortRank(b.contributionStatus);
+          cmp = statusSortRank(a.savingStatus) - statusSortRank(b.savingStatus);
           break;
         default:
           cmp = a.serialNo - b.serialNo;
@@ -740,8 +740,8 @@ export function BalanceSheetView({
   const mobileCardRows = useMemo(() => {
     const q = mobileCardSearch.trim().toLowerCase();
     return filteredRows.filter((row) => {
-      if (mobileCardFilter === 'paid' && row.contributionStatus !== 'paid') return false;
-      if (mobileCardFilter === 'due' && row.contributionStatus === 'paid') return false;
+      if (mobileCardFilter === 'paid' && row.savingStatus !== 'paid') return false;
+      if (mobileCardFilter === 'due' && row.savingStatus === 'paid') return false;
       if (
         mobileCardFilter === 'qard' &&
         !row.hasQardHasan &&
@@ -779,10 +779,10 @@ export function BalanceSheetView({
     const fmt = (v: number) => formatMoney(v, ccy);
     const fmtSigned = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${formatMoney(Math.abs(v), ccy)}`;
 
-    const contribRolloverOk =
+    const savingRolloverOk =
       Math.abs(
-        round2(sheet.previousMonthSummary.contributionAmount + sheet.thisMonthOnly.contributionAmount) -
-          sheet.thisMonthSummary.contributionAmount
+        round2(sheet.previousMonthSummary.savingAmount + sheet.thisMonthOnly.savingAmount) -
+          sheet.thisMonthSummary.savingAmount
       ) < 0.01;
     const dueRolloverOk =
       Math.abs(
@@ -808,11 +808,11 @@ export function BalanceSheetView({
         id: 'monthly-target',
         group: 'Membership & Targets',
         variable: 'Monthly Savings Target (Per Member)',
-        basis: 'FundConfig.monthlyContributionAmount',
+        basis: 'FundConfig.monthlySavingAmount',
         prevValue: fmt(
           prevMonthKey < projectStartYm
             ? 0
-            : round2(resolveMonthlyContributionTarget(config, prevMonthKey))
+            : round2(resolveMonthlySavingTarget(config, prevMonthKey))
         ),
         currValue: fmt(monthlyTarget),
         closingValue: fmt(monthlyTarget),
@@ -836,50 +836,50 @@ export function BalanceSheetView({
         prevValue: '—',
         currValue: `${filterCounts.paid} Paid · ${filterCounts.partial} Partial · ${filterCounts.pending} Pending · ${filterCounts.strictlyUnpaid} Due`,
         closingValue: `${collectionRatePct}% cleared`,
-        formula: `=ROUND(${fmt(sheet.thisMonthOnly.contributionAmount)} / ${fmt(expectedCollection)} * 100) → ${collectionRatePct}%`,
+        formula: `=ROUND(${fmt(sheet.thisMonthOnly.savingAmount)} / ${fmt(expectedCollection)} * 100) → ${collectionRatePct}%`,
         highlight: collectionRatePct >= 80 ? 'emerald' : 'amber',
       },
       {
-        id: 'prev-cumul-contrib',
+        id: 'prev-cumul-saving',
         group: 'Savings Ledger',
         variable: 'Previous Months Cumulative Savings',
         basis: `=SUM('Balance Sheet'!C1:C${lastRowNum}) (< ${activeMonth})`,
-        prevValue: fmt(sheet.previousMonthSummary.contributionAmount),
+        prevValue: fmt(sheet.previousMonthSummary.savingAmount),
         currValue: '—',
-        closingValue: fmt(sheet.previousMonthSummary.contributionAmount),
-        formula: `=SUM(Approved Contributions before ${activeMonth}) → ${fmt(sheet.previousMonthSummary.contributionAmount)}`,
+        closingValue: fmt(sheet.previousMonthSummary.savingAmount),
+        formula: `=SUM(Approved Contributions before ${activeMonth}) → ${fmt(sheet.previousMonthSummary.savingAmount)}`,
       },
       {
-        id: 'curr-contrib',
+        id: 'curr-saving',
         group: 'Savings Ledger',
         variable: `Current Month Approved Savings (${shortMonthLabel})`,
         basis: `=SUM('Balance Sheet'!F1:F${lastRowNum})`,
         prevValue: '—',
-        currValue: `+${fmt(sheet.thisMonthOnly.contributionAmount)}`,
-        closingValue: fmt(sheet.thisMonthOnly.contributionAmount),
-        formula: `=SUM('Balance Sheet'!F1:F${lastRowNum}) → ${fmt(sheet.thisMonthOnly.contributionAmount)} verified in ${shortMonthLabel}`,
+        currValue: `+${fmt(sheet.thisMonthOnly.savingAmount)}`,
+        closingValue: fmt(sheet.thisMonthOnly.savingAmount),
+        formula: `=SUM('Balance Sheet'!F1:F${lastRowNum}) → ${fmt(sheet.thisMonthOnly.savingAmount)} verified in ${shortMonthLabel}`,
         highlight: 'emerald',
       },
       {
-        id: 'curr-pending-contrib',
+        id: 'curr-pending-saving',
         group: 'Savings Ledger',
         variable: 'Current Month Pending Savings (Unverified)',
         basis: `=SUM(Pending Receipts in ${activeMonth})`,
         prevValue: '—',
-        currValue: filterCounts.pendingContributionTotal > 0 ? fmt(filterCounts.pendingContributionTotal) : '—',
-        closingValue: filterCounts.pendingContributionTotal > 0 ? `${fmt(filterCounts.pendingContributionTotal)} pending` : fmt(0),
-        formula: `=SUMIFS(Contributions, Month="${activeMonth}", Status="pending") → ${fmt(filterCounts.pendingContributionTotal)}`,
-        highlight: filterCounts.pendingContributionTotal > 0 ? 'amber' : 'neutral',
+        currValue: filterCounts.pendingSavingTotal > 0 ? fmt(filterCounts.pendingSavingTotal) : '—',
+        closingValue: filterCounts.pendingSavingTotal > 0 ? `${fmt(filterCounts.pendingSavingTotal)} pending` : fmt(0),
+        formula: `=SUMIFS(Contributions, Month="${activeMonth}", Status="pending") → ${fmt(filterCounts.pendingSavingTotal)}`,
+        highlight: filterCounts.pendingSavingTotal > 0 ? 'amber' : 'neutral',
       },
       {
-        id: 'closing-cumul-contrib',
+        id: 'closing-cumul-saving',
         group: 'Savings Ledger',
         variable: `Closing Cumulative Savings (Rolls to ${nextMonthLabel})`,
         basis: `=PrevCumulContrib + CurrMonthContrib`,
-        prevValue: fmt(sheet.previousMonthSummary.contributionAmount),
-        currValue: `+${fmt(sheet.thisMonthOnly.contributionAmount)}`,
-        closingValue: fmt(sheet.thisMonthSummary.contributionAmount),
-        formula: `=${fmt(sheet.previousMonthSummary.contributionAmount)} + ${fmt(sheet.thisMonthOnly.contributionAmount)} = ${fmt(sheet.thisMonthSummary.contributionAmount)}`,
+        prevValue: fmt(sheet.previousMonthSummary.savingAmount),
+        currValue: `+${fmt(sheet.thisMonthOnly.savingAmount)}`,
+        closingValue: fmt(sheet.thisMonthSummary.savingAmount),
+        formula: `=${fmt(sheet.previousMonthSummary.savingAmount)} + ${fmt(sheet.thisMonthOnly.savingAmount)} = ${fmt(sheet.thisMonthSummary.savingAmount)}`,
         highlight: 'emerald',
       },
       {
@@ -979,7 +979,7 @@ export function BalanceSheetView({
         prevValue: '—',
         currValue: `+${fmt(cashFlowMetrics.inflow)}`,
         closingValue: fmt(cashFlowMetrics.inflow),
-        formula: `=${fmt(sheet.thisMonthOnly.contributionAmount)} + ${fmt(sheet.thisMonthRepaidAmount)} = ${fmt(cashFlowMetrics.inflow)}`,
+        formula: `=${fmt(sheet.thisMonthOnly.savingAmount)} + ${fmt(sheet.thisMonthRepaidAmount)} = ${fmt(cashFlowMetrics.inflow)}`,
         highlight: 'emerald',
       },
       {
@@ -1027,14 +1027,14 @@ export function BalanceSheetView({
       ...(fundSources
         ? [
             {
-              id: 'pool-monthly-contrib-avail',
+              id: 'pool-monthly-saving-avail',
               group: 'Separated Fund Pools',
               variable: 'Monthly Savings Pool (Available)',
               basis: '=MonthlyContribInflow − DisbursedFromSavings',
-              prevValue: fmt(fundSources.monthlyContributionsInflow),
-              currValue: `−${fmt(fundSources.monthlyContributionsDisbursed)}`,
-              closingValue: fmt(fundSources.monthlyContributionsAvailable),
-              formula: `=${fmt(fundSources.monthlyContributionsInflow)} − ${fmt(fundSources.monthlyContributionsDisbursed)} = ${fmt(fundSources.monthlyContributionsAvailable)}`,
+              prevValue: fmt(fundSources.monthlySavingsInflow),
+              currValue: `−${fmt(fundSources.monthlySavingsDisbursed)}`,
+              closingValue: fmt(fundSources.monthlySavingsAvailable),
+              formula: `=${fmt(fundSources.monthlySavingsInflow)} − ${fmt(fundSources.monthlySavingsDisbursed)} = ${fmt(fundSources.monthlySavingsAvailable)}`,
               highlight: 'emerald' as const,
             },
             {
@@ -1082,7 +1082,7 @@ export function BalanceSheetView({
               prevValue: fmt(monthlyLiquidityPlan.monthlyTotalCollection),
               currValue: `−${fmt(monthlyLiquidityPlan.monthlyDisbursedSoFar)}`,
               closingValue: fmt(monthlyLiquidityPlan.monthlyRemainingCapacity),
-              formula: `=${fmt(monthlyLiquidityPlan.monthlyContributionsCollected)} + ${fmt(monthlyLiquidityPlan.monthlyInstallmentRefundsCollected)} − ${fmt(monthlyLiquidityPlan.monthlyDisbursedSoFar)} = ${fmt(monthlyLiquidityPlan.monthlyRemainingCapacity)}`,
+              formula: `=${fmt(monthlyLiquidityPlan.monthlySavingsCollected)} + ${fmt(monthlyLiquidityPlan.monthlyInstallmentRefundsCollected)} − ${fmt(monthlyLiquidityPlan.monthlyDisbursedSoFar)} = ${fmt(monthlyLiquidityPlan.monthlyRemainingCapacity)}`,
               highlight: monthlyLiquidityPlan.shortfallAmount > 0 ? ('amber' as const) : ('emerald' as const),
             },
             {
@@ -1091,9 +1091,9 @@ export function BalanceSheetView({
               variable: 'Approved Qard Demand vs Shortfall (Deferral Trigger)',
               basis: '=MAX(0, QueuedApprovedDemand − RemainingCapacity)',
               prevValue: fmt(monthlyLiquidityPlan.queuedApprovedDemand),
-              currValue: `${monthlyLiquidityPlan.deferredLoansCount} deferred`,
+              currValue: `${monthlyLiquidityPlan.deferredQardHasansCount} deferred`,
               closingValue: fmt(monthlyLiquidityPlan.shortfallAmount),
-              formula: `Queued Demand: ${fmt(monthlyLiquidityPlan.queuedApprovedDemand)} · Shortfall: ${fmt(monthlyLiquidityPlan.shortfallAmount)} · Deferred: ${monthlyLiquidityPlan.deferredLoansCount}`,
+              formula: `Queued Demand: ${fmt(monthlyLiquidityPlan.queuedApprovedDemand)} · Shortfall: ${fmt(monthlyLiquidityPlan.shortfallAmount)} · Deferred: ${monthlyLiquidityPlan.deferredQardHasansCount}`,
               highlight: monthlyLiquidityPlan.shortfallAmount > 0 ? ('rose' as const) : ('emerald' as const),
             },
           ]
@@ -1105,9 +1105,9 @@ export function BalanceSheetView({
         basis: '=AND(PrevContrib+Curr=Close, PrevDue+Drawn-Refund=CloseDue)',
         prevValue: prevMonthLabel,
         currValue: shortMonthLabel,
-        closingValue: contribRolloverOk && dueRolloverOk ? 'BALANCED ✓' : 'CHECK DELTA',
-        formula: `=AND(ContribCheck=${contribRolloverOk ? 'TRUE' : 'FALSE'}, QardDueCheck=${dueRolloverOk ? 'TRUE' : 'FALSE'})`,
-        highlight: contribRolloverOk && dueRolloverOk ? 'emerald' : 'rose',
+        closingValue: savingRolloverOk && dueRolloverOk ? 'BALANCED ✓' : 'CHECK DELTA',
+        formula: `=AND(ContribCheck=${savingRolloverOk ? 'TRUE' : 'FALSE'}, QardDueCheck=${dueRolloverOk ? 'TRUE' : 'FALSE'})`,
+        highlight: savingRolloverOk && dueRolloverOk ? 'emerald' : 'rose',
       },
     ];
   }, [
@@ -1186,8 +1186,8 @@ export function BalanceSheetView({
           formula: `=COUNTA(B1:B${rows.length})  →  ${rows.length} Active Members`,
         },
         2: {
-          value: fmt(sheet.previousMonthSummary.contributionAmount),
-          formula: `=SUM(C1:C${rows.length})  →  ${fmt(sheet.previousMonthSummary.contributionAmount)}`,
+          value: fmt(sheet.previousMonthSummary.savingAmount),
+          formula: `=SUM(C1:C${rows.length})  →  ${fmt(sheet.previousMonthSummary.savingAmount)}`,
         },
         3: {
           value: fmt(sheet.previousMonthSummary.qardHasanAmount),
@@ -1198,8 +1198,8 @@ export function BalanceSheetView({
           formula: `=SUM(E1:E${rows.length})  →  ${fmt(sheet.previousMonthSummary.dueHasanaAmount)}`,
         },
         5: {
-          value: fmt(sheet.thisMonthOnly.contributionAmount),
-          formula: `=SUM(F1:F${rows.length})  →  ${fmt(sheet.thisMonthOnly.contributionAmount)} (${collectionRatePct}% of target)`,
+          value: fmt(sheet.thisMonthOnly.savingAmount),
+          formula: `=SUM(F1:F${rows.length})  →  ${fmt(sheet.thisMonthOnly.savingAmount)} (${collectionRatePct}% of target)`,
         },
         6: {
           value: fmt(sheet.thisMonthOnly.qardHasanAmount),
@@ -1210,8 +1210,8 @@ export function BalanceSheetView({
           formula: `=SUM(H1:H${rows.length})  →  ${fmt(sheet.thisMonthRepaidAmount)} total Qard Hasan refunded in ${shortMonthLabel}`,
         },
         8: {
-          value: fmt(sheet.thisMonthSummary.contributionAmount),
-          formula: `=C${totalRowNum}+F${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.contributionAmount)}`,
+          value: fmt(sheet.thisMonthSummary.savingAmount),
+          formula: `=C${totalRowNum}+F${totalRowNum}  →  ${fmt(sheet.thisMonthSummary.savingAmount)}`,
         },
         9: {
           value: fmt(sheet.thisMonthSummary.qardHasanAmount),
@@ -1244,11 +1244,11 @@ export function BalanceSheetView({
     }
 
     const statusLabel =
-      row.contributionStatus === 'paid'
+      row.savingStatus === 'paid'
         ? t('statusPaid')
-        : row.contributionStatus === 'partial'
+        : row.savingStatus === 'partial'
           ? t('statusPartial')
-          : row.contributionStatus === 'pending'
+          : row.savingStatus === 'pending'
             ? t('statusPending')
             : t('statusDue');
 
@@ -1269,8 +1269,8 @@ export function BalanceSheetView({
           : `="${row.memberCode}"  // Member ID · Double-click for details`,
       },
       2: {
-        value: fmt(row.previousSummary.contributionAmount),
-        formula: `=SUMIFS(Contributions, Member="${row.memberCode}", Month<"${activeMonth}")  →  ${fmt(row.previousSummary.contributionAmount)}`,
+        value: fmt(row.previousSummary.savingAmount),
+        formula: `=SUMIFS(Contributions, Member="${row.memberCode}", Month<"${activeMonth}")  →  ${fmt(row.previousSummary.savingAmount)}`,
       },
       3: {
         value: fmt(row.previousSummary.qardHasanAmount),
@@ -1281,11 +1281,11 @@ export function BalanceSheetView({
         formula: `=OPENING_QARD_DUE("${row.memberCode}", "${prevMonthKey}")  →  ${fmt(row.previousSummary.dueHasanaAmount)}`,
       },
       5: {
-        value: fmt(row.thisMonth.contributionAmount),
+        value: fmt(row.thisMonth.savingAmount),
         formula:
-          row.contributionPendingAmount > 0
-            ? `=SUMIFS(Contributions, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.contributionAmount)} (+${fmt(row.contributionPendingAmount)} awaiting review)`
-            : `=SUMIFS(Contributions, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.contributionAmount)} (Target: ${fmt(row.contributionTarget)})`,
+          row.savingPendingAmount > 0
+            ? `=SUMIFS(Contributions, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.savingAmount)} (+${fmt(row.savingPendingAmount)} awaiting review)`
+            : `=SUMIFS(Contributions, Month="${activeMonth}", Status="approved")  →  ${fmt(row.thisMonth.savingAmount)} (Target: ${fmt(row.savingTarget)})`,
       },
       6: {
         value: fmt(row.thisMonth.qardHasanAmount),
@@ -1296,8 +1296,8 @@ export function BalanceSheetView({
         formula: `=SUMIFS(QardRefunds, Member="${row.memberCode}", Month="${activeMonth}")  →  ${fmt(row.thisMonth.repaidAmount)} refunded in ${shortMonthLabel}`,
       },
       8: {
-        value: fmt(row.thisMonthSummary.contributionAmount),
-        formula: `=C${sheetRowNum}+F${sheetRowNum}  // ${fmt(row.previousSummary.contributionAmount)} + ${fmt(row.thisMonth.contributionAmount)} = ${fmt(row.thisMonthSummary.contributionAmount)}`,
+        value: fmt(row.thisMonthSummary.savingAmount),
+        formula: `=C${sheetRowNum}+F${sheetRowNum}  // ${fmt(row.previousSummary.savingAmount)} + ${fmt(row.thisMonth.savingAmount)} = ${fmt(row.thisMonthSummary.savingAmount)}`,
       },
       9: {
         value: fmt(row.thisMonthSummary.qardHasanAmount),
@@ -1309,7 +1309,7 @@ export function BalanceSheetView({
       },
       11: {
         value: statusLabel,
-        formula: `=IF(F${sheetRowNum}>=${row.contributionTarget},"Paid",IF(F${sheetRowNum}>0,"Partial",IF(Pending>0,"Pending","Due")))  →  ${statusLabel}`,
+        formula: `=IF(F${sheetRowNum}>=${row.savingTarget},"Paid",IF(F${sheetRowNum}>0,"Partial",IF(Pending>0,"Pending","Due")))  →  ${statusLabel}`,
       },
     };
 
@@ -1457,31 +1457,31 @@ export function BalanceSheetView({
       idx + 1,
       row.name,
       row.memberCode,
-      row.previousSummary.contributionAmount,
+      row.previousSummary.savingAmount,
       row.previousSummary.qardHasanAmount,
       row.previousSummary.dueHasanaAmount,
-      row.thisMonth.contributionAmount,
-      row.contributionPendingAmount,
+      row.thisMonth.savingAmount,
+      row.savingPendingAmount,
       row.thisMonth.qardHasanAmount,
       row.thisMonth.repaidAmount,
-      row.thisMonthSummary.contributionAmount,
+      row.thisMonthSummary.savingAmount,
       row.thisMonthSummary.qardHasanAmount,
       row.thisMonthSummary.dueHasanaAmount,
-      row.contributionStatus.toUpperCase(),
+      row.savingStatus.toUpperCase(),
     ]);
 
     const totalsRow = [
       'TOTAL',
       `Cooperative Totals (${rows.length} Active Members)`,
       '',
-      sheet.previousMonthSummary.contributionAmount,
+      sheet.previousMonthSummary.savingAmount,
       sheet.previousMonthSummary.qardHasanAmount,
       sheet.previousMonthSummary.dueHasanaAmount,
-      sheet.thisMonthOnly.contributionAmount,
-      filterCounts.pendingContributionTotal,
+      sheet.thisMonthOnly.savingAmount,
+      filterCounts.pendingSavingTotal,
       sheet.thisMonthOnly.qardHasanAmount,
       sheet.thisMonthRepaidAmount,
-      sheet.thisMonthSummary.contributionAmount,
+      sheet.thisMonthSummary.savingAmount,
       sheet.thisMonthSummary.qardHasanAmount,
       sheet.thisMonthSummary.dueHasanaAmount,
       `${filterCounts.paid}/${rows.length} PAID (${collectionRatePct}%)`,
@@ -1564,7 +1564,7 @@ export function BalanceSheetView({
     );
   };
 
-  const renderStatusIndicator = (status: MonthlySheetMemberRow['contributionStatus']) => {
+  const renderStatusIndicator = (status: MonthlySheetMemberRow['savingStatus']) => {
     switch (status) {
       case 'paid':
         return (
@@ -1624,7 +1624,7 @@ export function BalanceSheetView({
           </span>
         </div>
         <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-          {formatMoney(sheet.previousMonthSummary.contributionAmount, ccy)}
+          {formatMoney(sheet.previousMonthSummary.savingAmount, ccy)}
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
           Prev. Qard: {formatMoney(sheet.previousMonthSummary.qardHasanAmount, ccy)} · Due:{' '}
@@ -1643,7 +1643,7 @@ export function BalanceSheetView({
           </span>
         </div>
         <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-emerald-700 dark:text-emerald-300 truncate">
-          +{formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
+          +{formatMoney(sheet.thisMonthOnly.savingAmount, ccy)}
         </div>
         <div className="space-y-1 sm:space-y-1.5">
           <div
@@ -1693,7 +1693,7 @@ export function BalanceSheetView({
           </span>
         </div>
         <div className="font-mono tabular-nums text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 truncate">
-          {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
+          {formatMoney(sheet.thisMonthSummary.savingAmount, ccy)}
         </div>
         <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 truncate">
           Net:{' '}
@@ -2181,7 +2181,7 @@ export function BalanceSheetView({
                         {shortMonthLabel} {t('mobileCardsCollected')}
                       </div>
                       <div className="font-mono tabular-nums font-bold text-sm text-emerald-700 dark:text-emerald-400 truncate">
-                        {formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
+                        {formatMoney(sheet.thisMonthOnly.savingAmount, ccy)}
                       </div>
                       <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {collectionRatePct}% · {filterCounts.paid}/{rows.length}
@@ -2192,7 +2192,7 @@ export function BalanceSheetView({
                         {t('colClosingSavings')}
                       </div>
                       <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                        {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
+                        {formatMoney(sheet.thisMonthSummary.savingAmount, ccy)}
                       </div>
                       <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
                         {t('mobileCardsTargetPerMember', { amount: formatMoney(monthlyTarget, ccy) })}
@@ -2281,19 +2281,19 @@ export function BalanceSheetView({
                     mobileCardRows.map((row) => {
                       const isSelfRow = Boolean(user?.id && row.userId === user.id);
                       const statusMeta =
-                        row.contributionStatus === 'paid'
+                        row.savingStatus === 'paid'
                           ? {
                               label: t('statusPaid'),
                               cls: 'text-emerald-700 dark:text-emerald-400',
                               Icon: CheckCircle2,
                             }
-                          : row.contributionStatus === 'partial'
+                          : row.savingStatus === 'partial'
                             ? {
                                 label: t('statusPartial'),
                                 cls: 'text-amber-700 dark:text-amber-400',
                                 Icon: Clock,
                               }
-                            : row.contributionStatus === 'pending'
+                            : row.savingStatus === 'pending'
                               ? {
                                   label: t('statusPending'),
                                   cls: 'text-amber-700 dark:text-amber-400',
@@ -2306,17 +2306,17 @@ export function BalanceSheetView({
                                 };
                       const StatusIcon = statusMeta.Icon;
 
-                      const totalContrib = row.thisMonthSummary.contributionAmount;
+                      const totalSaving = row.thisMonthSummary.savingAmount;
                       const dueQardHasan = row.thisMonthSummary.dueHasanaAmount;
                       const netAmanahBalance =
                         typeof row.netAmanahBalance === 'number'
                           ? row.netAmanahBalance
-                          : round2(totalContrib - dueQardHasan);
+                          : round2(totalSaving - dueQardHasan);
 
-                      const contribPaidThisMonth = row.thisMonth.contributionAmount;
-                      const contribDueThisMonth = Math.max(
+                      const savingPaidThisMonth = row.thisMonth.savingAmount;
+                      const savingDueThisMonth = Math.max(
                         0,
-                        round2(row.contributionTarget - contribPaidThisMonth)
+                        round2(row.savingTarget - savingPaidThisMonth)
                       );
 
                       const instStatus =
@@ -2331,11 +2331,11 @@ export function BalanceSheetView({
 
                       const overallQardDueCount =
                         row.overallQardDueMonths ?? (row.installmentDueThisMonth > 0 ? 1 : 0);
-                      const overallContribDueCount =
-                        row.overallContributionDueMonths ??
-                        (row.contributionStatus === 'paid' ? 0 : 1);
-                      const overallContribDueAmt =
-                        row.overallContributionDueAmount ?? contribDueThisMonth;
+                      const overallSavingDueCount =
+                        row.overallSavingDueMonths ??
+                        (row.savingStatus === 'paid' ? 0 : 1);
+                      const overallSavingDueAmt =
+                        row.overallSavingDueAmount ?? savingDueThisMonth;
 
                       return (
                         <article
@@ -2410,13 +2410,13 @@ export function BalanceSheetView({
                           <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                             <div className="min-w-0">
                               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {t('cardTotalContribution')}
+                                {t('cardTotalSaving')}
                               </div>
                               <div className="font-mono tabular-nums font-bold text-sm text-slate-900 dark:text-slate-50 mt-0.5 truncate">
-                                {formatMoney(totalContrib, ccy)}
+                                {formatMoney(totalSaving, ccy)}
                               </div>
                               <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-                                {t('openingShort')}: {formatMoney(row.previousSummary.contributionAmount, ccy)}
+                                {t('openingShort')}: {formatMoney(row.previousSummary.savingAmount, ccy)}
                               </div>
                             </div>
 
@@ -2470,35 +2470,35 @@ export function BalanceSheetView({
                             {/* This Month Contribution - Due / Paid */}
                             <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
                               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {t('cardThisMonthContrib', { month: shortMonthLabel })}
+                                {t('cardThisMonthSaving', { month: shortMonthLabel })}
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
-                                {row.contributionStatus === 'paid' ? (
+                                {row.savingStatus === 'paid' ? (
                                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                     <span className="truncate">
-                                      {t('statusPaid')} · {formatMoney(contribPaidThisMonth, ccy)}
+                                      {t('statusPaid')} · {formatMoney(savingPaidThisMonth, ccy)}
                                     </span>
                                   </span>
-                                ) : row.contributionStatus === 'pending' ? (
+                                ) : row.savingStatus === 'pending' ? (
                                   <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
                                     <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                     <span className="truncate">
-                                      {t('statusPending')} · {formatMoney(row.contributionPendingAmount || row.contributionTarget, ccy)}
+                                      {t('statusPending')} · {formatMoney(row.savingPendingAmount || row.savingTarget, ccy)}
                                     </span>
                                   </span>
-                                ) : row.contributionStatus === 'partial' ? (
+                                ) : row.savingStatus === 'partial' ? (
                                   <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400 truncate">
                                     <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                     <span className="truncate">
-                                      {t('statusDue')} · {formatMoney(contribDueThisMonth, ccy)}
+                                      {t('statusDue')} · {formatMoney(savingDueThisMonth, ccy)}
                                     </span>
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
                                     <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                     <span className="truncate">
-                                      {t('statusDue')} · {formatMoney(contribDueThisMonth || row.contributionTarget, ccy)}
+                                      {t('statusDue')} · {formatMoney(savingDueThisMonth || row.savingTarget, ccy)}
                                     </span>
                                   </span>
                                 )}
@@ -2546,10 +2546,10 @@ export function BalanceSheetView({
                             {/* Overall Contribution - Number of Due or Clear */}
                             <div className="rounded-xl bg-slate-50/85 dark:bg-slate-900/55 px-2.5 py-2 min-w-0">
                               <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
-                                {t('cardOverallContrib')}
+                                {t('cardOverallSaving')}
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-1 min-w-0">
-                                {overallContribDueCount === 0 ? (
+                                {overallSavingDueCount === 0 ? (
                                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 truncate">
                                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                     <span>{t('statusClear')}</span>
@@ -2558,9 +2558,9 @@ export function BalanceSheetView({
                                   <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400 truncate">
                                     <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                     <span className="truncate">
-                                      {t('dueCountMonths', { count: overallContribDueCount })}
-                                      {overallContribDueAmt > 0
-                                        ? ` · ${formatMoney(overallContribDueAmt, ccy)}`
+                                      {t('dueCountMonths', { count: overallSavingDueCount })}
+                                      {overallSavingDueAmt > 0
+                                        ? ` · ${formatMoney(overallSavingDueAmt, ccy)}`
                                         : ''}
                                     </span>
                                   </span>
@@ -2826,12 +2826,12 @@ export function BalanceSheetView({
                     >
                       <button
                         type="button"
-                        onClick={() => handleToggleSort('prevContrib')}
+                        onClick={() => handleToggleSort('prevSaving')}
                         title="Previous Months Cumulative Savings"
                         className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer"
                       >
                         <span>Savings</span>
-                        {renderSortIcon('prevContrib')}
+                        {renderSortIcon('prevSaving')}
                       </button>
                     </th>
 
@@ -2874,12 +2874,12 @@ export function BalanceSheetView({
                     >
                       <button
                         type="button"
-                        onClick={() => handleToggleSort('currContrib')}
+                        onClick={() => handleToggleSort('currSaving')}
                         title="Current Month Savings"
                         className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
                       >
                         <span>Savings</span>
-                        {renderSortIcon('currContrib')}
+                        {renderSortIcon('currSaving')}
                       </button>
                     </th>
 
@@ -2922,12 +2922,12 @@ export function BalanceSheetView({
                     >
                       <button
                         type="button"
-                        onClick={() => handleToggleSort('closingContrib')}
+                        onClick={() => handleToggleSort('closingSaving')}
                         title="Closing Cumulative Savings"
                         className="w-full inline-flex items-center justify-end gap-1 text-right font-semibold hover:text-cyan-700 dark:hover:text-cyan-300 cursor-pointer"
                       >
                         <span>Savings</span>
-                        {renderSortIcon('closingContrib')}
+                        {renderSortIcon('closingSaving')}
                       </button>
                     </th>
 
@@ -3203,13 +3203,13 @@ export function BalanceSheetView({
                             data-sheet-cell={`balance-sheet:${idx}:2`}
                             onClick={() => selectSheetCell('balance-sheet', idx, 2)}
                             className={`px-2 ${cellPadY} text-right font-mono tabular-nums border-r border-b border-slate-200 dark:border-slate-800 cursor-cell whitespace-nowrap ${
-                              row.previousSummary.contributionAmount > 0
+                              row.previousSummary.savingAmount > 0
                                 ? 'text-slate-800 dark:text-slate-200'
                                 : 'text-slate-400 dark:text-slate-600'
                             } ${cellRingClass(isCellActive('balance-sheet', idx, 2))}`}
                           >
-                            {row.previousSummary.contributionAmount > 0
-                              ? formatMoney(row.previousSummary.contributionAmount, ccy)
+                            {row.previousSummary.savingAmount > 0
+                              ? formatMoney(row.previousSummary.savingAmount, ccy)
                               : '—'}
                           </td>
 
@@ -3251,13 +3251,13 @@ export function BalanceSheetView({
                               isCellActive('balance-sheet', idx, 5)
                             )}`}
                           >
-                            {row.thisMonth.contributionAmount > 0 ? (
+                            {row.thisMonth.savingAmount > 0 ? (
                               <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                {formatMoney(row.thisMonth.contributionAmount, ccy)}
+                                {formatMoney(row.thisMonth.savingAmount, ccy)}
                               </span>
-                            ) : row.contributionPendingAmount > 0 ? (
+                            ) : row.savingPendingAmount > 0 ? (
                               <span className="text-amber-700 dark:text-amber-400">
-                                {formatMoney(row.contributionPendingAmount, ccy)}{' '}
+                                {formatMoney(row.savingPendingAmount, ccy)}{' '}
                                 <span className="text-xs">(pend.)</span>
                               </span>
                             ) : (
@@ -3305,7 +3305,7 @@ export function BalanceSheetView({
                               isCellActive('balance-sheet', idx, 8)
                             )}`}
                           >
-                            {formatMoney(row.thisMonthSummary.contributionAmount, ccy)}
+                            {formatMoney(row.thisMonthSummary.savingAmount, ccy)}
                           </td>
 
                           {/* J: Closing Cumul. Qard Hasan */}
@@ -3346,7 +3346,7 @@ export function BalanceSheetView({
                               isCellActive('balance-sheet', idx, 11)
                             )}`}
                           >
-                            {renderStatusIndicator(row.contributionStatus)}
+                            {renderStatusIndicator(row.savingStatus)}
                           </td>
                         </tr>
                       );
@@ -3383,7 +3383,7 @@ export function BalanceSheetView({
                         isCellActive('balance-sheet', -1, 2)
                       )}`}
                     >
-                      {formatMoney(sheet.previousMonthSummary.contributionAmount, ccy)}
+                      {formatMoney(sheet.previousMonthSummary.savingAmount, ccy)}
                     </td>
                     <td
                       data-sheet-cell="balance-sheet:-1:3"
@@ -3410,7 +3410,7 @@ export function BalanceSheetView({
                         isCellActive('balance-sheet', -1, 5)
                       )}`}
                     >
-                      +{formatMoney(sheet.thisMonthOnly.contributionAmount, ccy)}
+                      +{formatMoney(sheet.thisMonthOnly.savingAmount, ccy)}
                     </td>
                     <td
                       data-sheet-cell="balance-sheet:-1:6"
@@ -3439,7 +3439,7 @@ export function BalanceSheetView({
                         isCellActive('balance-sheet', -1, 8)
                       )}`}
                     >
-                      {formatMoney(sheet.thisMonthSummary.contributionAmount, ccy)}
+                      {formatMoney(sheet.thisMonthSummary.savingAmount, ccy)}
                     </td>
                     <td
                       data-sheet-cell="balance-sheet:-1:9"

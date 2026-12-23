@@ -20,76 +20,76 @@ import { useQuery } from '@tanstack/react-query';
 import Skeleton from 'react-loading-skeleton';
 import { queryKeys } from '../../lib/queryKeys.ts';
 import type {
-  Contribution,
+  Saving,
   DashboardOverview,
-  LoanRequest,
+  QardHasanRequest,
   P2pPaymentAssignment,
   PublicUser,
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
-import { resolveMonthlyContributionTarget } from '../../utils/contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from '../../utils/contributionSchedule.ts';
 import { formatBillingMonth, formatDateTime, formatMoney, formatShortDate } from '../../utils/format.ts';
-import { ContributionsView } from '../contributions/ContributionsView.tsx';
-import { LoansView } from '../loans/LoansView.tsx';
+import { SavingsView } from '../contributions/ContributionsView.tsx';
+import { QardHasansView } from '../loans/LoansView.tsx';
 import { MonthlyPaymentAssignmentPanel } from '../contributions/MonthlyPaymentAssignmentPanel.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
 
 export type MyAmanahTab =
   | 'payment-assignment'
   | 'overview'
-  | 'contributions'
+  | 'savings'
   | 'qard-hasan';
 
 interface MyAmanahViewProps {
   overview: DashboardOverview | null;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   user: PublicUser;
   loading: boolean;
-  contributionsLoading?: boolean;
-  loansLoading?: boolean;
+  savingsLoading?: boolean;
+  qardHasansLoading?: boolean;
   initialBillingMonth?: string | null;
   requestedTab?: { tab: MyAmanahTab; key: number } | null;
   onTabChange?: (tab: MyAmanahTab) => void;
-  onOpenLoanModal?: () => void;
-  onResubmitLoan?: (loan: LoanRequest) => void;
+  onOpenQardHasanModal?: () => void;
+  onResubmitQardHasan?: (qardHasan: QardHasanRequest) => void;
   onViewMemberProfile?: (memberId: string) => void;
   onRefresh: () => Promise<void>;
 }
 
 export function MyAmanahView({
   overview,
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   user,
   loading,
-  contributionsLoading = false,
-  loansLoading = false,
+  savingsLoading = false,
+  qardHasansLoading = false,
   initialBillingMonth = null,
   requestedTab = null,
   onTabChange,
-  onOpenLoanModal,
-  onResubmitLoan,
+  onOpenQardHasanModal,
+  onResubmitQardHasan,
   onViewMemberProfile,
   onRefresh,
 }: MyAmanahViewProps) {
   const t = useTranslations('MyAmanah');
   const [activeTab, setActiveTab] = useState<MyAmanahTab>(
-    requestedTab?.tab || (initialBillingMonth ? 'contributions' : 'payment-assignment')
+    requestedTab?.tab || (initialBillingMonth ? 'savings' : 'payment-assignment')
   );
-  const [contribP2pRequest, setContribP2pRequest] = useState<{
+  const [savingP2pRequest, setSavingP2pRequest] = useState<{
     assignmentId: string;
     key: number;
   } | null>(null);
-  const [contribCentralRequest, setContribCentralRequest] = useState<{
+  const [savingCentralRequest, setSavingCentralRequest] = useState<{
     billingMonth?: string;
     key: number;
   } | null>(null);
-  const [loanP2pRequest, setLoanP2pRequest] = useState<{
+  const [qardHasanP2pRequest, setQardHasanP2pRequest] = useState<{
     assignmentId: string;
     key: number;
   } | null>(null);
-  const [loanCentralRepayRequest, setLoanCentralRepayRequest] = useState<{
+  const [qardHasanCentralRepayRequest, setQardHasanCentralRepayRequest] = useState<{
     key: number;
   } | null>(null);
 
@@ -101,7 +101,7 @@ export function MyAmanahView({
 
   useEffect(() => {
     if (initialBillingMonth) {
-      setActiveTab('contributions');
+      setActiveTab('savings');
     }
   }, [initialBillingMonth]);
 
@@ -112,21 +112,21 @@ export function MyAmanahView({
 
   function handlePayP2pAssignment(assignment: P2pPaymentAssignment) {
     if (assignment.paymentType === 'installment') {
-      setLoanP2pRequest({ assignmentId: assignment.id, key: Date.now() });
+      setQardHasanP2pRequest({ assignmentId: assignment.id, key: Date.now() });
       handleSelectTab('qard-hasan');
       return;
     }
-    setContribP2pRequest({ assignmentId: assignment.id, key: Date.now() });
-    handleSelectTab('contributions');
+    setSavingP2pRequest({ assignmentId: assignment.id, key: Date.now() });
+    handleSelectTab('savings');
   }
 
   function handlePayCentralSavings(targetBillingMonth?: string) {
-    setContribCentralRequest({ billingMonth: targetBillingMonth, key: Date.now() });
-    handleSelectTab('contributions');
+    setSavingCentralRequest({ billingMonth: targetBillingMonth, key: Date.now() });
+    handleSelectTab('savings');
   }
 
   function handlePayCentralInstallment() {
-    setLoanCentralRepayRequest({ key: Date.now() });
+    setQardHasanCentralRepayRequest({ key: Date.now() });
     handleSelectTab('qard-hasan');
   }
   const lockedSessionRole = user.sessionRoleLocked ? user.activeSessionRole : undefined;
@@ -140,16 +140,16 @@ export function MyAmanahView({
     ? lockedSessionRole === 'bank_holder' && Boolean(overview?.personal.isSmsReceiver)
     : Boolean(overview?.personal.isSmsReceiver);
 
-  const contributionsCount = useMemo(() => {
+  const savingsCount = useMemo(() => {
     if (!overview) return 0;
     const p2pAckCount = overview.personal.pendingP2pAckCount || 0;
     const isCentralVerifier = overview.personal.hasDesignatedSmsReceiver
       ? isSmsReceiver
       : isAccountsMember;
     if (isCentralVerifier) {
-      return (overview.treasury.pendingContributionsCount || 0) + p2pAckCount;
+      return (overview.treasury.pendingSavingsCount || 0) + p2pAckCount;
     }
-    return (overview.personal.dueContributionMonths || 0) + p2pAckCount;
+    return (overview.personal.dueSavingMonths || 0) + p2pAckCount;
   }, [overview, isSmsReceiver, isAccountsMember]);
 
   const qardHasanCount = useMemo(() => {
@@ -195,7 +195,7 @@ export function MyAmanahView({
       count: assignedP2pForMeCount,
     },
     { id: 'overview', label: t('tabOverview'), Icon: Wallet, count: 0 },
-    { id: 'contributions', label: t('tabContributions'), Icon: CreditCard, count: contributionsCount },
+    { id: 'savings', label: t('tabSavings'), Icon: CreditCard, count: savingsCount },
     { id: 'qard-hasan', label: t('tabQardHasan'), Icon: HandCoins, count: qardHasanCount },
   ];
 
@@ -241,13 +241,13 @@ export function MyAmanahView({
     const { personal } = overview;
     const { eligibility } = personal;
 
-    const isMyLoan = (l: LoanRequest) =>
+    const isMyQardHasan = (l: QardHasanRequest) =>
       l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode);
 
-    const myActiveLoan = loans.find((l) => isMyLoan(l) && l.status === 'active');
-    const myPendingLoan = loans.find(
+    const myActiveQardHasan = qardHasans.find((l) => isMyQardHasan(l) && l.status === 'active');
+    const myPendingQardHasan = qardHasans.find(
       (l) =>
-        isMyLoan(l) &&
+        isMyQardHasan(l) &&
         [
           'pending_shura_review',
           'shura_declined',
@@ -260,7 +260,7 @@ export function MyAmanahView({
     );
 
     const isEligible = eligibility.eligible;
-    const hasActiveOrPending = !eligibility.noActiveLoan;
+    const hasActiveOrPending = !eligibility.noActiveQardHasan;
 
     return (
       <div className="space-y-4 sm:space-y-5">
@@ -273,16 +273,16 @@ export function MyAmanahView({
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
             <button
               type="button"
-              onClick={() => handleSelectTab('contributions')}
-              className={`min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700/70 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${!(onOpenLoanModal && isEligible) ? 'col-span-2 sm:col-span-1' : ''}`}
+              onClick={() => handleSelectTab('savings')}
+              className={`min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/95 dark:bg-slate-950/75 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-teal-300 dark:hover:border-teal-700/70 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-2xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${!(onOpenQardHasanModal && isEligible) ? 'col-span-2 sm:col-span-1' : ''}`}
             >
               <CreditCard className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-              <span className="truncate">{t('makeContribution')}</span>
+              <span className="truncate">{t('makeSaving')}</span>
             </button>
-            {onOpenLoanModal && isEligible && (
+            {onOpenQardHasanModal && isEligible && (
               <button
                 type="button"
-                onClick={onOpenLoanModal}
+                onClick={onOpenQardHasanModal}
                 className="min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 transition-all active:scale-[0.98] inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <HandCoins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -296,70 +296,70 @@ export function MyAmanahView({
         <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
           <div className="amanah-card-emerald border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-emerald-700 dark:text-emerald-400">
-              <span className="truncate">{t('totalContribution')}</span>
+              <span className="truncate">{t('totalSaving')}</span>
               <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-emerald-100/85 dark:bg-[#023430] border border-emerald-200/80 dark:border-[#0B5340] flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-[#00ED64]" aria-hidden="true" />
               </span>
             </div>
             <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-[#00ED64]">
-              {formatMoney(personal.totalContributed, ccy)}
+              {formatMoney(personal.totalSaved, ccy)}
             </div>
             <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums leading-snug">
               {t('approvedDepositsCount', {
-                count: personal.approvedContributionsCount,
-                label: personal.approvedContributionsCount === 1 ? t('depositSingular') : t('depositPlural'),
+                count: personal.approvedSavingsCount,
+                label: personal.approvedSavingsCount === 1 ? t('depositSingular') : t('depositPlural'),
               })}
-              {personal.pendingContributionsCount > 0
-                ? t('pendingSuffix', { count: personal.pendingContributionsCount })
+              {personal.pendingSavingsCount > 0
+                ? t('pendingSuffix', { count: personal.pendingSavingsCount })
                 : ''}
             </div>
           </div>
 
           <div className="amanah-card-teal border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] rounded-xl sm:rounded-2xl p-3.5 sm:p-5 transition-all duration-200">
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium text-teal-700 dark:text-teal-400">
-              <span className="truncate">{t('lastContribution')}</span>
+              <span className="truncate">{t('lastSaving')}</span>
               <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] bg-teal-100/85 dark:bg-[#042E38] border border-teal-200/80 dark:border-[#114B59] flex items-center justify-center shrink-0">
                 <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-[#2DD4BF]" aria-hidden="true" />
               </span>
             </div>
             <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {personal.lastContribution ? formatMoney(personal.lastContribution.amount, ccy) : '—'}
+              {personal.lastSaving ? formatMoney(personal.lastSaving.amount, ccy) : '—'}
             </div>
             <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-1.5">
-              {personal.lastContribution ? (
+              {personal.lastSaving ? (
                 <>
                   <span className="font-mono">
-                    {formatBillingMonth(personal.lastContribution.billingMonth)}
+                    {formatBillingMonth(personal.lastSaving.billingMonth)}
                   </span>
-                  <StatusText status={personal.lastContribution.status} />
+                  <StatusText status={personal.lastSaving.status} />
                 </>
               ) : (
-                <span>{t('noContributionYet')}</span>
+                <span>{t('noSavingYet')}</span>
               )}
             </div>
           </div>
 
           <div
             className={`${
-              personal.dueContributionAmount > 0 ? 'amanah-card-amber' : 'amanah-card-teal'
+              personal.dueSavingAmount > 0 ? 'amanah-card-amber' : 'amanah-card-teal'
             } rounded-xl sm:rounded-2xl p-3.5 sm:p-5 border ring-1 ring-inset ring-white/75 dark:ring-white/[0.06] transition-all duration-200`}
           >
             <div
               className={`flex items-center justify-between gap-2 text-xs sm:text-[13px] font-medium ${
-                personal.dueContributionAmount > 0
+                personal.dueSavingAmount > 0
                   ? 'text-amber-800 dark:text-amber-300'
                   : 'text-teal-700 dark:text-teal-400'
               }`}
             >
-              <span className="truncate">{t('dueContribution')}</span>
+              <span className="truncate">{t('dueSaving')}</span>
               <span
                 className={`w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] border flex items-center justify-center shrink-0 ${
-                  personal.dueContributionAmount > 0
+                  personal.dueSavingAmount > 0
                     ? 'bg-amber-100/85 dark:bg-[#291F05] border-amber-200/80 dark:border-[#5C4408] text-amber-600 dark:text-[#FFC010]'
                     : 'bg-teal-100/85 dark:bg-[#042E38] border-teal-200/80 dark:border-[#114B59] text-teal-600 dark:text-[#2DD4BF]'
                 }`}
               >
-                {personal.dueContributionAmount > 0 ? (
+                {personal.dueSavingAmount > 0 ? (
                   <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
                 ) : (
                   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" aria-hidden="true" />
@@ -368,18 +368,18 @@ export function MyAmanahView({
             </div>
             <div
               className={`mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums ${
-                personal.dueContributionAmount > 0
+                personal.dueSavingAmount > 0
                   ? 'text-amber-700 dark:text-amber-400'
                   : 'text-teal-700 dark:text-teal-400'
               }`}
             >
-              {formatMoney(personal.dueContributionAmount, ccy)}
+              {formatMoney(personal.dueSavingAmount, ccy)}
             </div>
             <div className="mt-1 sm:mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-snug">
-              {personal.dueContributionMonths > 0
+              {personal.dueSavingMonths > 0
                 ? t('unpaidMonthsTarget', {
-                    months: personal.dueContributionMonths,
-                    amount: formatMoney(resolveMonthlyContributionTarget(overview.config), ccy),
+                    months: personal.dueSavingMonths,
+                    amount: formatMoney(resolveMonthlySavingTarget(overview.config), ccy),
                   })
                 : t('clearedCurrentMonth')}
             </div>
@@ -393,7 +393,7 @@ export function MyAmanahView({
               </span>
             </div>
             <div className="mt-2 text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {formatShortDate(personal.nextContributionDeadline)}
+              {formatShortDate(personal.nextSavingDeadline)}
             </div>
             <div className="mt-1 sm:mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
               {t('overallDeadline', { date: formatShortDate(personal.nextOverallDeadline) })}
@@ -423,42 +423,42 @@ export function MyAmanahView({
             <div className="grid grid-cols-2 gap-px bg-slate-200/75 dark:bg-[#123342]/85 border-t border-slate-200/75 dark:border-[#123342]/85 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 rounded-b-xl sm:rounded-b-2xl overflow-hidden">
               <div className="bg-white/95 dark:bg-[#021A24]/92 p-3.5 sm:p-4">
                 <div className="text-xs sm:text-[13px] text-emerald-700 dark:text-emerald-400 font-medium">
-                  {personal.activeLoanMainAmount > 0
-                    ? t('activeLoanMainDue')
-                    : myPendingLoan
-                      ? t('activeLoanRequest')
-                      : t('activeLoan')}
+                  {personal.activeQardHasanMainAmount > 0
+                    ? t('activeQardHasanMainDue')
+                    : myPendingQardHasan
+                      ? t('activeQardHasanRequest')
+                      : t('activeQardHasan')}
                 </div>
                 <div className="mt-1.5 text-sm sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  {personal.activeLoanMainAmount > 0 ? (
-                    `${formatMoney(personal.activeLoanMainAmount, ccy)} / ${formatMoney(personal.activeLoanDueAmount, ccy)}`
-                  ) : myPendingLoan ? (
+                  {personal.activeQardHasanMainAmount > 0 ? (
+                    `${formatMoney(personal.activeQardHasanMainAmount, ccy)} / ${formatMoney(personal.activeQardHasanDueAmount, ccy)}`
+                  ) : myPendingQardHasan ? (
                     <>
-                      <span>{formatMoney(myPendingLoan.amount, ccy)}</span>
-                      <StatusText status={myPendingLoan.status} />
+                      <span>{formatMoney(myPendingQardHasan.amount, ccy)}</span>
+                      <StatusText status={myPendingQardHasan.status} />
                     </>
-                  ) : hasActiveOrPending && (eligibility.activeApplicationId || eligibility.activeLoanId) ? (
+                  ) : hasActiveOrPending && (eligibility.activeApplicationId || eligibility.activeQardHasanId) ? (
                     <>
-                      <span>{eligibility.activeApplicationId || eligibility.activeLoanId}</span>
+                      <span>{eligibility.activeApplicationId || eligibility.activeQardHasanId}</span>
                       <StatusText status="pending_manager_review" />
                     </>
                   ) : (
-                    t('noActiveLoan')
+                    t('noActiveQardHasan')
                   )}
                 </div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-snug">
-                  {myActiveLoan
+                  {myActiveQardHasan
                     ? t('repaidPrefix', {
-                        id: myActiveLoan.applicationId || myActiveLoan.id,
-                        amount: formatMoney(myActiveLoan.totalRepaid, ccy),
+                        id: myActiveQardHasan.applicationId || myActiveQardHasan.id,
+                        amount: formatMoney(myActiveQardHasan.totalRepaid, ccy),
                       })
-                    : myPendingLoan
+                    : myPendingQardHasan
                       ? t('monthsTerm', {
-                          id: myPendingLoan.applicationId || myPendingLoan.id,
-                          months: myPendingLoan.installmentMonths,
-                          purpose: myPendingLoan.purpose,
+                          id: myPendingQardHasan.applicationId || myPendingQardHasan.id,
+                          months: myPendingQardHasan.installmentMonths,
+                          purpose: myPendingQardHasan.purpose,
                         })
-                      : hasActiveOrPending && (eligibility.activeApplicationId || eligibility.activeLoanId)
+                      : hasActiveOrPending && (eligibility.activeApplicationId || eligibility.activeQardHasanId)
                         ? t('activePendingOnAccount')
                         : t('lifetimeRepaid', {
                             amount: formatMoney(personal.totalRepaidPersonal, ccy),
@@ -477,7 +477,7 @@ export function MyAmanahView({
                 </div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
                   {personal.lastHasanInstallment
-                    ? `${personal.lastHasanInstallment.applicationId || personal.lastHasanInstallment.loanId} #${personal.lastHasanInstallment.installmentNumber} · ${formatDateTime(personal.lastHasanInstallment.paidAt)}`
+                    ? `${personal.lastHasanInstallment.applicationId || personal.lastHasanInstallment.qardHasanId} #${personal.lastHasanInstallment.installmentNumber} · ${formatDateTime(personal.lastHasanInstallment.paidAt)}`
                     : t('noInstallmentRecorded')}
                 </div>
               </div>
@@ -509,10 +509,10 @@ export function MyAmanahView({
 
               <div className="bg-white/95 dark:bg-[#021A24]/92 p-3.5 sm:p-4">
                 <div className="text-xs sm:text-[13px] text-amber-700 dark:text-amber-400 font-medium">
-                  {t('nextLoanDeadline')}
+                  {t('nextQardHasanDeadline')}
                 </div>
                 <div className="mt-1.5 text-sm sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {personal.nextLoanDeadline ? formatShortDate(personal.nextLoanDeadline) : '—'}
+                  {personal.nextQardHasanDeadline ? formatShortDate(personal.nextQardHasanDeadline) : '—'}
                 </div>
                 <div className="mt-1 text-xs text-slate-500 dark:text-slate-400 font-mono leading-snug">
                   {t('overallDeadline', { date: formatShortDate(personal.nextOverallDeadline) })}
@@ -566,29 +566,29 @@ export function MyAmanahView({
 
               <dl className="divide-y divide-slate-100 dark:divide-slate-800 text-[13px]">
                 <div className="py-2.5 flex items-center justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400 min-w-0">{t('activePendingLoanRow')}</dt>
+                  <dt className="text-slate-500 dark:text-slate-400 min-w-0">{t('activePendingQardHasanRow')}</dt>
                   <dd
                     className={`font-semibold text-right shrink-0 ${
-                      eligibility.noActiveLoan
+                      eligibility.noActiveQardHasan
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
-                    {eligibility.noActiveLoan
+                    {eligibility.noActiveQardHasan
                       ? t('noneClear')
-                      : eligibility.activeApplicationId || eligibility.activeLoanId || t('presentFallback')}
+                      : eligibility.activeApplicationId || eligibility.activeQardHasanId || t('presentFallback')}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">
                   <dt className="text-slate-500 dark:text-slate-400 min-w-0">{t('borrowingLimitRow')}</dt>
                   <dd
                     className={`font-mono font-semibold text-right shrink-0 ${
-                      (eligibility.effectiveMaxLoanAmount ?? 0) >= 100
+                      (eligibility.effectiveMaxQardHasanAmount ?? 0) >= 100
                         ? 'text-teal-700 dark:text-teal-300'
                         : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
-                    {formatMoney(eligibility.effectiveMaxLoanAmount ?? 0, ccy)}
+                    {formatMoney(eligibility.effectiveMaxQardHasanAmount ?? 0, ccy)}
                   </dd>
                 </div>
                 <div className="py-2.5 flex items-center justify-between gap-3">
@@ -712,36 +712,36 @@ export function MyAmanahView({
         {activeTab === 'payment-assignment' && (
           <MonthlyPaymentAssignmentPanel
             overview={overview}
-            contributions={contributions}
-            loans={loans}
+            savings={savings}
+            qardHasans={qardHasans}
             p2pAssignments={p2pAssignments}
             user={user}
-            loading={loading || contributionsLoading || loansLoading}
+            loading={loading || savingsLoading || qardHasansLoading}
             p2pLoading={p2pAssignmentsQuery.isLoading}
             onPayP2pAssignment={handlePayP2pAssignment}
             onPayCentralSavings={handlePayCentralSavings}
             onPayCentralInstallment={handlePayCentralInstallment}
-            onOpenSavingsTab={() => handleSelectTab('contributions')}
+            onOpenSavingsTab={() => handleSelectTab('savings')}
             onRefresh={onRefresh}
           />
         )}
 
         {activeTab === 'overview' && renderOverviewPanel()}
 
-        {activeTab === 'contributions' && (
-          <ContributionsView
-            contributions={contributions}
+        {activeTab === 'savings' && (
+          <SavingsView
+            savings={savings}
             config={overview?.config || null}
             user={user}
-            loading={contributionsLoading}
+            loading={savingsLoading}
             summaryLoading={loading}
-            poolApprovedTotal={overview?.treasury.totalContributionsPool}
-            poolApprovedCount={overview?.treasury.approvedContributionsCount}
-            ownApprovedTotalFromServer={overview?.personal.totalContributed}
-            ownApprovedCountFromServer={overview?.personal.approvedContributionsCount}
+            poolApprovedTotal={overview?.treasury.totalSavingsPool}
+            poolApprovedCount={overview?.treasury.approvedSavingsCount}
+            ownApprovedTotalFromServer={overview?.personal.totalSaved}
+            ownApprovedCountFromServer={overview?.personal.approvedSavingsCount}
             initialBillingMonth={initialBillingMonth}
-            initialP2pRequest={contribP2pRequest}
-            initialOpenCentralRequest={contribCentralRequest}
+            initialP2pRequest={savingP2pRequest}
+            initialOpenCentralRequest={savingCentralRequest}
             isAccountsMember={isAccountsMember}
             isSmsReceiver={isSmsReceiver}
             hasDesignatedSmsReceiver={Boolean(overview?.personal.hasDesignatedSmsReceiver)}
@@ -753,12 +753,12 @@ export function MyAmanahView({
         )}
 
         {activeTab === 'qard-hasan' && (
-          <LoansView
-            loans={loans}
+          <QardHasansView
+            qardHasans={qardHasans}
             eligibility={overview?.personal.eligibility || null}
             config={overview?.config || null}
             user={user}
-            loading={loansLoading}
+            loading={qardHasansLoading}
             isShuraMember={isShuraMember}
             isAccountsMember={isAccountsMember}
             isSmsReceiver={isSmsReceiver}
@@ -766,13 +766,13 @@ export function MyAmanahView({
             smsReceiverMemberName={overview?.personal.smsReceiverMemberName}
             hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
             availableLiquidity={overview?.treasury.availableLiquidity || 0}
-            totalPoolAmount={overview?.treasury.totalContributionsPool || 0}
+            totalPoolAmount={overview?.treasury.totalSavingsPool || 0}
             fundSources={overview?.treasury.fundSources || null}
             monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
-            initialP2pRequest={loanP2pRequest}
-            initialOpenCentralRepayRequest={loanCentralRepayRequest}
-            onOpenLoanModal={onOpenLoanModal}
-            onResubmitLoan={onResubmitLoan}
+            initialP2pRequest={qardHasanP2pRequest}
+            initialOpenCentralRepayRequest={qardHasanCentralRepayRequest}
+            onOpenQardHasanModal={onOpenQardHasanModal}
+            onResubmitQardHasan={onResubmitQardHasan}
             onViewMemberProfile={onViewMemberProfile}
             onRefresh={onRefresh}
           />

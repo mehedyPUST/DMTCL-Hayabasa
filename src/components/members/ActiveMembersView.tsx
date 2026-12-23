@@ -55,7 +55,7 @@ interface ActiveMembersViewProps {
 }
 
 type DirectoryFilter = 'all' | 'shura' | 'accounts' | 'bank_holders' | 'admin' | 'member';
-type DirectorySort = 'code' | 'name' | 'contributed' | 'tenure' | 'newest';
+type DirectorySort = 'code' | 'name' | 'saved' | 'tenure' | 'newest';
 type DirectoryViewMode = 'cards' | 'table';
 
 interface CommitteeSeatMembership {
@@ -302,12 +302,12 @@ export function ActiveMembersView({
   const rosterStats = useMemo(() => {
     const participating = enriched.filter((m) => !m.isAdminOnly);
     const committeeSeatedCount = enriched.filter((m) => m.seats.hasAnySeat).length;
-    const totalContributedPool = enriched.reduce(
-      (sum, m) => sum + (Number(m.totalContributed) || 0),
+    const totalSavedPool = enriched.reduce(
+      (sum, m) => sum + (Number(m.totalSaved) || 0),
       0
     );
     const totalApprovedDeposits = enriched.reduce(
-      (sum, m) => sum + (Number(m.approvedContributionsCount) || 0),
+      (sum, m) => sum + (Number(m.approvedSavingsCount) || 0),
       0
     );
     const validJoined = participating.filter((m) => m.joinedMs > 0);
@@ -323,7 +323,7 @@ export function ActiveMembersView({
       totalActive: enriched.length,
       participatingCount: participating.length,
       committeeSeatedCount,
-      totalContributedPool,
+      totalSavedPool,
       totalApprovedDeposits,
       avgTenureLabel,
       shuraCount: enriched.filter((m) => m.seats.isShura).length,
@@ -372,9 +372,9 @@ export function ActiveMembersView({
       if (sortBy === 'name') {
         return a.name.localeCompare(b.name);
       }
-      if (sortBy === 'contributed') {
+      if (sortBy === 'saved') {
         return (
-          b.totalContributed - a.totalContributed ||
+          b.totalSaved - a.totalSaved ||
           a.memberCode.localeCompare(b.memberCode)
         );
       }
@@ -562,13 +562,13 @@ export function ActiveMembersView({
 
           <div>
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {t('kpiTotalContributed')}
+              {t('kpiTotalSaved')}
             </div>
             <div className="mt-1 font-mono text-lg sm:text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
               {loading && members.length === 0 ? (
                 <Skeleton width={110} height={22} />
               ) : (
-                formatMoney(rosterStats.totalContributedPool, ccy)
+                formatMoney(rosterStats.totalSavedPool, ccy)
               )}
             </div>
             <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
@@ -630,7 +630,7 @@ export function ActiveMembersView({
               >
                 <option value="code">{t('sortCode')}</option>
                 <option value="name">{t('sortName')}</option>
-                <option value="contributed">{t('sortContributed')}</option>
+                <option value="saved">{t('sortSaved')}</option>
                 <option value="tenure">{t('sortTenure')}</option>
                 <option value="newest">{t('sortNewest')}</option>
               </select>
@@ -928,7 +928,7 @@ export function ActiveMembersView({
                     <div className="flex items-end justify-between gap-3">
                       <div>
                         <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {t('colTotalContributed')}
+                          {t('colTotalSaved')}
                         </div>
                         {m.isAdminOnly ? (
                           <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
@@ -937,13 +937,13 @@ export function ActiveMembersView({
                         ) : (
                           <>
                             <div className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-400 text-sm sm:text-[15px]">
-                              {formatMoney(m.totalContributed, ccy)}
+                              {formatMoney(m.totalSaved, ccy)}
                             </div>
                             <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                               {t('depositsCount', {
-                                count: m.approvedContributionsCount,
+                                count: m.approvedSavingsCount,
                                 label:
-                                  m.approvedContributionsCount === 1
+                                  m.approvedSavingsCount === 1
                                     ? t('depositSingular')
                                     : t('depositPlural'),
                               })}
@@ -1009,7 +1009,7 @@ export function ActiveMembersView({
                       <th className="py-3 px-4">{t('colRoleCommittees')}</th>
                       <th className="py-3 px-4">{t('colContactDetails')}</th>
                       <th className="py-3 px-4">{t('colMembershipDuration')}</th>
-                      <th className="py-3 px-4 text-right">{t('colTotalContributed')}</th>
+                      <th className="py-3 px-4 text-right">{t('colTotalSaved')}</th>
                       <th className="py-3 px-4 text-right">{t('colActions')}</th>
                     </tr>
                   </thead>
@@ -1130,13 +1130,13 @@ export function ActiveMembersView({
                             ) : (
                               <>
                                 <div className="font-mono font-semibold tabular-nums text-emerald-700 dark:text-emerald-400 text-sm">
-                                  {formatMoney(m.totalContributed, ccy)}
+                                  {formatMoney(m.totalSaved, ccy)}
                                 </div>
                                 <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
                                   {t('depositsCount', {
-                                    count: m.approvedContributionsCount,
+                                    count: m.approvedSavingsCount,
                                     label:
-                                      m.approvedContributionsCount === 1
+                                      m.approvedSavingsCount === 1
                                         ? t('depositSingular')
                                         : t('depositPlural'),
                                   })}

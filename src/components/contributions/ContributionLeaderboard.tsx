@@ -9,7 +9,7 @@ import type { DashboardSectionId, FundConfig, LeaderboardEntry } from '../../typ
 import { formatMoney } from '../../utils/format.ts';
 import { MotionCard } from '../layout/MotionCard.tsx';
 
-interface ContributionLeaderboardProps {
+interface SavingLeaderboardProps {
   entries: LeaderboardEntry[];
   config: FundConfig | null;
   loading?: boolean;
@@ -48,14 +48,14 @@ function MemberInitials({ name, photoUrl }: { name: string; photoUrl?: string })
   );
 }
 
-export function ContributionLeaderboard({
+export function SavingLeaderboard({
   entries,
   config,
   loading = false,
   onNavigate,
   onViewMemberProfile,
-}: ContributionLeaderboardProps) {
-  const t = useTranslations('Contributions.leaderboard');
+}: SavingLeaderboardProps) {
+  const t = useTranslations('Savings.leaderboard');
   const ccy = config?.currency || 'BDT';
   const [mode, setMode] = useState<'top' | 'consistent'>('top');
 
@@ -63,8 +63,8 @@ export function ContributionLeaderboard({
     const copy = [...entries];
     if (mode === 'top') {
       return copy.sort((a, b) => {
-        if (b.totalContributed !== a.totalContributed) {
-          return b.totalContributed - a.totalContributed;
+        if (b.totalSaved !== a.totalSaved) {
+          return b.totalSaved - a.totalSaved;
         }
         if (b.approvedMonthsCount !== a.approvedMonthsCount) {
           return b.approvedMonthsCount - a.approvedMonthsCount;
@@ -82,18 +82,18 @@ export function ContributionLeaderboard({
       if (b.approvedMonthsCount !== a.approvedMonthsCount) {
         return b.approvedMonthsCount - a.approvedMonthsCount;
       }
-      return b.totalContributed - a.totalContributed;
+      return b.totalSaved - a.totalSaved;
     });
   }, [entries, mode]);
 
-  const maxContributed = useMemo(
-    () => Math.max(1, ...entries.map((e) => e.totalContributed)),
+  const maxSaved = useMemo(
+    () => Math.max(1, ...entries.map((e) => e.totalSaved)),
     [entries]
   );
 
   const selfRankIndex = ranked.findIndex((e) => e.isSelf);
   const selfEntry = selfRankIndex >= 0 ? ranked[selfRankIndex] : null;
-  const hasAnyContribution = entries.some((e) => e.totalContributed > 0);
+  const hasAnySaving = entries.some((e) => e.totalSaved > 0);
 
   if (loading) {
     return (
@@ -153,7 +153,7 @@ export function ContributionLeaderboard({
           >
             {(
               [
-                { id: 'top', label: t('topContributors') },
+                { id: 'top', label: t('topSavers') },
                 { id: 'consistent', label: t('consistentPayers') },
               ] as const
             ).map((tab) => {
@@ -186,7 +186,7 @@ export function ContributionLeaderboard({
           </div>
         </div>
 
-        {!hasAnyContribution ? (
+        {!hasAnySaving ? (
           <div className="rounded-xl bg-slate-50/70 dark:bg-slate-950/45 p-5 text-center space-y-3">
             <Award className="w-8 h-8 text-amber-600 dark:text-amber-400 mx-auto" />
             <div className="space-y-1">
@@ -197,7 +197,7 @@ export function ContributionLeaderboard({
             {onNavigate && (
               <button
                 type="button"
-                onClick={() => onNavigate('monthly-contribution')}
+                onClick={() => onNavigate('monthly-savings')}
                 className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium cursor-pointer shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all"
               >
                 {t('submitMonthlyBtn')}
@@ -210,7 +210,7 @@ export function ContributionLeaderboard({
               const rank = idx + 1;
               const barPct =
                 mode === 'top'
-                  ? Math.round((entry.totalContributed / maxContributed) * 100)
+                  ? Math.round((entry.totalSaved / maxSaved) * 100)
                   : entry.consistencyScore;
 
               return (
@@ -286,7 +286,7 @@ export function ContributionLeaderboard({
                       {mode === 'top' ? (
                         <>
                           <div className="text-[13px] sm:text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
-                            {formatMoney(entry.totalContributed, ccy)}
+                            {formatMoney(entry.totalSaved, ccy)}
                           </div>
                           <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                             {t('consistencyPct', { pct: entry.consistencyScore })}
@@ -305,7 +305,7 @@ export function ContributionLeaderboard({
                               </span>
                             ) : (
                               <span className="font-mono tabular-nums">
-                                {formatMoney(entry.totalContributed, ccy)}
+                                {formatMoney(entry.totalSaved, ccy)}
                               </span>
                             )}
                           </div>
@@ -351,10 +351,10 @@ export function ContributionLeaderboard({
         {onNavigate && (
           <button
             type="button"
-            onClick={() => onNavigate('monthly-contribution')}
+            onClick={() => onNavigate('monthly-savings')}
             className="group text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
           >
-            <span>{t('contributeThisMonth')}</span>
+            <span>{t('savinguteThisMonth')}</span>
             <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
           </button>
         )}

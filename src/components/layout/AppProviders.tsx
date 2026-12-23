@@ -1071,11 +1071,11 @@ export function AppProviders({
 
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.notifications() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
-      if (push.data?.type?.startsWith('loan_')) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.loans() });
+      if (push.data?.type?.startsWith('qard_hasan_')) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.qardHasans() });
       }
-      if (push.data?.type?.startsWith('contribution_')) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.contributions() });
+      if (push.data?.type?.startsWith('saving_')) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.savings() });
       }
       if (push.data?.type === 'meeting_scheduled') {
         void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.meetings() });

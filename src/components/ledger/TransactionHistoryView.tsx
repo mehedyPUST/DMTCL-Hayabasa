@@ -20,13 +20,13 @@ import { motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Skeleton from 'react-loading-skeleton';
 import type {
-  Contribution,
+  Saving,
   DashboardSectionId,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   PublicUser,
 } from '../../types/cooperative.ts';
-import { downloadContributionAndLoanPdfStatement } from '../../utils/transactionStatementPdf.ts';
+import { downloadSavingAndQardHasanPdfStatement } from '../../utils/transactionStatementPdf.ts';
 import {
   escapeCsvCell,
   formatBillingMonth,
@@ -37,22 +37,22 @@ import {
   shortHash,
 } from '../../utils/format.ts';
 import {
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   isIsoRecordOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 import { scrollFilterButtonWithNeighbors } from '../../utils/scrollFilterBar.ts';
 import { resolveDashboardRoleAccess } from '../../utils/navigation.ts';
 import { useCoopSession } from '../layout/AppProviders.tsx';
-import { SignedLoanDossierModal } from '../loans/SignedLoanDossierModal.tsx';
+import { SignedQardHasanDossierModal } from '../loans/SignedLoanDossierModal.tsx';
 import { StatusText } from '../layout/StatusText.tsx';
 
 type TransactionTabTarget = DashboardSectionId;
 
 interface TransactionHistoryViewProps {
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   config: FundConfig | null;
   user: PublicUser;
   loading: boolean;
@@ -62,8 +62,8 @@ interface TransactionHistoryViewProps {
   onViewMemberProfile?: (memberId: string) => void;
 }
 
-type TransactionCategory = 'contribution' | 'loan_repayment' | 'loan_disbursement';
-type TypeFilter = 'all' | 'contribution' | 'loan_repayment' | 'loan_disbursement';
+type TransactionCategory = 'saving' | 'qard_hasan_repayment' | 'qard_hasan_disbursement';
+type TypeFilter = 'all' | 'saving' | 'qard_hasan_repayment' | 'qard_hasan_disbursement';
 type StatusFilter = 'all' | 'completed' | 'pending' | 'scheduled' | 'attention';
 
 interface LedgerRow {
@@ -85,8 +85,8 @@ interface LedgerRow {
   statusBucket: Exclude<StatusFilter, 'all'>;
   amount: number;
   directionLabel: string;
-  loanId?: string;
-  loanRemainingBalance?: number;
+  qardHasanId?: string;
+  qardHasanRemainingBalance?: number;
   installmentNumber?: number;
   totalInstallments?: number;
   decryptedReference?: string;
@@ -99,8 +99,8 @@ interface LedgerRow {
 }
 
 export function TransactionHistoryView({
-  contributions,
-  loans,
+  savings,
+  qardHasans,
   config,
   user,
   loading,
@@ -130,27 +130,27 @@ export function TransactionHistoryView({
   const [startMonthIdx, setStartMonthIdx] = useState(0);
   const [endMonthIdx, setEndMonthIdx] = useState(0);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [dossierLoan, setDossierLoan] = useState<LoanRequest | null>(null);
+  const [dossierQardHasan, setDossierQardHasan] = useState<QardHasanRequest | null>(null);
 
-  const loanById = useMemo(() => {
-    const map = new Map<string, LoanRequest>();
-    loans.forEach((l) => map.set(l.id, l));
+  const qardHasanById = useMemo(() => {
+    const map = new Map<string, QardHasanRequest>();
+    qardHasans.forEach((l) => map.set(l.id, l));
     return map;
-  }, [loans]);
+  }, [qardHasans]);
 
   const effectiveScope = !compact && isStaff ? (isAdmin ? 'all' : scope) : isAdmin ? 'all' : 'mine';
 
-  const { allRows, activeLoans } = useMemo(() => {
+  const { allRows, activeQardHasans } = useMemo(() => {
     const rows: LedgerRow[] = [];
     const effectiveStartDate = resolveProjectStartDate(config);
 
-    const scopedContributions = (
+    const scopedSavings = (
       effectiveScope === 'mine'
-        ? contributions.filter((c) => c.userId === user.id)
-        : contributions
-    ).filter((c) => isContributionOnOrAfterProjectStart(c, effectiveStartDate));
+        ? savings.filter((c) => c.userId === user.id)
+        : savings
+    ).filter((c) => isSavingOnOrAfterProjectStart(c, effectiveStartDate));
 
-    scopedContributions.forEach((c) => {
+    scopedSavings.forEach((c) => {
       const statusBucket: LedgerRow['statusBucket'] =
         c.status === 'approved'
           ? 'completed'
@@ -159,8 +159,8 @@ export function TransactionHistoryView({
             : 'attention';
 
       rows.push({
-        id: `tx-contrib-${c.id}`,
-        category: 'contribution',
+        id: `tx-saving-${c.id}`,
+        category: 'saving',
         memberId: c.userId,
         memberName: c.memberName,
         memberCode: c.memberCode,
@@ -168,7 +168,7 @@ export function TransactionHistoryView({
         monthKey: c.billingMonth,
         displayDate: formatDateTime(c.submittedAt),
         periodLabel: formatBillingMonth(c.billingMonth),
-        title: t('monthlyContributionTitle', { month: formatBillingMonth(c.billingMonth) }),
+        title: t('monthlySavingTitle', { month: formatBillingMonth(c.billingMonth) }),
         subtitle:
           effectiveScope === 'all'
             ? `${c.memberName} (${c.memberCode})`
@@ -179,7 +179,7 @@ export function TransactionHistoryView({
         status: c.status,
         statusBucket,
         amount: c.amount,
-        directionLabel: t('dirContribution'),
+        directionLabel: t('dirSaving'),
         decryptedReference: c.decryptedDetails?.referenceId,
         decryptedSenderAccount: c.decryptedDetails?.senderAccount,
         decryptedNotes: c.decryptedDetails?.notes,
@@ -190,53 +190,53 @@ export function TransactionHistoryView({
       });
     });
 
-    const isBorrower = (l: LoanRequest) =>
+    const isBorrower = (l: QardHasanRequest) =>
       l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode);
 
-    const scopedRepayableLoans = loans.filter(
+    const scopedRepayableQardHasans = qardHasans.filter(
       (l) =>
         (l.status === 'active' || l.status === 'repaid') &&
-        isLoanOnOrAfterProjectStart(l, effectiveStartDate) &&
+        isQardHasanOnOrAfterProjectStart(l, effectiveStartDate) &&
         (effectiveScope === 'mine' ? isBorrower(l) : true)
     );
-    const scopedActiveLoans = scopedRepayableLoans.filter((l) => l.status === 'active');
+    const scopedActiveQardHasans = scopedRepayableQardHasans.filter((l) => l.status === 'active');
 
-    scopedRepayableLoans.forEach((loan) => {
-      if (loan.disbursementSignature) {
-        const disbursedAt = loan.disbursementSignature.signedAt;
-        const txRef = loan.disbursementSignature.transactionNumber || loan.id;
+    scopedRepayableQardHasans.forEach((qardHasan) => {
+      if (qardHasan.disbursementSignature) {
+        const disbursedAt = qardHasan.disbursementSignature.signedAt;
+        const txRef = qardHasan.disbursementSignature.transactionNumber || qardHasan.id;
         rows.push({
-          id: `tx-disburse-${loan.id}`,
-          category: 'loan_disbursement',
-          memberId: loan.borrowerId,
-          memberName: loan.borrowerName,
-          memberCode: loan.borrowerCode,
+          id: `tx-disburse-${qardHasan.id}`,
+          category: 'qard_hasan_disbursement',
+          memberId: qardHasan.borrowerId,
+          memberName: qardHasan.borrowerName,
+          memberCode: qardHasan.borrowerCode,
           sortDate: disbursedAt,
           monthKey: disbursedAt.slice(0, 7),
           displayDate: formatDateTime(disbursedAt),
           periodLabel: formatShortDate(disbursedAt),
-          title: t('qardHasanDisbursementTitle', { id: loan.id }),
+          title: t('qardHasanDisbursementTitle', { id: qardHasan.id }),
           subtitle:
             effectiveScope === 'all'
-              ? `${loan.borrowerName} (${loan.borrowerCode}) · ${loan.purpose}`
-              : loan.purpose,
-          channelLabel: (loan.decryptedSensitiveNotes?.channel || 'bank').toUpperCase(),
-          providerName: loan.decryptedSensitiveNotes?.provider || t('qardHasanPayout'),
+              ? `${qardHasan.borrowerName} (${qardHasan.borrowerCode}) · ${qardHasan.purpose}`
+              : qardHasan.purpose,
+          channelLabel: (qardHasan.decryptedSensitiveNotes?.channel || 'bank').toUpperCase(),
+          providerName: qardHasan.decryptedSensitiveNotes?.provider || t('qardHasanPayout'),
           maskedReference: txRef,
-          status: loan.status === 'repaid' ? 'repaid' : 'disbursed',
+          status: qardHasan.status === 'repaid' ? 'repaid' : 'disbursed',
           statusBucket: 'completed',
-          amount: loan.amount,
+          amount: qardHasan.amount,
           directionLabel: t('dirDisbursement'),
-          loanId: loan.id,
-          loanRemainingBalance: loan.remainingBalance,
+          qardHasanId: qardHasan.id,
+          qardHasanRemainingBalance: qardHasan.remainingBalance,
           decryptedReference: txRef,
-          decryptedSenderAccount: loan.decryptedSensitiveNotes?.disbursementAccount,
-          reviewerOrVerifier: loan.disbursementSignature.signedByName,
-          entryHash: loan.entryHash,
+          decryptedSenderAccount: qardHasan.decryptedSensitiveNotes?.disbursementAccount,
+          reviewerOrVerifier: qardHasan.disbursementSignature.signedByName,
+          entryHash: qardHasan.entryHash,
         });
       }
 
-      loan.installments.forEach((inst) => {
+      qardHasan.installments.forEach((inst) => {
         if (
           inst.status === 'paid' &&
           inst.paidAt &&
@@ -260,20 +260,20 @@ export function TransactionHistoryView({
             : t('duePrefix', { date: formatShortDate(inst.dueDate) });
 
         rows.push({
-          id: `tx-repay-${loan.id}-${inst.installmentNumber}`,
-          category: 'loan_repayment',
-          memberId: loan.borrowerId,
-          memberName: loan.borrowerName,
-          memberCode: loan.borrowerCode,
+          id: `tx-repay-${qardHasan.id}-${inst.installmentNumber}`,
+          category: 'qard_hasan_repayment',
+          memberId: qardHasan.borrowerId,
+          memberName: qardHasan.borrowerName,
+          memberCode: qardHasan.borrowerCode,
           sortDate: eventIso,
           monthKey: eventIso.slice(0, 7),
           displayDate,
           periodLabel: t('duePrefix', { date: formatShortDate(inst.dueDate) }),
-          title: t('loanRepaymentTitle', { num: inst.installmentNumber, total: loan.installmentMonths }),
+          title: t('qardHasanRepaymentTitle', { num: inst.installmentNumber, total: qardHasan.installmentMonths }),
           subtitle:
             effectiveScope === 'all'
-              ? `${loan.borrowerName} · ${loan.id} · ${loan.purpose}`
-              : `${loan.id} · ${loan.purpose}`,
+              ? `${qardHasan.borrowerName} · ${qardHasan.id} · ${qardHasan.purpose}`
+              : `${qardHasan.id} · ${qardHasan.purpose}`,
           channelLabel: inst.repaymentChannel ? inst.repaymentChannel.toUpperCase() : 'SCHEDULE',
           providerName: inst.repaymentProvider || t('installmentPlan'),
           maskedReference: inst.maskedReference || '—',
@@ -281,57 +281,57 @@ export function TransactionHistoryView({
           statusBucket,
           amount: inst.status === 'paid' ? inst.paidAmount : inst.amount,
           directionLabel: t('dirRepayment'),
-          loanId: loan.id,
-          loanRemainingBalance: loan.remainingBalance,
+          qardHasanId: qardHasan.id,
+          qardHasanRemainingBalance: qardHasan.remainingBalance,
           installmentNumber: inst.installmentNumber,
-          totalInstallments: loan.installmentMonths,
+          totalInstallments: qardHasan.installmentMonths,
           decryptedReference: inst.decryptedReceipt?.referenceId,
           decryptedSenderAccount: inst.decryptedReceipt?.senderAccount,
           decryptedNotes: inst.decryptedReceipt?.notes,
           reviewerOrVerifier: inst.verifierName,
-          entryHash: loan.entryHash,
+          entryHash: qardHasan.entryHash,
         });
       });
     });
 
     rows.sort((a, b) => b.sortDate.localeCompare(a.sortDate));
 
-    return { allRows: rows, activeLoans: scopedActiveLoans };
-  }, [contributions, loans, config, effectiveScope, user.id, user.memberCode, t]);
+    return { allRows: rows, activeQardHasans: scopedActiveQardHasans };
+  }, [savings, qardHasans, config, effectiveScope, user.id, user.memberCode, t]);
 
   const counts = useMemo(() => {
-    const contribCount = allRows.filter((r) => r.category === 'contribution').length;
-    const repayCount = allRows.filter((r) => r.category === 'loan_repayment').length;
-    const disburseCount = allRows.filter((r) => r.category === 'loan_disbursement').length;
+    const savingCount = allRows.filter((r) => r.category === 'saving').length;
+    const repayCount = allRows.filter((r) => r.category === 'qard_hasan_repayment').length;
+    const disburseCount = allRows.filter((r) => r.category === 'qard_hasan_disbursement').length;
 
-    const approvedContribTotal = round2(
+    const approvedSavingTotal = round2(
       allRows
-        .filter((r) => r.category === 'contribution' && r.status === 'approved')
+        .filter((r) => r.category === 'saving' && r.status === 'approved')
         .reduce((sum, r) => sum + r.amount, 0)
     );
 
     const paidRepayRows = allRows.filter(
-      (r) => r.category === 'loan_repayment' && r.status === 'paid'
+      (r) => r.category === 'qard_hasan_repayment' && r.status === 'paid'
     );
     const paidRepayTotal = round2(paidRepayRows.reduce((sum, r) => sum + r.amount, 0));
 
     const pendingCount = allRows.filter((r) => r.statusBucket === 'pending').length;
-    const activeLoanRemaining = round2(
-      activeLoans.reduce((sum, l) => sum + l.remainingBalance, 0)
+    const activeQardHasanRemaining = round2(
+      activeQardHasans.reduce((sum, l) => sum + l.remainingBalance, 0)
     );
 
     return {
       total: allRows.length,
-      contribCount,
+      savingCount,
       repayCount,
       disburseCount,
-      approvedContribTotal,
+      approvedSavingTotal,
       paidRepayCount: paidRepayRows.length,
       paidRepayTotal,
       pendingCount,
-      activeLoanRemaining,
+      activeQardHasanRemaining,
     };
-  }, [allRows, activeLoans]);
+  }, [allRows, activeQardHasans]);
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>();
@@ -366,7 +366,7 @@ export function TransactionHistoryView({
           txNo.includes(q) ||
           row.periodLabel.toLowerCase().includes(q) ||
           row.memberName.toLowerCase().includes(q) ||
-          (row.loanId || '').toLowerCase().includes(q)
+          (row.qardHasanId || '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -421,11 +421,11 @@ export function TransactionHistoryView({
   }
 
   function handleDownloadPdf() {
-    downloadContributionAndLoanPdfStatement({
+    downloadSavingAndQardHasanPdfStatement({
       user,
       config,
-      contributions,
-      loans,
+      savings,
+      qardHasans,
       scope: effectiveScope,
       locale,
     });
@@ -530,44 +530,44 @@ export function TransactionHistoryView({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 py-2.5 border-y border-teal-200/65 dark:border-teal-800/50">
         <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
-            {t('approvedContributions')}
+            {t('approvedSavings')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-            {formatMoney(counts.approvedContribTotal, ccy)}
+            {formatMoney(counts.approvedSavingTotal, ccy)}
           </div>
           <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
             {t('submissionsCount', {
-              count: counts.contribCount,
-              label: counts.contribCount === 1 ? t('submissionSingular') : t('submissionPlural'),
+              count: counts.savingCount,
+              label: counts.savingCount === 1 ? t('submissionSingular') : t('submissionPlural'),
             })}
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
-            {t('loanRepaymentsPaid')}
+            {t('qardHasanRepaymentsPaid')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
             {formatMoney(counts.paidRepayTotal, ccy)}
           </div>
           <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-            {t('verifiedAndActiveLoans', {
+            {t('verifiedAndActiveQardHasans', {
               paid: counts.paidRepayCount,
-              active: activeLoans.length,
-              label: activeLoans.length === 1 ? t('loanSingular') : t('loanPlural'),
+              active: activeQardHasans.length,
+              label: activeQardHasans.length === 1 ? t('qardHasanSingular') : t('qardHasanPlural'),
             })}
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">
-            {t('activeLoanRemaining')}
+            {t('activeQardHasanRemaining')}
           </div>
           <div className="mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400">
-            {formatMoney(counts.activeLoanRemaining, ccy)}
+            {formatMoney(counts.activeQardHasanRemaining, ccy)}
           </div>
           <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
-            {activeLoans.length > 0 ? t('zeroInterestPrincipal') : t('noActiveLoanBalance')}
+            {activeQardHasans.length > 0 ? t('zeroInterestPrincipal') : t('noActiveQardHasanBalance')}
           </div>
         </div>
 
@@ -589,9 +589,9 @@ export function TransactionHistoryView({
           {(
             [
               { id: 'all', label: t('allCount', { count: counts.total }) },
-              { id: 'contribution', label: t('contributionsCount', { count: counts.contribCount }) },
-              { id: 'loan_disbursement', label: t('disbursementsCount', { count: counts.disburseCount }) },
-              { id: 'loan_repayment', label: t('repaymentsCount', { count: counts.repayCount }) },
+              { id: 'saving', label: t('savingsCount', { count: counts.savingCount }) },
+              { id: 'qard_hasan_disbursement', label: t('disbursementsCount', { count: counts.disburseCount }) },
+              { id: 'qard_hasan_repayment', label: t('repaymentsCount', { count: counts.repayCount }) },
             ] as const
           ).map((tab) => {
             const active = typeFilter === tab.id;
@@ -788,11 +788,11 @@ export function TransactionHistoryView({
                 <>
                   <button
                     type="button"
-                    onClick={() => onNavigate('monthly-contribution')}
+                    onClick={() => onNavigate('monthly-savings')}
                     className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-sm shadow-emerald-700/20 active:scale-[0.98] transition-all"
                   >
                     <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('submitMonthlyContribution')}</span>
+                    <span>{t('submitMonthlySaving')}</span>
                   </button>
                   <button
                     type="button"
@@ -800,7 +800,7 @@ export function TransactionHistoryView({
                     className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                   >
                     <HandCoins className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('viewQardHasanLoans')}</span>
+                    <span>{t('viewQardHasanQardHasans')}</span>
                   </button>
                 </>
               )
@@ -817,9 +817,9 @@ export function TransactionHistoryView({
                 <div
                   key={row.id}
                   className={`rounded-xl border bg-white/95 dark:bg-slate-950/75 overflow-hidden ${
-                    row.category === 'contribution'
+                    row.category === 'saving'
                       ? 'border-emerald-200/85 dark:border-emerald-800/60'
-                      : row.category === 'loan_disbursement'
+                      : row.category === 'qard_hasan_disbursement'
                         ? 'border-teal-200/85 dark:border-teal-800/60'
                         : 'border-amber-200/85 dark:border-amber-800/60'
                   }`}
@@ -833,16 +833,16 @@ export function TransactionHistoryView({
                     <div className="flex items-start gap-2.5 min-w-0">
                       <span
                         className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          row.category === 'contribution'
+                          row.category === 'saving'
                             ? 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-400'
-                            : row.category === 'loan_disbursement'
+                            : row.category === 'qard_hasan_disbursement'
                               ? 'bg-teal-50 dark:bg-teal-950/45 text-teal-700 dark:text-teal-400'
                               : 'bg-amber-50 dark:bg-amber-950/45 text-amber-700 dark:text-amber-400'
                         }`}
                       >
-                        {row.category === 'contribution' ? (
+                        {row.category === 'saving' ? (
                           <CreditCard className="w-4 h-4" aria-hidden="true" />
-                        ) : row.category === 'loan_disbursement' ? (
+                        ) : row.category === 'qard_hasan_disbursement' ? (
                           <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
                         ) : (
                           <HandCoins className="w-4 h-4" aria-hidden="true" />
@@ -868,12 +868,12 @@ export function TransactionHistoryView({
                             ? 'text-rose-700 dark:text-rose-400'
                             : row.status === 'scheduled'
                               ? 'text-slate-600 dark:text-slate-300'
-                              : row.category === 'loan_disbursement'
+                              : row.category === 'qard_hasan_disbursement'
                                 ? 'text-teal-700 dark:text-teal-400'
                                 : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {row.category === 'loan_disbursement' ? '−' : ''}
+                        {row.category === 'qard_hasan_disbursement' ? '−' : ''}
                         {formatMoney(row.amount, ccy)}
                       </span>
                       <div className="flex items-center gap-1">
@@ -904,7 +904,7 @@ export function TransactionHistoryView({
                         )}
                         <div>
                           <span className="text-slate-400">
-                            {row.category === 'loan_disbursement' ? `${t('payoutAccountLabel')} ` : `${t('senderAccountLabel')} `}
+                            {row.category === 'qard_hasan_disbursement' ? `${t('payoutAccountLabel')} ` : `${t('senderAccountLabel')} `}
                           </span>
                           <span className="text-slate-800 dark:text-slate-200">
                             {row.decryptedSenderAccount || t('encryptedNotSubmitted')}
@@ -912,7 +912,7 @@ export function TransactionHistoryView({
                         </div>
                         <div>
                           <span className="text-slate-400">
-                            {row.category === 'loan_disbursement' ? `${t('disbursedByLabel')} ` : `${t('verifiedByLabel')} `}
+                            {row.category === 'qard_hasan_disbursement' ? `${t('disbursedByLabel')} ` : `${t('verifiedByLabel')} `}
                           </span>
                           <span className="text-slate-800 dark:text-slate-200">
                             {row.reviewerOrVerifier || tCommon('pending')}
@@ -936,7 +936,7 @@ export function TransactionHistoryView({
                       {!isAdmin &&
                         onNavigate &&
                         row.memberId === user.id &&
-                        row.category === 'loan_repayment' &&
+                        row.category === 'qard_hasan_repayment' &&
                         row.status === 'scheduled' && (
                         <button
                           type="button"
@@ -947,10 +947,10 @@ export function TransactionHistoryView({
                           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
                       )}
-                      {row.category === 'loan_disbursement' && row.loanId && loanById.get(row.loanId) && (
+                      {row.category === 'qard_hasan_disbursement' && row.qardHasanId && qardHasanById.get(row.qardHasanId) && (
                         <button
                           type="button"
-                          onClick={() => setDossierLoan(loanById.get(row.loanId!) || null)}
+                          onClick={() => setDossierQardHasan(qardHasanById.get(row.qardHasanId!) || null)}
                           className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-teal-500/40 bg-teal-600/10 hover:bg-teal-600/20 text-teal-800 dark:text-teal-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <FileText className="w-3.5 h-3.5" aria-hidden="true" />
@@ -990,8 +990,8 @@ export function TransactionHistoryView({
                         isAdmin || row.memberId !== user.id ? undefined : onNavigate
                       }
                       onViewMemberProfile={onViewMemberProfile}
-                      matchedLoan={row.loanId ? loanById.get(row.loanId) : undefined}
-                      onOpenDossier={(loan) => setDossierLoan(loan)}
+                      matchedQardHasan={row.qardHasanId ? qardHasanById.get(row.qardHasanId) : undefined}
+                      onOpenDossier={(qardHasan) => setDossierQardHasan(qardHasan)}
                     />
                   );
                 })}
@@ -1017,11 +1017,11 @@ export function TransactionHistoryView({
         </div>
       )}
 
-      <SignedLoanDossierModal
-        open={Boolean(dossierLoan)}
-        loan={dossierLoan}
+      <SignedQardHasanDossierModal
+        open={Boolean(dossierQardHasan)}
+        qardHasan={dossierQardHasan}
         fundName={config?.fundName}
-        onClose={() => setDossierLoan(null)}
+        onClose={() => setDossierQardHasan(null)}
       />
     </motion.section>
   );
@@ -1034,7 +1034,7 @@ function FragmentRow({
   onToggle,
   onNavigate,
   onViewMemberProfile,
-  matchedLoan,
+  matchedQardHasan,
   onOpenDossier,
 }: {
   row: LedgerRow;
@@ -1043,8 +1043,8 @@ function FragmentRow({
   onToggle: () => void;
   onNavigate?: (tab: TransactionTabTarget) => void;
   onViewMemberProfile?: (memberId: string) => void;
-  matchedLoan?: LoanRequest;
-  onOpenDossier?: (loan: LoanRequest) => void;
+  matchedQardHasan?: QardHasanRequest;
+  onOpenDossier?: (qardHasan: QardHasanRequest) => void;
 }) {
   const t = useTranslations('Transactions');
   const tCommon = useTranslations('Common');
@@ -1063,9 +1063,9 @@ function FragmentRow({
 
         <td className="py-3 px-4 align-top min-w-[200px]">
           <div className="font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
-            {row.category === 'contribution' ? (
+            {row.category === 'saving' ? (
               <CreditCard className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-            ) : row.category === 'loan_disbursement' ? (
+            ) : row.category === 'qard_hasan_disbursement' ? (
               <ArrowDownRight className="w-3.5 h-3.5 text-teal-600 shrink-0" aria-hidden="true" />
             ) : (
               <HandCoins className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
@@ -1108,17 +1108,17 @@ function FragmentRow({
                 ? 'text-rose-700 dark:text-rose-400'
                 : row.status === 'scheduled'
                   ? 'text-slate-600 dark:text-slate-300'
-                  : row.category === 'loan_disbursement'
+                  : row.category === 'qard_hasan_disbursement'
                     ? 'text-teal-700 dark:text-teal-400'
                     : 'text-emerald-700 dark:text-emerald-400'
             }`}
           >
-            {row.category === 'loan_disbursement' ? '−' : ''}
+            {row.category === 'qard_hasan_disbursement' ? '−' : ''}
             {formatMoney(row.amount, currency)}
           </div>
-          {row.category === 'loan_repayment' && row.loanRemainingBalance !== undefined && (
+          {row.category === 'qard_hasan_repayment' && row.qardHasanRemainingBalance !== undefined && (
             <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {t('balPrefix', { amount: formatMoney(row.loanRemainingBalance, currency) })}
+              {t('balPrefix', { amount: formatMoney(row.qardHasanRemainingBalance, currency) })}
             </div>
           )}
         </td>
@@ -1147,7 +1147,7 @@ function FragmentRow({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 font-mono text-xs text-slate-600 dark:text-slate-400">
                 <div>
                   <span className="text-slate-400 dark:text-slate-500">
-                    {row.category === 'loan_disbursement' ? `${t('payoutAccountLabel')} ` : `${t('senderAccountLabel')} `}
+                    {row.category === 'qard_hasan_disbursement' ? `${t('payoutAccountLabel')} ` : `${t('senderAccountLabel')} `}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200">
                     {row.decryptedSenderAccount || t('encryptedNotSubmitted')}
@@ -1159,7 +1159,7 @@ function FragmentRow({
                 </div>
                 <div>
                   <span className="text-slate-400 dark:text-slate-500">
-                    {row.category === 'loan_disbursement' ? `${t('disbursedByLabel')} ` : `${t('verifiedByLabel')} `}
+                    {row.category === 'qard_hasan_disbursement' ? `${t('disbursedByLabel')} ` : `${t('verifiedByLabel')} `}
                   </span>
                   <span className="text-slate-800 dark:text-slate-200">
                     {row.reviewerOrVerifier || tCommon('pending')}
@@ -1195,7 +1195,7 @@ function FragmentRow({
                 )}
               </div>
 
-              {onNavigate && row.category === 'loan_repayment' && row.status === 'scheduled' && (
+              {onNavigate && row.category === 'qard_hasan_repayment' && row.status === 'scheduled' && (
                 <button
                   type="button"
                   onClick={() => onNavigate('qard-hasan')}
@@ -1205,10 +1205,10 @@ function FragmentRow({
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
-              {row.category === 'loan_disbursement' && matchedLoan && onOpenDossier && (
+              {row.category === 'qard_hasan_disbursement' && matchedQardHasan && onOpenDossier && (
                 <button
                   type="button"
-                  onClick={() => onOpenDossier(matchedLoan)}
+                  onClick={() => onOpenDossier(matchedQardHasan)}
                   className="px-3 py-1.5 rounded-xl border border-teal-500/40 bg-teal-600/10 hover:bg-teal-600/20 text-teal-800 dark:text-teal-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center transition-colors"
                 >
                   <FileText className="w-3.5 h-3.5" aria-hidden="true" />

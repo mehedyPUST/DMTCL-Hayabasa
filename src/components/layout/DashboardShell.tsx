@@ -80,14 +80,14 @@ import { translateRoleLabel } from '../../i18n/messages.ts';
 import { queryKeys } from '../../lib/queryKeys.ts';
 import { api } from '../../utils/api.ts';
 import type {
-  Contribution,
+  Saving,
   CoopMeeting,
   DashboardOverview,
   DashboardSectionId,
   DecisionPoll,
   EmailNotification,
   HalalProject,
-  LoanRequest,
+  QardHasanRequest,
   P2pPaymentAssignment,
   ProfileChangeRequest,
   SessionRole,
@@ -129,8 +129,8 @@ import { subscribeRealtimeEvents, type RealtimeStreamStatus } from '../../utils/
 import { AccessDeniedModal } from '../auth/AccessDeniedModal.tsx';
 import { P2pRecipientAckModal } from '../contributions/P2pRecipientAckWindow.tsx';
 
-const EMPTY_CONTRIBUTIONS: Contribution[] = [];
-const EMPTY_LOANS: LoanRequest[] = [];
+const EMPTY_SAVINGS: Saving[] = [];
+const EMPTY_QARD_HASANS: QardHasanRequest[] = [];
 const EMPTY_HALAL_PROJECTS: HalalProject[] = [];
 const EMPTY_POLLS: DecisionPoll[] = [];
 const EMPTY_MEETINGS: CoopMeeting[] = [];
@@ -190,7 +190,7 @@ const NAV_ITEM_BY_ID: Partial<Record<DashboardSectionId, NavItemConfig>> = Objec
 
 const SECTION_ICON_COLOR_MAP: Partial<Record<DashboardSectionId, NavIconColor>> = {
   'fund-overview': 'emerald',
-  'monthly-contribution': 'emerald',
+  'monthly-savings': 'emerald',
   'qard-hasan': 'amber',
   'my-amanah': 'teal',
   'transaction-history': 'violet',
@@ -244,7 +244,7 @@ type SectionAccentTone = 'emerald' | 'amber';
 
 const SECTION_TONE_MAP: Record<DashboardSectionId, SectionAccentTone> = {
   'fund-overview': 'emerald',
-  'monthly-contribution': 'emerald',
+  'monthly-savings': 'emerald',
   'my-amanah': 'emerald',
   'qard-hasan': 'emerald',
   statistics: 'emerald',
@@ -425,7 +425,7 @@ export function DashboardShell() {
   } | null>(null);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{
     tab: SettingsTabId;
-    focus?: 'monthly-contribution';
+    focus?: 'monthly-savings';
     key: number;
   } | null>(null);
   const [accessDeniedState, setAccessDeniedState] = useState<{
@@ -672,12 +672,12 @@ export function DashboardShell() {
     refetchInterval: serverlessPollingMode ? 45_000 : 120_000,
     refetchIntervalInBackground: false,
   });
-  const contributionsQuery = useQuery({
-    queryKey: queryKeys.dashboard.contributions(),
-    queryFn: () => api.getContributions(),
+  const savingsQuery = useQuery({
+    queryKey: queryKeys.dashboard.savings(),
+    queryFn: () => api.getSavings(),
     enabled: workspaceEnabled,
     refetchInterval:
-      activeSection === 'monthly-contribution' ||
+      activeSection === 'monthly-savings' ||
       activeSection === 'my-amanah' ||
       activeSection === 'committee-desk' ||
       activeSection === 'balance-sheet' ||
@@ -687,9 +687,9 @@ export function DashboardShell() {
         : false,
     refetchIntervalInBackground: false,
   });
-  const loansQuery = useQuery({
-    queryKey: queryKeys.dashboard.loans(),
-    queryFn: () => api.getLoans(),
+  const qardHasansQuery = useQuery({
+    queryKey: queryKeys.dashboard.qardHasans(),
+    queryFn: () => api.getQardHasans(),
     enabled: workspaceEnabled,
     refetchInterval:
       activeSection === 'qard-hasan' ||
@@ -767,7 +767,7 @@ export function DashboardShell() {
     refetchInterval:
       activeSection === 'committee-desk' ||
       activeSection === 'my-amanah' ||
-      activeSection === 'monthly-contribution' ||
+      activeSection === 'monthly-savings' ||
       activeSection === 'qard-hasan' ||
       activeSection === 'fund-overview'
         ? activeSectionPollMs
@@ -792,8 +792,8 @@ export function DashboardShell() {
     isCommitteeMember,
     isStaff,
   } = roleAccess;
-  const contributions = contributionsQuery.data?.contributions ?? EMPTY_CONTRIBUTIONS;
-  const loans = loansQuery.data?.loans ?? EMPTY_LOANS;
+  const savings = savingsQuery.data?.savings ?? EMPTY_SAVINGS;
+  const qardHasans = qardHasansQuery.data?.qardHasans ?? EMPTY_QARD_HASANS;
   const halalProjects = halalProjectsQuery.data?.projects ?? EMPTY_HALAL_PROJECTS;
   const polls = pollsQuery.data?.polls ?? EMPTY_POLLS;
   const meetings = meetingsQuery.data?.meetings ?? EMPTY_MEETINGS;
@@ -820,9 +820,9 @@ export function DashboardShell() {
   }, [notifications, user, isCommitteeMember]);
 
   const overviewLoading = workspaceEnabled && overviewQuery.isPending && !overview;
-  const contributionsLoading =
-    workspaceEnabled && contributionsQuery.isPending && contributionsQuery.data === undefined;
-  const loansLoading = workspaceEnabled && loansQuery.isPending && loansQuery.data === undefined;
+  const savingsLoading =
+    workspaceEnabled && savingsQuery.isPending && savingsQuery.data === undefined;
+  const qardHasansLoading = workspaceEnabled && qardHasansQuery.isPending && qardHasansQuery.data === undefined;
   const halalProjectsLoading =
     workspaceEnabled && halalProjectsQuery.isPending && halalProjectsQuery.data === undefined;
   const pollsLoading = workspaceEnabled && pollsQuery.isPending && pollsQuery.data === undefined;
@@ -835,20 +835,20 @@ export function DashboardShell() {
 
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const dataLoading =
-    manualRefreshing || overviewLoading || contributionsLoading || loansLoading;
+    manualRefreshing || overviewLoading || savingsLoading || qardHasansLoading;
 
-  const [loanModalOpen, setLoanModalOpen] = useState(false);
-  const [resubmitLoanTarget, setResubmitLoanTarget] = useState<LoanRequest | null>(null);
-  const [loanGateNotice, setLoanGateNotice] = useState<{
+  const [qardHasanModalOpen, setQardHasanModalOpen] = useState(false);
+  const [resubmitQardHasanTarget, setResubmitQardHasanTarget] = useState<QardHasanRequest | null>(null);
+  const [qardHasanGateNotice, setQardHasanGateNotice] = useState<{
     title: string;
     description: string;
     /** When set, confirm button withdraws this pending loan then opens the form */
-    withdrawLoanId?: string;
+    withdrawQardHasanId?: string;
   } | null>(null);
-  const [loanGateChecking, setLoanGateChecking] = useState(false);
-  const [loanGateBusy, setLoanGateBusy] = useState(false);
-  const [dismissedLoanAlertIds, setDismissedLoanAlertIds] = useState<string[]>([]);
-  const [liveLoanPulseId, setLiveLoanPulseId] = useState<string | null>(null);
+  const [qardHasanGateChecking, setQardHasanGateChecking] = useState(false);
+  const [qardHasanGateBusy, setQardHasanGateBusy] = useState(false);
+  const [dismissedQardHasanAlertIds, setDismissedQardHasanAlertIds] = useState<string[]>([]);
+  const [liveQardHasanPulseId, setLiveQardHasanPulseId] = useState<string | null>(null);
   const [p2pAckModalOpen, setP2pAckModalOpen] = useState(false);
   const [focusedP2pAckKey, setFocusedP2pAckKey] = useState<string | null>(null);
   const [dismissedP2pAckKeys, setDismissedP2pAckKeys] = useState<string[]>([]);
@@ -860,13 +860,13 @@ export function DashboardShell() {
   const incomingP2pAckItems = useMemo(() => {
     if (!user || isAdmin || user.status !== 'active') return [];
     return collectIncomingP2pAckItems({
-      contributions,
-      loans,
+      savings,
+      qardHasans,
       recipientUserId: user.id,
       projectStartDate,
       p2pAssignments,
     });
-  }, [user, isAdmin, contributions, loans, projectStartDate, p2pAssignments]);
+  }, [user, isAdmin, savings, qardHasans, projectStartDate, p2pAssignments]);
   const hasUndismissedP2pAck = useMemo(
     () => incomingP2pAckItems.some((item) => !dismissedP2pAckKeySet.has(item.key)),
     [incomingP2pAckItems, dismissedP2pAckKeySet]
@@ -874,7 +874,7 @@ export function DashboardShell() {
   const p2pAckWindowVisible =
     !isAdmin &&
     incomingP2pAckItems.length > 0 &&
-    (p2pAckModalOpen || (hasUndismissedP2pAck && !loanModalOpen && !loanGateNotice));
+    (p2pAckModalOpen || (hasUndismissedP2pAck && !qardHasanModalOpen && !qardHasanGateNotice));
   const handleOpenP2pAckWindow = useCallback((focusedKey?: string) => {
     setFocusedP2pAckKey(focusedKey ?? null);
     setP2pAckModalOpen(true);
@@ -970,18 +970,18 @@ export function DashboardShell() {
       handleSyncAll();
       void refreshUser();
     };
-    const handleLoanSync = () => {
+    const handleQardHasanSync = () => {
       invalidateDashboardKeys([
         queryKeys.dashboard.overview(),
-        queryKeys.dashboard.loans(),
+        queryKeys.dashboard.qardHasans(),
         queryKeys.dashboard.p2pAssignments(),
         queryKeys.dashboard.notifications(),
       ]);
     };
-    const handleContributionSync = () => {
+    const handleSavingSync = () => {
       invalidateDashboardKeys([
         queryKeys.dashboard.overview(),
-        queryKeys.dashboard.contributions(),
+        queryKeys.dashboard.savings(),
         queryKeys.dashboard.p2pAssignments(),
         queryKeys.dashboard.notifications(),
       ]);
@@ -989,8 +989,8 @@ export function DashboardShell() {
     const handleP2pAssignmentSync = () => {
       invalidateDashboardKeys([
         queryKeys.dashboard.p2pAssignments(),
-        queryKeys.dashboard.contributions(),
-        queryKeys.dashboard.loans(),
+        queryKeys.dashboard.savings(),
+        queryKeys.dashboard.qardHasans(),
         queryKeys.dashboard.overview(),
         queryKeys.dashboard.notifications(),
       ]);
@@ -1034,17 +1034,17 @@ export function DashboardShell() {
         window.dispatchEvent(new CustomEvent('amanah:preapproved-phones-updated'));
       }
     };
-    const handleLoanCreated = (evt: MessageEvent) => {
+    const handleQardHasanCreated = (evt: MessageEvent) => {
       try {
-        const data = JSON.parse(evt.data) as { loanId?: string; borrowerId?: string };
-        if (data.loanId && data.borrowerId !== activeUserId) {
-          setLiveLoanPulseId(data.loanId);
-          setDismissedLoanAlertIds((prev) => prev.filter((id) => id !== data.loanId));
+        const data = JSON.parse(evt.data) as { qardHasanId?: string; borrowerId?: string };
+        if (data.qardHasanId && data.borrowerId !== activeUserId) {
+          setLiveQardHasanPulseId(data.qardHasanId);
+          setDismissedQardHasanAlertIds((prev) => prev.filter((id) => id !== data.qardHasanId));
         }
       } catch {
         // ignore malformed payload
       }
-      handleLoanSync();
+      handleQardHasanSync();
     };
     const playAlertIfEnabled = (evt: MessageEvent) => {
       if (soundEnabledRef.current) {
@@ -1096,13 +1096,13 @@ export function DashboardShell() {
         'investment:created': handleInvestmentSync,
         'investment:distributed': handleInvestmentSync,
         'investment:revealed': handleInvestmentSync,
-        'loan:created': handleLoanCreated,
-        'loan:updated': handleLoanSync,
-        'loan:reviewed': handleLoanSync,
-        'loan:accounts_decision': handleLoanSync,
-        'loan:voted': handleLoanSync,
-        'loan:vote_initiated': handleLoanSync,
-        'loan:vote_revealed': handleLoanSync,
+        'qardHasan:created': handleQardHasanCreated,
+        'qardHasan:updated': handleQardHasanSync,
+        'qardHasan:reviewed': handleQardHasanSync,
+        'qardHasan:accounts_decision': handleQardHasanSync,
+        'qardHasan:voted': handleQardHasanSync,
+        'qardHasan:vote_initiated': handleQardHasanSync,
+        'qardHasan:vote_revealed': handleQardHasanSync,
         'poll:created': handlePollSync,
         'poll:voted': handlePollSync,
         'poll:revealed': handlePollSync,
@@ -1115,13 +1115,13 @@ export function DashboardShell() {
         'profile:updated': handleProfileRequestSync,
         'profile:update_requested': handleProfileRequestSync,
         'profile:update_reviewed': handleProfileRequestSync,
-        'contribution:submitted': handleContributionSync,
-        'contribution:reviewed': handleContributionSync,
-        'contribution:p2p_acknowledged': handleContributionSync,
-        'repayment:submitted': handleLoanSync,
-        'repayment:p2p_acknowledged': handleLoanSync,
-        'repayment:verified': handleLoanSync,
-        'repayment:overdue': handleLoanSync,
+        'saving:submitted': handleSavingSync,
+        'saving:reviewed': handleSavingSync,
+        'saving:p2p_acknowledged': handleSavingSync,
+        'repayment:submitted': handleQardHasanSync,
+        'repayment:p2p_acknowledged': handleQardHasanSync,
+        'repayment:verified': handleQardHasanSync,
+        'repayment:overdue': handleQardHasanSync,
         'p2p:assignment-updated': handleP2pAssignmentSync,
         'payment-order:issued': () => {
           invalidateDashboardKeys([
@@ -1279,8 +1279,8 @@ export function DashboardShell() {
       deskTabOverride?: CommitteeDeskTab
     ) => {
       const requestedAmanahTab: MyAmanahTab | null =
-        !isAdmin && sectionId === 'monthly-contribution'
-          ? 'contributions'
+        !isAdmin && sectionId === 'monthly-savings'
+          ? 'savings'
           : !isAdmin && sectionId === 'qard-hasan'
             ? 'qard-hasan'
             : !isAdmin && sectionId === 'my-amanah'
@@ -1332,7 +1332,7 @@ export function DashboardShell() {
       if (targetId === 'members' && requestedDirectoryTab) {
         setDirectoryTabRequest({ tab: requestedDirectoryTab, key: Date.now() });
       }
-      if (!preserveBillingMonth || requestedAmanahTab !== 'contributions') {
+      if (!preserveBillingMonth || requestedAmanahTab !== 'savings') {
         setPreselectedBillingMonth(null);
       }
       if (closeMobile) {
@@ -1405,33 +1405,33 @@ export function DashboardShell() {
 
   /** Gate the loan application modal on eligibility BEFORE open.
    *  Once open, the form submits without re-checking eligibility client-side. */
-  const openLoanRequestModal = useCallback(async () => {
-    if (loanGateChecking) return;
+  const openQardHasanRequestModal = useCallback(async () => {
+    if (qardHasanGateChecking) return;
     if (!user || user.role === 'admin') {
-      setLoanGateNotice({
+      setQardHasanGateNotice({
         title: tDash('alerts.adminsCannotBorrow'),
         description: tDash('alerts.adminsCannotBorrowDesc'),
       });
       return;
     }
     if (user.status !== 'active') {
-      setLoanGateNotice({
+      setQardHasanGateNotice({
         title: tDash('alerts.verificationRequired'),
         description: tDash('alerts.verificationRequiredDesc'),
       });
       return;
     }
 
-    setLoanGateChecking(true);
+    setQardHasanGateChecking(true);
     try {
-      const returnedLoan = loans.find(
+      const returnedQardHasan = qardHasans.find(
         (l) =>
           (l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
           l.status === 'shura_declined'
       );
-      if (returnedLoan) {
-        setResubmitLoanTarget(returnedLoan);
-        setLoanModalOpen(true);
+      if (returnedQardHasan) {
+        setResubmitQardHasanTarget(returnedQardHasan);
+        setQardHasanModalOpen(true);
         return;
       }
 
@@ -1443,8 +1443,8 @@ export function DashboardShell() {
       if (!eligibility.eligible) {
         const reason =
           eligibility.reasons?.[0] || tDash('alerts.eligibilityDefaultReason');
-        const pendingLoan =
-          loans.find(
+        const pendingQardHasan =
+          qardHasans.find(
             (l) =>
               (l.borrowerId === user.id || (Boolean(user.memberCode) && l.borrowerCode === user.memberCode)) &&
               (l.status === 'pending_shura_review' ||
@@ -1453,28 +1453,28 @@ export function DashboardShell() {
                 l.status === 'pending_manager_review')
           ) || null;
         const withdrawId =
-          pendingLoan?.id ||
-          eligibility.activeLoanId ||
+          pendingQardHasan?.id ||
+          eligibility.activeQardHasanId ||
           undefined;
         const canWithdraw =
           Boolean(withdrawId) &&
-          (!eligibility.noActiveLoan ||
+          (!eligibility.noActiveQardHasan ||
             /existing loan/i.test(reason) ||
             /pending/i.test(reason));
 
-        setLoanGateNotice({
+        setQardHasanGateNotice({
           title: tDash('alerts.eligibilityNotMet'),
           description: canWithdraw
             ? tDash('alerts.withdrawHint', { reason })
             : reason,
-          withdrawLoanId: canWithdraw ? withdrawId : undefined,
+          withdrawQardHasanId: canWithdraw ? withdrawId : undefined,
         });
         return;
       }
-      setResubmitLoanTarget(null);
-      setLoanModalOpen(true);
+      setResubmitQardHasanTarget(null);
+      setQardHasanModalOpen(true);
     } catch (err) {
-      setLoanGateNotice({
+      setQardHasanGateNotice({
         title: tDash('alerts.eligibilityFailed'),
         description:
           err instanceof Error
@@ -1482,9 +1482,9 @@ export function DashboardShell() {
             : tDash('alerts.eligibilityFailed'),
       });
     } finally {
-      setLoanGateChecking(false);
+      setQardHasanGateChecking(false);
     }
-  }, [loanGateChecking, user, overview, loans, tDash]);
+  }, [qardHasanGateChecking, user, overview, qardHasans, tDash]);
 
   const openManagerDeskTab = useCallback(
     (tab: CommitteeDeskTab) => {
@@ -1702,7 +1702,7 @@ export function DashboardShell() {
               ) {
                 setSettingsTabRequest({ tab: 'email', key: Date.now() });
               }
-              if (targetSection !== 'my-amanah' || nextMyAmanahTab !== 'contributions') {
+              if (targetSection !== 'my-amanah' || nextMyAmanahTab !== 'savings') {
                 setPreselectedBillingMonth(null);
               }
               setNavDirection(resolveNavDirection(activeSectionRef.current, targetSection));
@@ -1778,8 +1778,8 @@ export function DashboardShell() {
             : undefined;
         const deniedAmanahTab: MyAmanahTab | undefined =
           aliasedSection === 'my-amanah'
-            ? rawRequested === 'monthly-contribution' || rawTab === 'contributions'
-              ? 'contributions'
+            ? rawRequested === 'monthly-savings' || rawTab === 'savings'
+              ? 'savings'
               : rawRequested === 'qard-hasan' ||
                   rawRequested === 'quard-hasan' ||
                   rawTab === 'qard-hasan'
@@ -1947,7 +1947,7 @@ export function DashboardShell() {
       if (normalizedTarget.settingsTab === 'email' && valid === 'site-settings') {
         setSettingsTabRequest({ tab: 'email', key: Date.now() });
       }
-      if (valid !== 'my-amanah' || normalizedTarget.myAmanahTab !== 'contributions') {
+      if (valid !== 'my-amanah' || normalizedTarget.myAmanahTab !== 'savings') {
         setPreselectedBillingMonth(null);
       }
     };
@@ -2087,7 +2087,7 @@ export function DashboardShell() {
         const nextIsAdmin = sessionRoleToBaseRole(nextRole) === 'admin';
         const effectiveTarget: DashboardSectionId =
           !nextIsAdmin &&
-          (target.targetSection === 'monthly-contribution' || target.targetSection === 'qard-hasan')
+          (target.targetSection === 'monthly-savings' || target.targetSection === 'qard-hasan')
             ? 'my-amanah'
             : target.targetSection === 'transaction-history' ||
                 target.targetSection === 'monthly-payment-orders'
@@ -2098,8 +2098,8 @@ export function DashboardShell() {
         const nextMyAmanahTab: MyAmanahTab | null =
           effectiveTarget === 'my-amanah'
             ? target.myAmanahTab ??
-              (target.targetSection === 'monthly-contribution'
-                ? 'contributions'
+              (target.targetSection === 'monthly-savings'
+                ? 'savings'
                 : target.targetSection === 'qard-hasan'
                   ? 'qard-hasan'
                   : 'payment-assignment')
@@ -2240,17 +2240,17 @@ export function DashboardShell() {
     onRefresh: handleRefreshWithAutoSync,
   });
 
-  const handleLoanCreatedOptimistic = useCallback(
-    (createdLoan: LoanRequest) => {
-      queryClient.setQueryData<{ loans: LoanRequest[] }>(queryKeys.dashboard.loans(), (prev) => {
-        const list = prev?.loans ?? [];
-        const idx = list.findIndex((l) => l.id === createdLoan.id);
+  const handleQardHasanCreatedOptimistic = useCallback(
+    (createdQardHasan: QardHasanRequest) => {
+      queryClient.setQueryData<{ qardHasans: QardHasanRequest[] }>(queryKeys.dashboard.qardHasans(), (prev) => {
+        const list = prev?.qardHasans ?? [];
+        const idx = list.findIndex((l) => l.id === createdQardHasan.id);
         if (idx >= 0) {
           const next = [...list];
-          next[idx] = createdLoan;
-          return { loans: next };
+          next[idx] = createdQardHasan;
+          return { qardHasans: next };
         }
-        return { loans: [createdLoan, ...list] };
+        return { qardHasans: [createdQardHasan, ...list] };
       });
       queryClient.setQueryData<DashboardOverview>(queryKeys.dashboard.overview(), (prev) => {
         if (!prev) return prev;
@@ -2261,13 +2261,13 @@ export function DashboardShell() {
             eligibility: {
               ...prev.personal.eligibility,
               eligible: false,
-              noActiveLoan: false,
-              activeLoanId: createdLoan.id,
-              activeApplicationId: createdLoan.applicationId || createdLoan.id,
-              returnedLoanId: undefined,
+              noActiveQardHasan: false,
+              activeQardHasanId: createdQardHasan.id,
+              activeApplicationId: createdQardHasan.applicationId || createdQardHasan.id,
+              returnedQardHasanId: undefined,
               returnedApplicationId: undefined,
               reasons: [
-                `Existing loan (${createdLoan.applicationId || createdLoan.id}) is currently "${createdLoan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`,
+                `Existing loan (${createdQardHasan.applicationId || createdQardHasan.id}) is currently "${createdQardHasan.status.replace(/_/g, ' ')}". Only one active or pending Qard Hasan loan is permitted at a time.`,
                 ...(prev.personal.eligibility.reasons || []).filter(
                   (r) => !r.startsWith('Existing loan') && !r.startsWith('No active')
                 ),
@@ -2277,13 +2277,13 @@ export function DashboardShell() {
           treasury: {
             ...prev.treasury,
             pendingShuraReviewCount:
-              createdLoan.status === 'pending_shura_review'
+              createdQardHasan.status === 'pending_shura_review'
                 ? (prev.treasury.pendingShuraReviewCount || 0) + 1
                 : prev.treasury.pendingShuraReviewCount,
-            pendingLoansReviewCount:
-              createdLoan.status === 'pending_manager_review'
-                ? (prev.treasury.pendingLoansReviewCount || 0) + 1
-                : prev.treasury.pendingLoansReviewCount,
+            pendingQardHasansReviewCount:
+              createdQardHasan.status === 'pending_manager_review'
+                ? (prev.treasury.pendingQardHasansReviewCount || 0) + 1
+                : prev.treasury.pendingQardHasansReviewCount,
           },
         };
       });
@@ -2291,7 +2291,7 @@ export function DashboardShell() {
     [queryClient]
   );
 
-  async function handleDismissLoanDecisionAlert(notificationId: string) {
+  async function handleDismissQardHasanDecisionAlert(notificationId: string) {
     let wasUnread = false;
     queryClient.setQueryData<{ notifications: EmailNotification[] }>(
       queryKeys.dashboard.notifications(),
@@ -2331,9 +2331,9 @@ export function DashboardShell() {
     }
   }
 
-  async function handleOpenLoanFromDecisionAlert(notificationId: string) {
+  async function handleOpenQardHasanFromDecisionAlert(notificationId: string) {
     navigateToPage('qard-hasan');
-    await handleDismissLoanDecisionAlert(notificationId);
+    await handleDismissQardHasanDecisionAlert(notificationId);
   }
 
   if (authChecking || !user) {
@@ -2410,9 +2410,9 @@ export function DashboardShell() {
     if (sectionId === 'committee-desk' && isStaff) {
       if (isAdmin) {
         return (
-          overview.treasury.pendingContributionsCount +
+          overview.treasury.pendingSavingsCount +
           overview.treasury.pendingShuraReviewCount +
-          overview.treasury.pendingLoansReviewCount +
+          overview.treasury.pendingQardHasansReviewCount +
           overview.treasury.pendingDisbursementsCount +
           overview.treasury.pendingRepaymentsCount +
           overview.treasury.pendingProfileRequestsCount
@@ -2421,28 +2421,28 @@ export function DashboardShell() {
       if (isShuraMember) {
         return (
           overview.treasury.pendingShuraReviewCount +
-          overview.treasury.pendingLoansReviewCount
+          overview.treasury.pendingQardHasansReviewCount
         );
       }
       if (isAccountsMember) {
         return (
-          overview.treasury.pendingLoansReviewCount +
+          overview.treasury.pendingQardHasansReviewCount +
           overview.treasury.pendingDisbursementsCount +
           (!hasDesignatedSmsReceiver
-            ? overview.treasury.pendingContributionsCount +
+            ? overview.treasury.pendingSavingsCount +
               overview.treasury.pendingRepaymentsCount
             : 0)
         );
       }
       if (isSmsReceiver) {
         return (
-          overview.treasury.pendingContributionsCount +
+          overview.treasury.pendingSavingsCount +
           overview.treasury.pendingRepaymentsCount
         );
       }
       return 0;
     }
-    if ((sectionId === 'monthly-contribution' || sectionId === 'my-amanah') && !isAdmin) {
+    if ((sectionId === 'monthly-savings' || sectionId === 'my-amanah') && !isAdmin) {
       const assignedP2pCount = p2pAssignments.filter(
         (a) => a.payerUserId === user?.id && a.status === 'assigned'
       ).length;
@@ -3131,25 +3131,25 @@ export function DashboardShell() {
             <HeaderNotificationBell
               user={user}
               overview={overview}
-              contributions={contributions}
-              loans={loans}
+              savings={savings}
+              qardHasans={qardHasans}
               notifications={notifications}
               notificationsLoading={notificationsLoading}
               onNavigate={(section) => navigateToPage(section, false)}
               onOpenManagerDeskTab={openManagerDeskTab}
-              onOpenContributionMonth={(month) => {
+              onOpenSavingMonth={(month) => {
                 setPreselectedBillingMonth(month);
-                navigateToPage('monthly-contribution', false, true, true);
+                navigateToPage('monthly-savings', false, true, true);
               }}
               onOpenMonthlyRateSettings={() => {
                 setSettingsTabRequest({
                   tab: 'policy',
-                  focus: 'monthly-contribution',
+                  focus: 'monthly-savings',
                   key: Date.now(),
                 });
                 navigateToPage('site-settings', false);
               }}
-              onMarkRead={handleDismissLoanDecisionAlert}
+              onMarkRead={handleDismissQardHasanDecisionAlert}
               onOpenChange={(open) => {
                 setNotificationModalOpen(open);
                 if (open && mobileNavOpen) closeMobileDrawer();
@@ -3485,28 +3485,28 @@ export function DashboardShell() {
           <div className="w-full space-y-3 sm:space-y-4 overflow-x-clip">
           {/* Top Alerts: Loan Decisions & Live Pending Ballots */}
           {(() => {
-            const loanDecisionAlerts = notifications.filter(
+            const qardHasanDecisionAlerts = notifications.filter(
               (n) =>
                 !n.readByRecipient &&
-                (n.type === 'loan_approved_confirmation' ||
-                  n.type === 'loan_rejected_notice' ||
-                  n.type === 'loan_shura_declined' ||
-                  n.type === 'loan_shura_all_signed' ||
-                  n.type === 'loan_accounts_handover' ||
-                  n.type === 'loan_disbursed_active') &&
+                (n.type === 'qard_hasan_approved_confirmation' ||
+                  n.type === 'qard_hasan_rejected_notice' ||
+                  n.type === 'qard_hasan_shura_declined' ||
+                  n.type === 'qard_hasan_shura_all_signed' ||
+                  n.type === 'qard_hasan_accounts_handover' ||
+                  n.type === 'qard_hasan_disbursed_active') &&
                 (n.recipientUserId === user.id ||
                   n.recipientEmail.toLowerCase() === user.email.toLowerCase())
             );
-            if (loanDecisionAlerts.length === 0) return null;
+            if (qardHasanDecisionAlerts.length === 0) return null;
 
             return (
               <div className="space-y-3" aria-live="polite">
-                {loanDecisionAlerts.map((alert) => {
+                {qardHasanDecisionAlerts.map((alert) => {
                   const isApproved =
-                    alert.type === 'loan_approved_confirmation' ||
-                    alert.type === 'loan_shura_all_signed' ||
-                    alert.type === 'loan_accounts_handover' ||
-                    alert.type === 'loan_disbursed_active';
+                    alert.type === 'qard_hasan_approved_confirmation' ||
+                    alert.type === 'qard_hasan_shura_all_signed' ||
+                    alert.type === 'qard_hasan_accounts_handover' ||
+                    alert.type === 'qard_hasan_disbursed_active';
                   return (
                     <motion.section
                       key={alert.id}
@@ -3540,17 +3540,17 @@ export function DashboardShell() {
                               }`}
                           >
                             <span>
-                              {alert.type === 'loan_shura_all_signed'
-                                ? tDash('alerts.loanShuraAllSigned')
-                                : alert.type === 'loan_accounts_handover'
-                                  ? tDash('alerts.loanAccountsHandover')
-                                  : alert.type === 'loan_disbursed_active'
-                                    ? tDash('alerts.loanDisbursedActive')
-                                    : alert.type === 'loan_shura_declined'
-                                      ? tDash('alerts.loanShuraDeclined')
+                              {alert.type === 'qard_hasan_shura_all_signed'
+                                ? tDash('alerts.qardHasanShuraAllSigned')
+                                : alert.type === 'qard_hasan_accounts_handover'
+                                  ? tDash('alerts.qardHasanAccountsHandover')
+                                  : alert.type === 'qard_hasan_disbursed_active'
+                                    ? tDash('alerts.qardHasanDisbursedActive')
+                                    : alert.type === 'qard_hasan_shura_declined'
+                                      ? tDash('alerts.qardHasanShuraDeclined')
                                       : isApproved
-                                        ? tDash('alerts.loanApproved')
-                                        : tDash('alerts.loanDeclined')}
+                                        ? tDash('alerts.qardHasanApproved')
+                                        : tDash('alerts.qardHasanDeclined')}
                             </span>
                             <span aria-hidden="true" className="opacity-50">
                               ·
@@ -3582,7 +3582,7 @@ export function DashboardShell() {
                         {canAccessDashboardSection('qard-hasan', roleAccess) && (
                           <button
                             type="button"
-                            onClick={() => void handleOpenLoanFromDecisionAlert(alert.id)}
+                            onClick={() => void handleOpenQardHasanFromDecisionAlert(alert.id)}
                             className={`px-3.5 py-2 rounded-lg text-white text-xs font-medium transition-all duration-200 hover:shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${isApproved
                               ? 'bg-emerald-600 hover:bg-emerald-700'
                               : 'bg-red-600 hover:bg-red-700'
@@ -3601,7 +3601,7 @@ export function DashboardShell() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDismissLoanDecisionAlert(alert.id)}
+                          onClick={() => void handleDismissQardHasanDecisionAlert(alert.id)}
                           aria-label={tDash('alerts.markReadDismiss')}
                           title={tDash('alerts.markReadDismiss')}
                           className="p-2 rounded-lg border border-slate-200 dark:border-[#1c4b5e] bg-white/80 dark:bg-[#02232D] text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-[#082B39] transition-colors cursor-pointer"
@@ -3618,19 +3618,19 @@ export function DashboardShell() {
 
           {(() => {
             if (isAdmin || !isShuraMember) return null;
-            const unvotedLoanProposals = loans.filter(
+            const unvotedQardHasanProposals = qardHasans.filter(
               (l) =>
                 l.status === 'pending_vote' &&
                 !l.voteResultRevealed &&
                 !l.votes.some((v) => v.isSelf || v.voterId === user.id) &&
-                !dismissedLoanAlertIds.includes(l.id)
+                !dismissedQardHasanAlertIds.includes(l.id)
             );
-            if (activeSection === 'voting' || unvotedLoanProposals.length === 0) {
+            if (activeSection === 'voting' || unvotedQardHasanProposals.length === 0) {
               return null;
             }
-            const featuredLoan =
-              unvotedLoanProposals.find((l) => l.id === liveLoanPulseId) || unvotedLoanProposals[0];
-            const totalBallotsCast = featuredLoan.totalVotesCast ?? featuredLoan.votes.length;
+            const featuredQardHasan =
+              unvotedQardHasanProposals.find((l) => l.id === liveQardHasanPulseId) || unvotedQardHasanProposals[0];
+            const totalBallotsCast = featuredQardHasan.totalVotesCast ?? featuredQardHasan.votes.length;
             const ccy = overview?.config.currency || 'BDT';
 
             return (
@@ -3649,9 +3649,9 @@ export function DashboardShell() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
                       <span>
-                        {unvotedLoanProposals.length === 1
+                        {unvotedQardHasanProposals.length === 1
                           ? tDash('alerts.singleProposalOpen')
-                          : tDash('alerts.multiProposalsOpen', { count: unvotedLoanProposals.length })}
+                          : tDash('alerts.multiProposalsOpen', { count: unvotedQardHasanProposals.length })}
                       </span>
                       <span aria-hidden="true" className="text-amber-400 dark:text-amber-700">
                         ·
@@ -3661,12 +3661,12 @@ export function DashboardShell() {
                       </span>
                     </div>
                     <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                      <strong className="font-semibold">{featuredLoan.borrowerName}</strong> (
-                      <span className="font-mono">{featuredLoan.id}</span>) ·{' '}
+                      <strong className="font-semibold">{featuredQardHasan.borrowerName}</strong> (
+                      <span className="font-mono">{featuredQardHasan.id}</span>) ·{' '}
                       <strong className="font-mono tabular-nums">
-                        {formatMoney(featuredLoan.amount, ccy)}
+                        {formatMoney(featuredQardHasan.amount, ccy)}
                       </strong>{' '}
-                      / {featuredLoan.installmentMonths} {tCommon('monthsShort')} — &ldquo;{featuredLoan.purpose}&rdquo;
+                      / {featuredQardHasan.installmentMonths} {tCommon('monthsShort')} — &ldquo;{featuredQardHasan.purpose}&rdquo;
                     </p>
                   </div>
                 </div>
@@ -3676,7 +3676,7 @@ export function DashboardShell() {
                     type="button"
                     onClick={() => {
                       navigateToPage('voting', false);
-                      setLiveLoanPulseId(null);
+                      setLiveQardHasanPulseId(null);
                     }}
                     className="group px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shadow-xs hover:shadow-sm transition-all duration-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
@@ -3689,9 +3689,9 @@ export function DashboardShell() {
                   <button
                     type="button"
                     onClick={() =>
-                      setDismissedLoanAlertIds((prev) => [
+                      setDismissedQardHasanAlertIds((prev) => [
                         ...prev,
-                        ...unvotedLoanProposals.map((l) => l.id),
+                        ...unvotedQardHasanProposals.map((l) => l.id),
                       ])
                     }
                     aria-label={tDash('alerts.dismissVoteAlert')}
@@ -3724,8 +3724,8 @@ export function DashboardShell() {
                   <div className="lg:hidden">
                     <MobileDashboardHome
                       overview={overview}
-                      contributions={contributions}
-                      loans={loans}
+                      savings={savings}
+                      qardHasans={qardHasans}
                       user={user}
                       activeSessionRole={activeSessionRole}
                       availableSessionRoles={grantedRoles}
@@ -3737,12 +3737,12 @@ export function DashboardShell() {
                         overviewQuery.error instanceof Error ? overviewQuery.error.message : undefined
                       }
                       onRetryOverview={() => void refreshWorkspace(false)}
-                      activityLoading={contributionsLoading || loansLoading}
+                      activityLoading={savingsLoading || qardHasansLoading}
                       pendingBadgeCount={pendingBadgeCount}
                       hasUnreadPriorityNotification={hasUnreadPriorityNotification}
                       onNavigate={(sec) => navigateToPage(sec, false)}
                       onOpenManagerDeskTab={openManagerDeskTab}
-                      onOpenLoanModal={() => void openLoanRequestModal()}
+                      onOpenQardHasanModal={() => void openQardHasanRequestModal()}
                       onViewMemberProfile={handleViewMemberProfile}
                       onOpenP2pAckWindow={handleOpenP2pAckWindow}
                       onRefresh={handleRefreshWithAutoSync}
@@ -3751,8 +3751,8 @@ export function DashboardShell() {
                   <div className="hidden lg:block space-y-4">
                     <OverviewView
                       overview={overview}
-                      contributions={contributions}
-                      loans={loans}
+                      savings={savings}
+                      qardHasans={qardHasans}
                       user={user}
                       loading={overviewLoading}
                       overviewError={overviewQuery.isError && !overview}
@@ -3765,7 +3765,7 @@ export function DashboardShell() {
                       onOpenMonthlyRateSettings={() => {
                         setSettingsTabRequest({
                           tab: 'policy',
-                          focus: 'monthly-contribution',
+                          focus: 'monthly-savings',
                           key: Date.now(),
                         });
                         navigateToPage('site-settings', false);
@@ -3781,10 +3781,10 @@ export function DashboardShell() {
                 <section id="statistics" className="space-y-4">
                   <StatisticsView
                     overview={overview}
-                    contributions={contributions}
-                    loans={loans}
+                    savings={savings}
+                    qardHasans={qardHasans}
                     user={user}
-                    loading={overviewLoading || contributionsLoading || loansLoading}
+                    loading={overviewLoading || savingsLoading || qardHasansLoading}
                     onNavigate={(sec) => navigateToPage(sec, false)}
                     onViewMemberProfile={handleViewMemberProfile}
                   />
@@ -3795,16 +3795,16 @@ export function DashboardShell() {
                 <section id="my-amanah" className="space-y-4">
                   <MyAmanahView
                     overview={overview}
-                    contributions={contributions}
-                    loans={loans}
+                    savings={savings}
+                    qardHasans={qardHasans}
                     user={user}
-                    loading={overviewLoading || loansLoading}
-                    contributionsLoading={contributionsLoading}
-                    loansLoading={loansLoading || overviewLoading}
+                    loading={overviewLoading || qardHasansLoading}
+                    savingsLoading={savingsLoading}
+                    qardHasansLoading={qardHasansLoading || overviewLoading}
                     initialBillingMonth={preselectedBillingMonth}
                     requestedTab={myAmanahTabRequest}
                     onTabChange={(tab) => {
-                      if (tab !== 'contributions') {
+                      if (tab !== 'savings') {
                         setPreselectedBillingMonth(null);
                       }
                       if (typeof window !== 'undefined') {
@@ -3818,10 +3818,10 @@ export function DashboardShell() {
                         window.history.replaceState({ page: 'my-amanah', tab }, '', url);
                       }
                     }}
-                    onOpenLoanModal={() => void openLoanRequestModal()}
-                    onResubmitLoan={(loan) => {
-                      setResubmitLoanTarget(loan);
-                      setLoanModalOpen(true);
+                    onOpenQardHasanModal={() => void openQardHasanRequestModal()}
+                    onResubmitQardHasan={(qardHasan) => {
+                      setResubmitQardHasanTarget(qardHasan);
+                      setQardHasanModalOpen(true);
                     }}
                     onViewMemberProfile={handleViewMemberProfile}
                     onRefresh={handleRefreshWithAutoSync}
@@ -3859,7 +3859,7 @@ export function DashboardShell() {
               {activeSection === 'voting' && (
                 <section id="voting" className="space-y-4">
                   <VotingView
-                    loans={loans}
+                    qardHasans={qardHasans}
                     projects={halalProjects}
                     polls={polls}
                     availableLiquidity={overview?.treasury.availableLiquidity || 0}
@@ -3867,7 +3867,7 @@ export function DashboardShell() {
                     user={user}
                     isCommitteeStaff={isGovernanceCommittee}
                     isShuraMember={isShuraMember}
-                    loading={loansLoading || halalProjectsLoading || pollsLoading}
+                    loading={qardHasansLoading || halalProjectsLoading || pollsLoading}
                     onRefresh={handleRefreshWithAutoSync}
                     onViewMemberProfile={handleViewMemberProfile}
                   />
@@ -3904,13 +3904,13 @@ export function DashboardShell() {
                 <section id="balance-sheet" className="space-y-4 pb-8">
                   <FinancialLedgerView
                     user={user}
-                    contributions={contributions}
-                    loans={loans}
+                    savings={savings}
+                    qardHasans={qardHasans}
                     config={overview?.config || null}
                     fundSources={overview?.treasury.fundSources || null}
                     monthlyLiquidityPlan={overview?.treasury.monthlyLiquidityPlan || null}
-                    contributionsLoading={contributionsLoading}
-                    loansLoading={loansLoading}
+                    savingsLoading={savingsLoading}
+                    qardHasansLoading={qardHasansLoading}
                     isCommitteeStaff={isCommitteeMember}
                     isGovernanceCommittee={isAdmin || isGovernanceCommittee}
                     canViewTransactions={canActiveRoleOpenSection(
@@ -4016,16 +4016,16 @@ export function DashboardShell() {
                     hasSeatedAccountsCommittee={Boolean(overview?.personal.hasSeatedAccountsCommittee)}
                     loading={
                       overviewLoading ||
-                      contributionsLoading ||
-                      loansLoading ||
+                      savingsLoading ||
+                      qardHasansLoading ||
                       halalProjectsLoading ||
                       pollsLoading ||
                       meetingsLoading ||
                       profileChangeRequestsLoading
                     }
                     availableLiquidity={overview?.treasury.availableLiquidity || 0}
-                    contributions={contributions}
-                    loans={loans}
+                    savings={savings}
+                    qardHasans={qardHasans}
                     halalProjects={halalProjects}
                     polls={polls}
                     meetings={meetings}
@@ -4082,7 +4082,7 @@ export function DashboardShell() {
                     overview={overview}
                     config={overview?.config || null}
                     user={user}
-                    loans={loans}
+                    qardHasans={qardHasans}
                     projects={halalProjects}
                     loading={overviewLoading || halalProjectsLoading}
                     workspace={workspace}
@@ -4263,29 +4263,29 @@ export function DashboardShell() {
 
       {!isAdmin && (
         <ActionModal
-          open={Boolean(loanGateNotice)}
-          mode={loanGateNotice?.withdrawLoanId ? 'confirm' : 'notice'}
+          open={Boolean(qardHasanGateNotice)}
+          mode={qardHasanGateNotice?.withdrawQardHasanId ? 'confirm' : 'notice'}
           tone="amber"
-          title={loanGateNotice?.title || ''}
-          description={loanGateNotice?.description || ''}
+          title={qardHasanGateNotice?.title || ''}
+          description={qardHasanGateNotice?.description || ''}
           confirmLabel={
-            loanGateNotice?.withdrawLoanId
+            qardHasanGateNotice?.withdrawQardHasanId
               ? tDash('alerts.withdrawPendingApp')
               : tDash('alerts.understood')
           }
           cancelLabel={tCommon('close')}
-          busy={loanGateBusy}
+          busy={qardHasanGateBusy}
           onConfirm={
-            loanGateNotice?.withdrawLoanId
+            qardHasanGateNotice?.withdrawQardHasanId
               ? async () => {
-                  const id = loanGateNotice.withdrawLoanId!;
-                  setLoanGateBusy(true);
+                  const id = qardHasanGateNotice.withdrawQardHasanId!;
+                  setQardHasanGateBusy(true);
                   try {
-                    await api.withdrawLoan(id);
-                    queryClient.setQueryData<{ loans: LoanRequest[] }>(
-                      queryKeys.dashboard.loans(),
+                    await api.withdrawQardHasan(id);
+                    queryClient.setQueryData<{ qardHasans: QardHasanRequest[] }>(
+                      queryKeys.dashboard.qardHasans(),
                       (prev) => ({
-                        loans: (prev?.loans ?? []).map((l) =>
+                        qardHasans: (prev?.qardHasans ?? []).map((l) =>
                           l.id === id
                             ? {
                                 ...l,
@@ -4308,8 +4308,8 @@ export function DashboardShell() {
                             eligibility: {
                               ...prev.personal.eligibility,
                               eligible: true,
-                              noActiveLoan: true,
-                              activeLoanId: undefined,
+                              noActiveQardHasan: true,
+                              activeQardHasanId: undefined,
                               activeApplicationId: undefined,
                               reasons: [
                                 'No active or pending Qard Hasan loan.',
@@ -4322,15 +4322,15 @@ export function DashboardShell() {
                         };
                       }
                     );
-                    setLoanGateNotice(null);
-                    setLoanModalOpen(true);
+                    setQardHasanGateNotice(null);
+                    setQardHasanModalOpen(true);
                     try {
                       await handleRefreshWithAutoSync();
                     } catch {
                       /* optimistic state already applied */
                     }
                   } catch (err) {
-                    setLoanGateNotice({
+                    setQardHasanGateNotice({
                       title: tDash('alerts.couldNotWithdraw'),
                       description:
                         err instanceof Error
@@ -4338,32 +4338,32 @@ export function DashboardShell() {
                           : tDash('alerts.withdrawFailed'),
                     });
                   } finally {
-                    setLoanGateBusy(false);
+                    setQardHasanGateBusy(false);
                   }
                 }
               : undefined
           }
           onClose={() => {
-            if (!loanGateBusy) setLoanGateNotice(null);
+            if (!qardHasanGateBusy) setQardHasanGateNotice(null);
           }}
         />
       )}
 
       {!isAdmin && (
         <RequestQardHasanModal
-          open={loanModalOpen}
+          open={qardHasanModalOpen}
           onClose={() => {
-            setLoanModalOpen(false);
-            setResubmitLoanTarget(null);
+            setQardHasanModalOpen(false);
+            setResubmitQardHasanTarget(null);
           }}
           user={user}
           eligibility={overview?.personal.eligibility || null}
           config={overview?.config || null}
           availableLiquidity={overview?.treasury.availableLiquidity || 0}
-          resubmitLoan={resubmitLoanTarget}
-          onSubmitted={async (createdLoan) => {
-            setResubmitLoanTarget(null);
-            handleLoanCreatedOptimistic(createdLoan);
+          resubmitQardHasan={resubmitQardHasanTarget}
+          onSubmitted={async (createdQardHasan) => {
+            setResubmitQardHasanTarget(null);
+            handleQardHasanCreatedOptimistic(createdQardHasan);
             navigateToPage('qard-hasan');
             try {
               await handleRefreshWithAutoSync();

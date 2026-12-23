@@ -96,7 +96,7 @@ describe('groupNotificationsForView', () => {
       }),
       makeNotif({
         id: 'c-1',
-        type: 'contribution_accepted',
+        type: 'saving_accepted',
         relatedId: 'ctr-1',
         subject: 'Contribution Approved',
         recipientUserId: 'usr-m1',
@@ -127,7 +127,7 @@ describe('groupNotificationsForView', () => {
     expect(groups[0].items).toHaveLength(2);
     expect(groups[0].isUnread).toBe(false);
 
-    expect(groups[1].type).toBe('contribution_accepted');
+    expect(groups[1].type).toBe('saving_accepted');
     expect(groups[1].isBroadcast).toBe(false);
 
     expect(groups[2].type).toBe('decision_vote_requested');

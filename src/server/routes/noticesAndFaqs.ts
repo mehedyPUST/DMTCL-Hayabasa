@@ -244,7 +244,7 @@ apiRouter.delete(
 const VALID_FAQ_CATEGORIES = new Set<FaqCategory>([
   'membership',
   'fund',
-  'loans',
+  'qardHasans',
   'governance',
 ]);
 

@@ -7,7 +7,7 @@ import {
   dispatchTransactionEmails,
   hydrateHalalProjectForViewer,
   isAdminOnlyUser,
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   loadDatabaseState,
   queueEmailNotification,
   requireAuth,
@@ -325,33 +325,33 @@ apiRouter.post(
         const activeUsers = draft.users.filter(
           (u) => u.status === 'active' && !isAdminOnlyUser(u)
         );
-        const approvedContribs = draft.contributions.filter(
+        const approvedSavings = draft.savings.filter(
           (c) =>
-            c.status === 'approved' && isContributionOnOrAfterProjectStart(c, projectStartDate)
+            c.status === 'approved' && isSavingOnOrAfterProjectStart(c, projectStartDate)
         );
         const userTotals = activeUsers.map((u) => ({
           user: u,
-          contributed: round2(
-            approvedContribs
+          saved: round2(
+            approvedSavings
               .filter((c) => c.userId === u.id)
               .reduce((sum, c) => sum + c.amount, 0)
           ),
         }));
 
-        const totalCapitalWeight = round2(userTotals.reduce((s, item) => s + item.contributed, 0));
+        const totalCapitalWeight = round2(userTotals.reduce((s, item) => s + item.saved, 0));
         const distributablePool = round2(realizedProfit * (coopSharePct / 100));
 
         let allocations: ProfitDistributionAllocation[] = [];
         if (totalCapitalWeight > 0) {
           allocations = userTotals
-            .filter((item) => item.contributed > 0)
+            .filter((item) => item.saved > 0)
             .map((item) => {
-              const weight = item.contributed / totalCapitalWeight;
+              const weight = item.saved / totalCapitalWeight;
               return {
                 userId: item.user.id,
                 memberName: item.user.name,
                 memberCode: item.user.memberCode,
-                contributionWeightPct: Math.round(weight * 10000) / 100,
+                savingWeightPct: Math.round(weight * 10000) / 100,
                 payoutAmount: round2(distributablePool * weight),
               };
             })
@@ -362,7 +362,7 @@ apiRouter.post(
             userId: u.id,
             memberName: u.name,
             memberCode: u.memberCode,
-            contributionWeightPct: Math.round(equalWeight * 10000) / 100,
+            savingWeightPct: Math.round(equalWeight * 10000) / 100,
             payoutAmount: round2(distributablePool * equalWeight),
           }));
         }
@@ -401,7 +401,7 @@ apiRouter.post(
               recipientName: member.name,
               recipientUserId: member.id,
               subject: `Halal Profit Distribution (${periodLabel}): ${alloc.payoutAmount} ${draft.fundConfig.currency}`,
-              body: `Assalamu Alaikum ${member.name}, your cooperative dividend share of ${alloc.payoutAmount} ${draft.fundConfig.currency} (${alloc.contributionWeightPct}% weight) from "${project.title}" (${periodLabel}) has been recorded.`,
+              body: `Assalamu Alaikum ${member.name}, your cooperative dividend share of ${alloc.payoutAmount} ${draft.fundConfig.currency} (${alloc.savingWeightPct}% weight) from "${project.title}" (${periodLabel}) has been recorded.`,
               relatedId: project.id,
             });
           }
@@ -449,10 +449,10 @@ apiRouter.post(
                 referenceId: latestDist.id,
                 amount: alloc.payoutAmount,
                 statusLabel: 'Recorded',
-                summaryText: `Your dividend share (${alloc.contributionWeightPct}% savings weight) from "${finalProj.title}" (${latestDist.periodLabel}) has been recorded.`,
+                summaryText: `Your dividend share (${alloc.savingWeightPct}% savings weight) from "${finalProj.title}" (${latestDist.periodLabel}) has been recorded.`,
                 details: [
                   { label: 'Project', value: finalProj.title },
-                  { label: 'Share Weight', value: `${alloc.contributionWeightPct}%` },
+                  { label: 'Share Weight', value: `${alloc.savingWeightPct}%` },
                 ],
                 timestampIso: latestDist.distributedAt,
               });

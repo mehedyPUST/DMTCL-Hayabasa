@@ -19,8 +19,8 @@ import { Target } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
 import { useCoopSession } from '../layout/AppProviders.tsx';
-import type { Contribution, DashboardOverview, FundConfig } from '../../types/cooperative.ts';
-import { resolveMonthlyContributionTarget } from '../../utils/contributionSchedule.ts';
+import type { Saving, DashboardOverview, FundConfig } from '../../types/cooperative.ts';
+import { resolveMonthlySavingTarget } from '../../utils/contributionSchedule.ts';
 import {
   formatBillingMonth,
   formatMoney,
@@ -28,12 +28,12 @@ import {
   round2,
 } from '../../utils/format.ts';
 import {
-  isContributionOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 
 interface CollectionGoalChartProps {
-  contributions: Contribution[];
+  savings: Saving[];
   config: FundConfig | null;
   treasury: DashboardOverview['treasury'] | null;
   loading?: boolean;
@@ -133,7 +133,7 @@ function getRecentMonthKeys(count: number, anchorMonthKey?: string): string[] {
 }
 
 export function CollectionGoalChart({
-  contributions,
+  savings,
   config,
   treasury,
   loading = false,
@@ -161,16 +161,16 @@ export function CollectionGoalChart({
         : 'rgba(15, 23, 42, 0.05)',
   };
 
-  const contributingMemberCount = treasury
-    ? Math.max(0, treasury.contributingMembersCount)
+  const savingMemberCount = treasury
+    ? Math.max(0, treasury.savingMembersCount)
     : 1;
   const monthlyTarget = useMemo(() => {
-    if (treasury && treasury.thisMonthContributionTarget >= 0) {
-      return round2(treasury.thisMonthContributionTarget);
+    if (treasury && treasury.thisMonthSavingTarget >= 0) {
+      return round2(treasury.thisMonthSavingTarget);
     }
-    const perMember = resolveMonthlyContributionTarget(config, treasury?.thisMonthKey);
-    return round2(perMember * contributingMemberCount);
-  }, [treasury, config, contributingMemberCount]);
+    const perMember = resolveMonthlySavingTarget(config, treasury?.thisMonthKey);
+    return round2(perMember * savingMemberCount);
+  }, [treasury, config, savingMemberCount]);
 
   const series = useMemo<MonthlyGoalPoint[]>(() => {
     const effectiveStartDate = resolveProjectStartDate(config);
@@ -185,9 +185,9 @@ export function CollectionGoalChart({
       bucketMap.set(ym, { approved: 0, pending: 0 });
     });
 
-    contributions.forEach((c) => {
+    savings.forEach((c) => {
       if (c.status !== 'approved' && c.status !== 'pending') return;
-      if (!isContributionOnOrAfterProjectStart(c, effectiveStartDate)) return;
+      if (!isSavingOnOrAfterProjectStart(c, effectiveStartDate)) return;
       const ym = c.billingMonth || c.submittedAt.slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(ym)) return;
       if (!bucketMap.has(ym)) {
@@ -210,7 +210,7 @@ export function CollectionGoalChart({
       const monthTargetGoal =
         month < effectiveStartYm
           ? 0
-          : round2(resolveMonthlyContributionTarget(config, month) * contributingMemberCount);
+          : round2(resolveMonthlySavingTarget(config, month) * savingMemberCount);
       runningCollected = round2(runningCollected + b.approved);
       runningTarget = round2(runningTarget + monthTargetGoal);
       const attainmentPct =
@@ -227,7 +227,7 @@ export function CollectionGoalChart({
         attainmentPct,
       };
     });
-  }, [contributions, config, contributingMemberCount, treasury?.thisMonthKey, range]);
+  }, [savings, config, savingMemberCount, treasury?.thisMonthKey, range]);
 
   const visibleSeries = useMemo(() => {
     if (range === '6m') return series.slice(-6);
@@ -244,7 +244,7 @@ export function CollectionGoalChart({
 
     const activeMonthKey = treasury?.thisMonthKey || getDhakaCurrentYearMonth().monthKey;
     const currentMonthCollected = round2(
-      treasury?.thisMonthContributionCollected ??
+      treasury?.thisMonthSavingCollected ??
         series.find((p) => p.month === activeMonthKey)?.approvedCollected ??
         0
     );
@@ -264,7 +264,7 @@ export function CollectionGoalChart({
       currentMonthPct,
       monthsMetCount,
     };
-  }, [visibleSeries, series, treasury?.thisMonthContributionCollected, treasury?.thisMonthKey, monthlyTarget]);
+  }, [visibleSeries, series, treasury?.thisMonthSavingCollected, treasury?.thisMonthKey, monthlyTarget]);
 
   return (
     <motion.section
@@ -405,7 +405,7 @@ export function CollectionGoalChart({
                   cleared: treasury?.thisMonthClearanceClearedMembers ?? 0,
                   total:
                     treasury?.thisMonthClearanceTotalMembers ??
-                    treasury?.contributingMembersCount ??
+                    treasury?.savingMembersCount ??
                     0,
                 })}
               </div>

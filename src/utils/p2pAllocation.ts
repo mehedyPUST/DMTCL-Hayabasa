@@ -2,7 +2,7 @@ import type { P2pMemberDuesSummary } from '../types/cooperative.ts';
 import type { api } from './api.ts';
 import { round2 } from './format.ts';
 
-export type MemberAllocationMode = 'auto' | 'contribution' | 'installment';
+export type MemberAllocationMode = 'auto' | 'saving' | 'installment';
 
 export interface MemberAllocationDraft {
   mode: MemberAllocationMode;
@@ -12,23 +12,23 @@ export interface MemberAllocationDraft {
 export type CreateP2pAssignmentPayload = Parameters<typeof api.createP2pAssignment>[0];
 
 export function getMemberAssignableCaps(member: P2pMemberDuesSummary) {
-  const contribCap = round2(Math.max(0, member.availableContributionAssignableDue || 0));
+  const savingCap = round2(Math.max(0, member.availableSavingAssignableDue || 0));
   const kistiCap = round2(Math.max(0, member.availableKistiAssignableDue || 0));
   const totalCap = round2(
     Math.min(
       Math.max(0, member.remainingAssignableTotalDue || 0),
-      round2(contribCap + kistiCap)
+      round2(savingCap + kistiCap)
     )
   );
-  return { contribCap, kistiCap, totalCap };
+  return { savingCap, kistiCap, totalCap };
 }
 
 export function getMemberModeMax(
   member: P2pMemberDuesSummary,
   mode: MemberAllocationMode
 ): number {
-  const { contribCap, kistiCap, totalCap } = getMemberAssignableCaps(member);
-  if (mode === 'contribution') return contribCap;
+  const { savingCap, kistiCap, totalCap } = getMemberAssignableCaps(member);
+  if (mode === 'saving') return savingCap;
   if (mode === 'installment') return kistiCap;
   return totalCap;
 }
@@ -36,9 +36,9 @@ export function getMemberModeMax(
 export function resolveDefaultMemberMode(
   member: P2pMemberDuesSummary
 ): MemberAllocationMode {
-  const { contribCap, kistiCap } = getMemberAssignableCaps(member);
-  if (contribCap > 0 && kistiCap > 0) return 'auto';
-  if (contribCap > 0) return 'contribution';
+  const { savingCap, kistiCap } = getMemberAssignableCaps(member);
+  if (savingCap > 0 && kistiCap > 0) return 'auto';
+  if (savingCap > 0) return 'saving';
   return 'installment';
 }
 
@@ -46,23 +46,23 @@ export function splitAmountAcrossDues(
   member: P2pMemberDuesSummary,
   amount: number,
   mode: MemberAllocationMode
-): { contributionAmount: number; installmentAmount: number } {
+): { savingAmount: number; installmentAmount: number } {
   const cleanAmount = round2(Math.max(0, amount));
-  const { contribCap, kistiCap } = getMemberAssignableCaps(member);
+  const { savingCap, kistiCap } = getMemberAssignableCaps(member);
   if (cleanAmount <= 0) {
-    return { contributionAmount: 0, installmentAmount: 0 };
+    return { savingAmount: 0, installmentAmount: 0 };
   }
-  if (mode === 'contribution') {
-    return { contributionAmount: round2(Math.min(cleanAmount, contribCap)), installmentAmount: 0 };
+  if (mode === 'saving') {
+    return { savingAmount: round2(Math.min(cleanAmount, savingCap)), installmentAmount: 0 };
   }
   if (mode === 'installment') {
-    return { contributionAmount: 0, installmentAmount: round2(Math.min(cleanAmount, kistiCap)) };
+    return { savingAmount: 0, installmentAmount: round2(Math.min(cleanAmount, kistiCap)) };
   }
   // Auto mode allocates Savings first, then Loan Kisti.
-  const contributionAmount = round2(Math.min(cleanAmount, contribCap));
-  const remainder = round2(Math.max(0, cleanAmount - contributionAmount));
+  const savingAmount = round2(Math.min(cleanAmount, savingCap));
+  const remainder = round2(Math.max(0, cleanAmount - savingAmount));
   const installmentAmount = round2(Math.min(remainder, kistiCap));
-  return { contributionAmount, installmentAmount };
+  return { savingAmount, installmentAmount };
 }
 
 export function sortAssignableMembers(
@@ -109,45 +109,45 @@ export function sortAssignableMembers(
 export function computeSuggestedSelectionAmount(
   member: P2pMemberDuesSummary,
   mode: MemberAllocationMode,
-  remainingLoanNeeded: number
+  remainingQardHasanNeeded: number
 ): number {
   const cap = getMemberModeMax(member, mode);
-  if (cap <= 0 || remainingLoanNeeded <= 0) return 0;
-  return round2(Math.min(cap, remainingLoanNeeded));
+  if (cap <= 0 || remainingQardHasanNeeded <= 0) return 0;
+  return round2(Math.min(cap, remainingQardHasanNeeded));
 }
 
 export function buildMemberAssignmentPayload(params: {
   member: P2pMemberDuesSummary;
-  targetLoanId: string;
+  targetQardHasanId: string;
   relevantMonth: string;
   amount: number;
   mode: MemberAllocationMode;
   note?: string;
 }): CreateP2pAssignmentPayload | null {
-  const { member, targetLoanId, relevantMonth, amount, mode, note } = params;
-  const { contributionAmount, installmentAmount } = splitAmountAcrossDues(member, amount, mode);
-  if (contributionAmount <= 0 && installmentAmount <= 0) return null;
+  const { member, targetQardHasanId, relevantMonth, amount, mode, note } = params;
+  const { savingAmount, installmentAmount } = splitAmountAcrossDues(member, amount, mode);
+  if (savingAmount <= 0 && installmentAmount <= 0) return null;
 
-  const selectableMonths = (member.unpaidContributionMonths || []).filter(
+  const selectableMonths = (member.unpaidSavingMonths || []).filter(
     (m) => (m.remainingAssignableAmount || 0) > 0
   );
   const selectableInstallments = (member.dueInstallments || []).filter(
     (i) => (i.remainingAssignableAmount || 0) > 0
   );
 
-  const contribConsolidated = selectableMonths.length > 1;
+  const savingConsolidated = selectableMonths.length > 1;
   const kistiConsolidated = selectableInstallments.length > 1;
   const noteTrimmed = note?.trim() || undefined;
 
-  if (contributionAmount > 0 && installmentAmount > 0) {
+  if (savingAmount > 0 && installmentAmount > 0) {
     return {
       mode: 'both',
       payerUserId: member.memberId,
-      targetLoanId,
-      contributionAmount,
-      ...(contribConsolidated
+      targetQardHasanId,
+      savingAmount,
+      ...(savingConsolidated
         ? {
-            contributionConsolidated: true,
+            savingConsolidated: true,
             billingMonths: selectableMonths.map((m) => m.billingMonth),
           }
         : selectableMonths[0]?.billingMonth
@@ -168,13 +168,13 @@ export function buildMemberAssignmentPayload(params: {
     };
   }
 
-  if (contributionAmount > 0) {
+  if (savingAmount > 0) {
     return {
-      paymentType: 'contribution',
+      paymentType: 'saving',
       payerUserId: member.memberId,
-      targetLoanId,
-      assignedAmount: contributionAmount,
-      ...(contribConsolidated
+      targetQardHasanId,
+      assignedAmount: savingAmount,
+      ...(savingConsolidated
         ? {
             consolidated: true,
             billingMonths: selectableMonths.map((m) => m.billingMonth),
@@ -190,7 +190,7 @@ export function buildMemberAssignmentPayload(params: {
   return {
     paymentType: 'installment',
     payerUserId: member.memberId,
-    targetLoanId,
+    targetQardHasanId,
     assignedAmount: installmentAmount,
     ...(kistiConsolidated
       ? {

@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseState } from '../src/server/database.ts';
-import type { CoopMeeting, LoanRequest, PreApprovedPhoneRecord, PublicUser } from '../src/types/cooperative.ts';
+import type { CoopMeeting, QardHasanRequest, PreApprovedPhoneRecord, PublicUser } from '../src/types/cooperative.ts';
 import { encryptSensitiveObject } from '../src/server/crypto.ts';
 
 function buildMultiRoleVaultState(): DatabaseState {
@@ -17,10 +17,10 @@ function buildMultiRoleVaultState(): DatabaseState {
       fundName: 'Amanah Cooperative Society',
       currency: 'BDT',
       projectStartDate: '2026-01-01',
-      monthlyContributionAmount: 3000,
+      monthlySavingAmount: 3000,
       monthlyDueDay: 10,
-      maxLoanAmount: 50000,
-      loanSavingsCapPct: 75,
+      maxQardHasanAmount: 50000,
+      qardHasanSavingsCapPct: 75,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -74,9 +74,9 @@ function buildMultiRoleVaultState(): DatabaseState {
       },
     ],
     preApprovedPhones: [] as PreApprovedPhoneRecord[],
-    contributions: [
+    savings: [
       {
-        id: 'contrib-pending-1',
+        id: 'saving-pending-1',
         userId: 'u-borrower',
         memberName: 'Applicant Member',
         memberCode: 'AC-102',
@@ -92,10 +92,10 @@ function buildMultiRoleVaultState(): DatabaseState {
         status: 'pending',
         settlementChannel: 'central_account',
         submittedAt: '2026-04-05T10:00:00.000Z',
-        entryHash: 'h-contrib-1',
+        entryHash: 'h-saving-1',
       },
       {
-        id: 'contrib-p2p-1',
+        id: 'saving-p2p-1',
         userId: 'u-borrower',
         memberName: 'Applicant Member',
         memberCode: 'AC-102',
@@ -112,12 +112,12 @@ function buildMultiRoleVaultState(): DatabaseState {
         settlementChannel: 'p2p',
         p2pRecipientUserId: 'u-bank-plain',
         submittedAt: '2026-04-06T10:00:00.000Z',
-        entryHash: 'h-contrib-p2p-1',
+        entryHash: 'h-saving-p2p-1',
       },
     ],
-    loans: [
+    qardHasans: [
       {
-        id: 'loan-shura-test',
+        id: 'qard-hasan-shura-test',
         applicationId: 'APP-SHURA-1',
         borrowerId: 'u-borrower',
         borrowerName: 'Applicant Member',
@@ -143,7 +143,7 @@ function buildMultiRoleVaultState(): DatabaseState {
         totalRepaid: 0,
         remainingBalance: 15000,
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -383,7 +383,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const switchedAdminConfigRes = await fetch(`${baseUrl}/api/admin/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
-      body: JSON.stringify({ monthlyContributionAmount: 9999 }),
+      body: JSON.stringify({ monthlySavingAmount: 9999 }),
     });
     expect(switchedAdminConfigRes.status).toBe(403);
 
@@ -420,29 +420,29 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     ]);
 
     // Blocked on Shura review, Shura priority change, and SMS-receiver-only central contribution verification
-    const blockedShuraRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
+    const blockedShuraRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/shura-review`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ decision: 'approve' }),
     });
     expect(blockedShuraRes.status).toBe(403);
 
-    const blockedPriorityRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/priority`, {
+    const blockedPriorityRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/priority`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ urgencyLevel: 'emergency' }),
     });
     expect(blockedPriorityRes.status).toBe(403);
 
-    const blockedContribVerifyByAccounts = await fetch(
-      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+    const blockedSavingVerifyByAccounts = await fetch(
+      `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
-    expect(blockedContribVerifyByAccounts.status).toBe(403);
+    expect(blockedSavingVerifyByAccounts.status).toBe(403);
 
     const blockedPollByAccounts = await fetch(`${baseUrl}/api/polls`, {
       method: 'POST',
@@ -466,16 +466,16 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(shuraBody.user.activeSessionRole).toBe('shura_member');
     currentToken = shuraBody.sessionToken;
 
-    const allowedPriorityRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/priority`, {
+    const allowedPriorityRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/priority`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ urgencyLevel: 'emergency', note: 'Urgent medical care' }),
     });
     expect(allowedPriorityRes.status).toBe(200);
-    const prioritizedLoan = (await allowedPriorityRes.json()) as { loan: LoanRequest };
-    expect(prioritizedLoan.loan.urgencyLevel).toBe('emergency');
+    const prioritizedQardHasan = (await allowedPriorityRes.json()) as { qardHasan: QardHasanRequest };
+    expect(prioritizedQardHasan.qardHasan.urgencyLevel).toBe('emergency');
 
-    const allowedShuraRes = await fetch(`${baseUrl}/api/loans/loan-shura-test/shura-review`, {
+    const allowedShuraRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-shura-test/shura-review`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
       body: JSON.stringify({ decision: 'approve' }),
@@ -504,7 +504,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(shuraMeetingsList.meetings).toHaveLength(1);
 
     const blockedAccountsDecision = await fetch(
-      `${baseUrl}/api/loans/loan-shura-test/accounts-decision`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-shura-test/accounts-decision`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
@@ -565,18 +565,18 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(bankOverview.personal.isAccountsMember).toBe(false);
 
     // Bank holder only sees central cooperative account contributions (P2P transfers excluded)
-    const bankContribsRes = await fetch(`${baseUrl}/api/contributions`, {
+    const bankSavingsRes = await fetch(`${baseUrl}/api/savings`, {
       headers: { 'x-amanah-session': currentToken },
     });
-    expect(bankContribsRes.status).toBe(200);
-    const bankContribsBody = (await bankContribsRes.json()) as {
-      contributions: Array<{ id: string; settlementChannel?: string }>;
+    expect(bankSavingsRes.status).toBe(200);
+    const bankSavingsBody = (await bankSavingsRes.json()) as {
+      savings: Array<{ id: string; settlementChannel?: string }>;
     };
-    expect(bankContribsBody.contributions.map((c) => c.id)).toEqual(['contrib-pending-1']);
+    expect(bankSavingsBody.savings.map((c) => c.id)).toEqual(['saving-pending-1']);
 
     // SMS receiver CAN verify central contribution
     const allowedSmsVerifyRes = await fetch(
-      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+      `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': currentToken },
@@ -618,18 +618,18 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Non-SMS-receiver Bank Account Holder cannot verify central deposits & also only sees central account deposits
     const secondBankToken = signAuthToken(secondBankHolder, 'member', 'bank_holder');
-    const secondBankContribsRes = await fetch(`${baseUrl}/api/contributions`, {
+    const secondBankSavingsRes = await fetch(`${baseUrl}/api/savings`, {
       headers: { 'x-amanah-session': secondBankToken },
     });
-    expect(secondBankContribsRes.status).toBe(200);
-    const secondBankContribsBody = (await secondBankContribsRes.json()) as {
-      contributions: Array<{ id: string }>;
+    expect(secondBankSavingsRes.status).toBe(200);
+    const secondBankSavingsBody = (await secondBankSavingsRes.json()) as {
+      savings: Array<{ id: string }>;
     };
-    expect(secondBankContribsBody.contributions.map((c) => c.id)).toEqual(['contrib-pending-1']);
+    expect(secondBankSavingsBody.savings.map((c) => c.id)).toEqual(['saving-pending-1']);
 
-    mockState.contributions[0].status = 'pending';
+    mockState.savings[0].status = 'pending';
     const nonSmsVerifyRes = await fetch(
-      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+      `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': secondBankToken },
@@ -703,15 +703,15 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(memberMeetingsBody.meetings).toHaveLength(1);
     expect(memberMeetingsBody.meetings[0]?.audience).toBe('shura_committee');
 
-    const deniedContribByMember = await fetch(
-      `${baseUrl}/api/contributions/contrib-pending-1/review`,
+    const deniedSavingByMember = await fetch(
+      `${baseUrl}/api/savings/saving-pending-1/review`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': memberBody.sessionToken },
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
-    expect(deniedContribByMember.status).toBe(403);
+    expect(deniedSavingByMember.status).toBe(403);
 
     // 6. Ordinary member without committee/admin rights gets 403 when trying to switch to shura_member
     //    AND cannot see Shura-only meetings
@@ -738,8 +738,8 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const joinedAt = '2026-04-01T00:00:00.000Z';
 
     // Ensure enough approved central liquidity for cheque disbursement
-    mockState.contributions.push({
-      id: 'contrib-liquidity-seed',
+    mockState.savings.push({
+      id: 'saving-liquidity-seed',
       userId: 'u-multi',
       memberName: 'Multi Role Member',
       memberCode: 'AC-101',
@@ -757,12 +757,12 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       submittedAt: joinedAt,
       reviewedAt: joinedAt,
       reviewedBy: 'Multi Role Member',
-      entryHash: 'h-contrib-seed',
+      entryHash: 'h-saving-seed',
     });
 
-    const loanCheque: LoanRequest = {
-      ...mockState.loans[0],
-      id: 'loan-cheque-flow',
+    const qardHasanCheque: QardHasanRequest = {
+      ...mockState.qardHasans[0],
+      id: 'qard-hasan-cheque-flow',
       applicationId: 'APP-CHEQUE-1',
       amount: 12000,
       installmentMonths: 3,
@@ -781,9 +781,9 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
         },
       ],
     };
-    const loanWaitlist: LoanRequest = {
-      ...mockState.loans[0],
-      id: 'loan-waitlist-flow',
+    const qardHasanWaitlist: QardHasanRequest = {
+      ...mockState.qardHasans[0],
+      id: 'qard-hasan-waitlist-flow',
       applicationId: 'APP-WAIT-1',
       amount: 9000,
       installmentMonths: 3,
@@ -802,7 +802,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
         },
       ],
     };
-    mockState.loans.push(loanCheque, loanWaitlist);
+    mockState.qardHasans.push(qardHasanCheque, qardHasanWaitlist);
 
     const accountsToken = signAuthToken(multiUser, 'member', 'accounts_committee');
     const shuraToken = signAuthToken(multiUser, 'member', 'shura_member');
@@ -810,47 +810,47 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     const borrowerToken = signAuthToken(borrowerUser, 'member', 'member');
 
     // 1. Only Accounts Committee can return applications to Shura for priority re-ordering
-    const shuraReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+    const shuraReturnBlocked = await fetch(`${baseUrl}/api/qard-hasan/accounts-return-to-shura`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
       body: JSON.stringify({
-        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        qardHasanIds: ['qard-hasan-cheque-flow', 'qard-hasan-waitlist-flow'],
         reason: 'Total exceeds goal',
       }),
     });
     expect(shuraReturnBlocked.status).toBe(403);
 
-    const bankReturnBlocked = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+    const bankReturnBlocked = await fetch(`${baseUrl}/api/qard-hasan/accounts-return-to-shura`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
       body: JSON.stringify({
-        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        qardHasanIds: ['qard-hasan-cheque-flow', 'qard-hasan-waitlist-flow'],
         reason: 'Total exceeds goal',
       }),
     });
     expect(bankReturnBlocked.status).toBe(403);
 
-    const returnRes = await fetch(`${baseUrl}/api/loans/accounts-return-to-shura`, {
+    const returnRes = await fetch(`${baseUrl}/api/qard-hasan/accounts-return-to-shura`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
       body: JSON.stringify({
-        loanIds: ['loan-cheque-flow', 'loan-waitlist-flow'],
+        qardHasanIds: ['qard-hasan-cheque-flow', 'qard-hasan-waitlist-flow'],
         reason: 'Monthly demand exceeds collection target',
         totalDemand: 21000,
         collectionGoal: 15000,
       }),
     });
     expect(returnRes.status).toBe(200);
-    const returnedChequeLoan = mockState.loans.find((l) => l.id === 'loan-cheque-flow');
-    const returnedWaitlistLoan = mockState.loans.find((l) => l.id === 'loan-waitlist-flow');
-    expect(returnedChequeLoan?.status).toBe('pending_accounts_decision');
-    expect(returnedChequeLoan?.shuraPriorityReview?.reason).toContain('collection goal');
-    expect(returnedChequeLoan?.shuraReviews).toHaveLength(1);
-    expect(returnedWaitlistLoan?.shuraPriorityReview).toBeTruthy();
+    const returnedChequeQardHasan = mockState.qardHasans.find((l) => l.id === 'qard-hasan-cheque-flow');
+    const returnedWaitlistQardHasan = mockState.qardHasans.find((l) => l.id === 'qard-hasan-waitlist-flow');
+    expect(returnedChequeQardHasan?.status).toBe('pending_accounts_decision');
+    expect(returnedChequeQardHasan?.shuraPriorityReview?.reason).toContain('collection goal');
+    expect(returnedChequeQardHasan?.shuraReviews).toHaveLength(1);
+    expect(returnedWaitlistQardHasan?.shuraPriorityReview).toBeTruthy();
 
     // 2. Only Shura members can waitlist for next month or mark for central cheque disbursement
     const accountsShuraActionBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-waitlist-flow/shura-priority-action`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-waitlist-flow/shura-priority-action`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
@@ -860,7 +860,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(accountsShuraActionBlocked.status).toBe(403);
 
     const bankShuraActionBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/shura-priority-action`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/shura-priority-action`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
@@ -870,7 +870,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(bankShuraActionBlocked.status).toBe(403);
 
     const waitlistRes = await fetch(
-      `${baseUrl}/api/loans/loan-waitlist-flow/shura-priority-action`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-waitlist-flow/shura-priority-action`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
@@ -878,11 +878,11 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       }
     );
     expect(waitlistRes.status).toBe(200);
-    const waitlistedBody = (await waitlistRes.json()) as { loan: LoanRequest };
-    expect(waitlistedBody.loan.status).toBe('deferred_next_month');
+    const waitlistedBody = (await waitlistRes.json()) as { qardHasan: QardHasanRequest };
+    expect(waitlistedBody.qardHasan.status).toBe('deferred_next_month');
 
     const markChequeRes = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/shura-priority-action`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/shura-priority-action`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
@@ -890,14 +890,14 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       }
     );
     expect(markChequeRes.status).toBe(200);
-    const markedChequeBody = (await markChequeRes.json()) as { loan: LoanRequest };
-    expect(markedChequeBody.loan.status).toBe('approved_pending_disbursement');
-    expect(markedChequeBody.loan.centralChequeDisbursement?.status).toBe('pending_bank_entry');
-    expect(markedChequeBody.loan.accountsDecision?.settlementChannel).toBe('central_account');
+    const markedChequeBody = (await markChequeRes.json()) as { qardHasan: QardHasanRequest };
+    expect(markedChequeBody.qardHasan.status).toBe('approved_pending_disbursement');
+    expect(markedChequeBody.qardHasan.centralChequeDisbursement?.status).toBe('pending_bank_entry');
+    expect(markedChequeBody.qardHasan.accountsDecision?.settlementChannel).toBe('central_account');
 
     // 3. Only Bank Account Holders (ANY, not just SMS receiver) can enter cheque & initiate Qard Hasan
     const accountsChequeBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': accountsToken },
@@ -907,7 +907,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(accountsChequeBlocked.status).toBe(403);
 
     const shuraChequeBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': shuraToken },
@@ -917,7 +917,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
     expect(shuraChequeBlocked.status).toBe(403);
 
     const memberChequeBlocked = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': borrowerToken },
@@ -928,7 +928,7 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
 
     // Non-SMS-receiver Bank Account Holder succeeds in recording cheque and activating the Qard Hasan
     const bankChequeRes = await fetch(
-      `${baseUrl}/api/loans/loan-cheque-flow/bank-cheque-disburse`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-cheque-flow/bank-cheque-disburse`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-amanah-session': plainBankToken },
@@ -941,12 +941,12 @@ describe('Multi-role switching & RBAC isolation API across admin, shura_member, 
       }
     );
     expect(bankChequeRes.status).toBe(200);
-    const disbursedBody = (await bankChequeRes.json()) as { loan: LoanRequest };
-    expect(disbursedBody.loan.status).toBe('active');
-    expect(disbursedBody.loan.centralChequeDisbursement?.status).toBe('disbursed');
-    expect(disbursedBody.loan.centralChequeDisbursement?.chequeNumber).toBe('CHQ-2026-0042');
-    expect(disbursedBody.loan.centralChequeDisbursement?.enteredById).toBe(secondBankHolder.id);
-    expect(disbursedBody.loan.installments).toHaveLength(3);
+    const disbursedBody = (await bankChequeRes.json()) as { qardHasan: QardHasanRequest };
+    expect(disbursedBody.qardHasan.status).toBe('active');
+    expect(disbursedBody.qardHasan.centralChequeDisbursement?.status).toBe('disbursed');
+    expect(disbursedBody.qardHasan.centralChequeDisbursement?.chequeNumber).toBe('CHQ-2026-0042');
+    expect(disbursedBody.qardHasan.centralChequeDisbursement?.enteredById).toBe(secondBankHolder.id);
+    expect(disbursedBody.qardHasan.installments).toHaveLength(3);
   });
 });
 

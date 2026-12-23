@@ -35,8 +35,8 @@ interface P2pRecipientAckDashboardCardProps {
   currency: FundConfig['currency'];
   compact?: boolean;
   onOpenWindow: (focusedKey?: string) => void;
-  onNavigateContributions?: () => void;
-  onNavigateLoans?: () => void;
+  onNavigateSavings?: () => void;
+  onNavigateQardHasans?: () => void;
 }
 
 export function P2pRecipientAckDashboardCard({
@@ -45,8 +45,8 @@ export function P2pRecipientAckDashboardCard({
   currency,
   compact = false,
   onOpenWindow,
-  onNavigateContributions,
-  onNavigateLoans,
+  onNavigateSavings,
+  onNavigateQardHasans,
 }: P2pRecipientAckDashboardCardProps) {
   const t = useTranslations('Dashboard.p2pAckWindow');
   const effectiveCount = items.length > 0 ? items.length : pendingCount;
@@ -101,22 +101,22 @@ export function P2pRecipientAckDashboardCard({
             </button>
           ) : (
             <>
-              {onNavigateContributions && (
+              {onNavigateSavings && (
                 <button
                   type="button"
-                  onClick={onNavigateContributions}
+                  onClick={onNavigateSavings}
                   className="min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-medium cursor-pointer"
                 >
-                  {t('checkContributionsBtn')}
+                  {t('checkSavingsBtn')}
                 </button>
               )}
-              {onNavigateLoans && (
+              {onNavigateQardHasans && (
                 <button
                   type="button"
-                  onClick={onNavigateLoans}
+                  onClick={onNavigateQardHasans}
                   className="min-h-[40px] sm:min-h-0 px-3 py-2 rounded-xl border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-200 text-xs font-medium cursor-pointer"
                 >
-                  {t('checkLoansBtn')}
+                  {t('checkQardHasansBtn')}
                 </button>
               )}
             </>
@@ -146,12 +146,12 @@ export function P2pRecipientAckDashboardCard({
                     ·
                   </span>
                   <span className="text-sky-700 dark:text-sky-300 font-medium">
-                    {item.kind === 'contribution'
+                    {item.kind === 'saving'
                       ? item.billingMonths && item.billingMonths.length > 1
-                        ? t('typeContributionMultiShort', {
+                        ? t('typeSavingMultiShort', {
                             months: item.billingMonths.map(formatBillingMonth).join(', '),
                           })
-                        : t('typeContributionShort', {
+                        : t('typeSavingShort', {
                             month: item.billingMonth
                               ? formatBillingMonth(item.billingMonth)
                               : '—',
@@ -297,19 +297,19 @@ export function P2pRecipientAckModal({
     setLocalError(null);
     setBusyKey(item.key);
     try {
-      if (item.kind === 'contribution' && item.contributionId) {
-        await api.acknowledgeP2pContribution(
-          item.contributionId,
+      if (item.kind === 'saving' && item.savingId) {
+        await api.acknowledgeP2pSaving(
+          item.savingId,
           decision,
           trimmedNote || undefined
         );
       } else if (
         item.kind === 'installment' &&
-        item.loanId &&
+        item.qardHasanId &&
         typeof item.installmentNumber === 'number'
       ) {
         await api.acknowledgeP2pInstallment(
-          item.loanId,
+          item.qardHasanId,
           item.installmentNumber,
           decision,
           trimmedNote || undefined,
@@ -425,12 +425,12 @@ export function P2pRecipientAckModal({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 text-xs font-semibold">
-                        {item.kind === 'contribution'
+                        {item.kind === 'saving'
                           ? item.billingMonths && item.billingMonths.length > 1
-                            ? t('typeContributionMultiBadge', {
+                            ? t('typeSavingMultiBadge', {
                                 months: item.billingMonths.map(formatBillingMonth).join(', '),
                               })
-                            : t('typeContributionBadge', {
+                            : t('typeSavingBadge', {
                                 month: item.billingMonth
                                   ? formatBillingMonth(item.billingMonth)
                                   : '—',

@@ -20,8 +20,8 @@ function makeTestVaultState(): DatabaseState {
       id: 'default-config',
       fundName: 'Amanah Co-op Treasury',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 50000,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -30,8 +30,8 @@ function makeTestVaultState(): DatabaseState {
       updatedAt: '2027-01-01T00:00:00.000Z',
       updatedBy: 'Founding Admin',
     },
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -142,8 +142,8 @@ describe('TanStack Query SSR dehydration & CSR hydration', () => {
 
     const serverClient = makeQueryClient();
     serverClient.setQueryData(queryKeys.dashboard.overview(), bundle.overview);
-    serverClient.setQueryData(queryKeys.dashboard.contributions(), bundle.contributions);
-    serverClient.setQueryData(queryKeys.dashboard.loans(), bundle.loans);
+    serverClient.setQueryData(queryKeys.dashboard.savings(), bundle.savings);
+    serverClient.setQueryData(queryKeys.dashboard.qardHasans(), bundle.qardHasans);
     serverClient.setQueryData(queryKeys.public.notices(), notices);
 
     const dehydrated = dehydrate(serverClient);

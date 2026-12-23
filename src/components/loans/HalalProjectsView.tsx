@@ -316,7 +316,7 @@ export function HalalProjectsView({
             <div className="pr-3">
               <div className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-400">{t('currentPool')}</div>
               <div className="mt-1 text-sm sm:text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                {formatMoney(overview?.treasury.totalContributionsPool || 0, ccy)}
+                {formatMoney(overview?.treasury.totalSavingsPool || 0, ccy)}
               </div>
             </div>
             <div className="pl-3 sm:pl-4">
@@ -743,7 +743,7 @@ export function HalalProjectsView({
                                         <span className="font-mono font-semibold text-amber-700 dark:text-amber-400 tabular-nums">
                                           {t('yourShareLine', {
                                             amount: formatMoney(myAlloc.payoutAmount, ccy),
-                                            pct: myAlloc.contributionWeightPct,
+                                            pct: myAlloc.savingWeightPct,
                                           })}
                                         </span>
                                       )}
@@ -779,7 +779,7 @@ export function HalalProjectsView({
                                             {a.memberName} ({a.memberCode})
                                           </span>
                                           <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
-                                            {formatMoney(a.payoutAmount, ccy)} ({a.contributionWeightPct}%)
+                                            {formatMoney(a.payoutAmount, ccy)} ({a.savingWeightPct}%)
                                           </span>
                                         </div>
                                       ))}

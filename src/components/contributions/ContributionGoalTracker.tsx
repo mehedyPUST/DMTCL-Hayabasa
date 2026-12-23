@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import Skeleton from 'react-loading-skeleton';
 import { useTranslations } from 'next-intl';
-import type { Contribution, FundConfig, PublicUser } from '../../types/cooperative.ts';
+import type { Saving, FundConfig, PublicUser } from '../../types/cooperative.ts';
 import {
   formatBillingMonth,
   formatDateTime,
@@ -25,32 +25,32 @@ import {
   shortHash,
 } from '../../utils/format.ts';
 import {
-  computeAnnualContributionGoalSummary,
-  computeContributionRateReviewStatus,
+  computeAnnualSavingGoalSummary,
+  computeSavingRateReviewStatus,
 } from '../../utils/contributionSchedule.ts';
-import { isContributionOnOrAfterProjectStart } from '../../utils/projectDates.ts';
+import { isSavingOnOrAfterProjectStart } from '../../utils/projectDates.ts';
 import { StatusText } from '../layout/StatusText.tsx';
 
-interface ContributionGoalTrackerProps {
+interface SavingGoalTrackerProps {
   user: PublicUser;
-  contributions: Contribution[];
+  savings: Saving[];
   config: FundConfig | null;
   loading?: boolean;
-  onSubmitContribution?: (billingMonth?: string) => void;
+  onSubmitSaving?: (billingMonth?: string) => void;
 }
 
 function getGoalStorageKey(userId: string, year: number): string {
   return `amanah_yearly_goal_${userId}_${year}`;
 }
 
-export function ContributionGoalTracker({
+export function SavingGoalTracker({
   user,
-  contributions,
+  savings,
   config,
   loading = false,
-  onSubmitContribution,
-}: ContributionGoalTrackerProps) {
-  const t = useTranslations('Contributions.goalTracker');
+  onSubmitSaving,
+}: SavingGoalTrackerProps) {
+  const t = useTranslations('Savings.goalTracker');
   const tCommon = useTranslations('Common');
   const monthLabels = [
     t('months.m0'),
@@ -92,9 +92,9 @@ export function ContributionGoalTracker({
 
   const trackerData = useMemo(
     () =>
-      computeAnnualContributionGoalSummary({
+      computeAnnualSavingGoalSummary({
         user,
-        contributions,
+        savings,
         config,
         selectedYear,
         currentYear,
@@ -104,7 +104,7 @@ export function ContributionGoalTracker({
       }),
     [
       user,
-      contributions,
+      savings,
       config,
       selectedYear,
       currentYear,
@@ -125,16 +125,16 @@ export function ContributionGoalTracker({
   } = trackerData;
 
   const rateReviewStatus = useMemo(
-    () => computeContributionRateReviewStatus(config),
+    () => computeSavingRateReviewStatus(config),
     [config]
   );
 
   const currentMonthSummary = useMemo(() => {
-    const entries = contributions
+    const entries = savings
       .filter(
         (c) =>
           c.userId === user.id &&
-          isContributionOnOrAfterProjectStart(c, effectiveStartDate) &&
+          isSavingOnOrAfterProjectStart(c, effectiveStartDate) &&
           (c.billingMonth || c.submittedAt.slice(0, 7)) === nowBillingMonth
       )
       .slice()
@@ -184,7 +184,7 @@ export function ContributionGoalTracker({
       remainingAmount: Math.max(0, round2(currentMonthTarget - approvedAmount - pendingAmount)),
     };
   }, [
-    contributions,
+    savings,
     user.id,
     nowBillingMonth,
     currentMonthTarget,
@@ -193,11 +193,11 @@ export function ContributionGoalTracker({
   ]);
 
   const personalPaymentHistory = useMemo(() => {
-    return contributions
+    return savings
       .filter((c) => c.userId === user.id)
       .slice()
       .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
-  }, [contributions, user.id]);
+  }, [savings, user.id]);
 
   if (loading) {
     return (
@@ -301,7 +301,7 @@ export function ContributionGoalTracker({
                   </span>
                 ) : (
                   <span className="font-semibold text-amber-700 dark:text-amber-400">
-                    {t('contributionDue')}
+                    {t('savingDue')}
                   </span>
                 )}
               </div>
@@ -349,12 +349,12 @@ export function ContributionGoalTracker({
               </div>
             </div>
 
-            {onSubmitContribution &&
+            {onSubmitSaving &&
               currentMonthSummary.state !== 'paid' &&
               currentMonthSummary.state !== 'upcoming' && (
                 <button
                   type="button"
-                  onClick={() => onSubmitContribution(nowBillingMonth)}
+                  onClick={() => onSubmitSaving(nowBillingMonth)}
                   className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm shadow-emerald-700/20 hover:shadow-md active:scale-[0.98] transition-all duration-150 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>
@@ -585,7 +585,7 @@ export function ContributionGoalTracker({
                   startMonth: formatBillingMonth(memberEffectiveStartYm),
                 })}
           </h4>
-          {onSubmitContribution && activeMonthsCount > 0 && (
+          {onSubmitSaving && activeMonthsCount > 0 && (
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {t('selectOpenMonthHint')}
             </span>
@@ -711,12 +711,12 @@ export function ContributionGoalTracker({
 
             const isFutureMonth = month.billingMonth > nowBillingMonth;
 
-            if (onSubmitContribution && !isBeforeProjectStart && !isFutureMonth) {
+            if (onSubmitSaving && !isBeforeProjectStart && !isFutureMonth) {
               return (
                 <button
                   key={month.billingMonth}
                   type="button"
-                  onClick={() => onSubmitContribution(month.billingMonth)}
+                  onClick={() => onSubmitSaving(month.billingMonth)}
                   className={`text-left min-h-[76px] p-3 rounded-xl border transition-colors duration-200 flex flex-col justify-between gap-2 cursor-pointer hover:border-emerald-400/80 dark:hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 ${tileTone}`}
                 >
                   {content}
@@ -753,10 +753,10 @@ export function ContributionGoalTracker({
         {personalPaymentHistory.length === 0 ? (
           <div className="p-5 rounded-xl border border-dashed border-slate-200 dark:border-[#163948] bg-slate-50/70 dark:bg-[#01141C]/55 text-[13px] text-slate-500 dark:text-slate-400 text-center space-y-3">
             <p className="max-w-md mx-auto leading-relaxed">{t('noHistoryYet')}</p>
-            {onSubmitContribution && currentMonthSummary.state !== 'upcoming' && (
+            {onSubmitSaving && currentMonthSummary.state !== 'upcoming' && (
               <button
                 type="button"
-                onClick={() => onSubmitContribution(nowBillingMonth)}
+                onClick={() => onSubmitSaving(nowBillingMonth)}
                 className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <span>{t('depositMonth')}</span>

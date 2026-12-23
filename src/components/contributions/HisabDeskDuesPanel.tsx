@@ -18,10 +18,10 @@ import { useTranslations } from 'next-intl';
 import type {
   CentralAccountConfig,
   FundConfig,
-  LoanRequest,
+  QardHasanRequest,
   P2pMemberDuesSummary,
   P2pPaymentAssignment,
-  P2pTargetLoanOption,
+  P2pTargetQardHasanOption,
 } from '../../types/cooperative.ts';
 import {
   formatCentralAccountSummary,
@@ -51,14 +51,14 @@ interface HisabDeskDuesPanelProps {
   loadingDues: boolean;
   duesError?: boolean;
   onRetryDues?: () => void;
-  eligibleTargets: P2pTargetLoanOption[];
-  otherLoanApplications: LoanRequest[];
+  eligibleTargets: P2pTargetQardHasanOption[];
+  otherQardHasanApplications: QardHasanRequest[];
   assignments: P2pPaymentAssignment[];
   canActAsAccountsCommittee: boolean;
   modalBusy: boolean;
   onViewMemberProfile?: (memberId: string) => void;
   onAssignForMember: (memberId: string) => void;
-  onAssignForLoan: (loanId: string) => void;
+  onAssignForQardHasan: (qardHasanId: string) => void;
   onCancelAssignment: (item: P2pPaymentAssignment) => void;
   onReassignAssignment?: (item: P2pPaymentAssignment) => void;
   paymentOrderContent?: ReactNode;
@@ -78,13 +78,13 @@ export function HisabDeskDuesPanel({
   duesError = false,
   onRetryDues,
   eligibleTargets,
-  otherLoanApplications,
+  otherQardHasanApplications,
   assignments,
   canActAsAccountsCommittee,
   modalBusy,
   onViewMemberProfile,
   onAssignForMember,
-  onAssignForLoan,
+  onAssignForQardHasan,
   onCancelAssignment,
   onReassignAssignment,
   paymentOrderContent,
@@ -107,7 +107,7 @@ export function HisabDeskDuesPanel({
     [assignments]
   );
 
-  const hasOpenTargetLoan = useMemo(
+  const hasOpenTargetQardHasan = useMemo(
     () =>
       eligibleTargets.some(
         (target) => (target.remainingAssignableAmount ?? target.remainingToFund) > 0
@@ -147,18 +147,18 @@ export function HisabDeskDuesPanel({
     });
   }, [payerDuesList, search, duesFilter]);
 
-  const assignmentsByLoan = useMemo(() => {
+  const assignmentsByQardHasan = useMemo(() => {
     const map = new Map<string, P2pPaymentAssignment[]>();
     for (const a of assignments) {
       if (a.status === 'cancelled') continue;
-      const existing = map.get(a.targetLoanId);
+      const existing = map.get(a.targetQardHasanId);
       if (existing) existing.push(a);
-      else map.set(a.targetLoanId, [a]);
+      else map.set(a.targetQardHasanId, [a]);
     }
     return map;
   }, [assignments]);
 
-  const completedLoansCount = useMemo(
+  const completedQardHasansCount = useMemo(
     () =>
       eligibleTargets.filter(
         (target) =>
@@ -250,7 +250,7 @@ export function HisabDeskDuesPanel({
               ·
             </span>
             <span className="text-slate-600 dark:text-slate-400">
-              {c.paymentType === 'contribution' ? th('savingsLabel') : th('kistiLabel')}
+              {c.paymentType === 'saving' ? th('savingsLabel') : th('kistiLabel')}
             </span>
             {c.isPartial && (
               <>
@@ -568,11 +568,11 @@ export function HisabDeskDuesPanel({
                                 {member.memberCode}
                               </span>
                             </div>
-                            {member.hasActiveLoan && (
+                            {member.hasActiveQardHasan && (
                               <div className="mt-0.5 text-xs text-teal-700 dark:text-teal-400">
-                                {th('activeLoanTag')}
-                                {member.activeLoanApplicationId
-                                  ? ` · ${member.activeLoanApplicationId}`
+                                {th('activeQardHasanTag')}
+                                {member.activeQardHasanApplicationId
+                                  ? ` · ${member.activeQardHasanApplicationId}`
                                   : ''}
                               </div>
                             )}
@@ -583,7 +583,7 @@ export function HisabDeskDuesPanel({
                             </div>
                             <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                               {th('savingsLabel')}:{' '}
-                              {formatMoney(member.currentMonthContributionRemainingDue, ccy)}
+                              {formatMoney(member.currentMonthSavingRemainingDue, ccy)}
                             </div>
                           </div>
                         </div>
@@ -611,7 +611,7 @@ export function HisabDeskDuesPanel({
                           {renderMemberInstructions(member)}
                         </div>
 
-                        {canActAsAccountsCommittee && centralRemainder > 0 && hasOpenTargetLoan && (
+                        {canActAsAccountsCommittee && centralRemainder > 0 && hasOpenTargetQardHasan && (
                           <button
                             type="button"
                             onClick={() => onAssignForMember(member.memberId)}
@@ -673,11 +673,11 @@ export function HisabDeskDuesPanel({
                                   {member.memberCode}
                                 </span>
                               </div>
-                              {member.hasActiveLoan && (
+                              {member.hasActiveQardHasan && (
                                 <div className="mt-0.5 text-xs text-teal-700 dark:text-teal-400">
-                                  {th('activeLoanTag')}
-                                  {member.activeLoanApplicationId
-                                    ? ` · ${member.activeLoanApplicationId}`
+                                  {th('activeQardHasanTag')}
+                                  {member.activeQardHasanApplicationId
+                                    ? ` · ${member.activeQardHasanApplicationId}`
                                     : ''}
                                 </div>
                               )}
@@ -690,7 +690,7 @@ export function HisabDeskDuesPanel({
                               <div className="mt-0.5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 flex flex-wrap justify-end gap-x-1.5">
                                 <span>
                                   {th('savingsLabel')}{' '}
-                                  {formatMoney(member.currentMonthContributionRemainingDue, ccy)}
+                                  {formatMoney(member.currentMonthSavingRemainingDue, ccy)}
                                 </span>
                                 {member.currentRelevantKistiDueBeforeP2p > 0 && (
                                   <span>
@@ -715,7 +715,7 @@ export function HisabDeskDuesPanel({
 
                             {canActAsAccountsCommittee && (
                               <td className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
-                                {centralRemainder > 0 && hasOpenTargetLoan ? (
+                                {centralRemainder > 0 && hasOpenTargetQardHasan ? (
                                   <button
                                     type="button"
                                     onClick={() => onAssignForMember(member.memberId)}
@@ -764,7 +764,7 @@ export function HisabDeskDuesPanel({
               {eligibleTargets.length > 0 && (
                 <div className="font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
                   {th('cardsProgressInline', {
-                    done: completedLoansCount,
+                    done: completedQardHasansCount,
                     total: eligibleTargets.length,
                   })}
                 </div>
@@ -798,11 +798,11 @@ export function HisabDeskDuesPanel({
                     100 - settledPct - submittedPct,
                     (openAssigned / total) * 100
                   );
-                  const loanAssignments = assignmentsByLoan.get(target.loanId) || [];
+                  const qardHasanAssignments = assignmentsByQardHasan.get(target.qardHasanId) || [];
 
                   return (
                     <article
-                      key={target.loanId}
+                      key={target.qardHasanId}
                       className={`rounded-xl border flex flex-col overflow-hidden transition-colors ${
                         isComplete
                           ? 'border-emerald-200 dark:border-emerald-800/70 bg-white dark:bg-slate-900'
@@ -815,7 +815,7 @@ export function HisabDeskDuesPanel({
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                               <span className="font-mono font-semibold text-sky-700 dark:text-sky-400">
-                                {target.applicationId || target.loanId}
+                                {target.applicationId || target.qardHasanId}
                               </span>
                               <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                                 ·
@@ -863,7 +863,7 @@ export function HisabDeskDuesPanel({
                               {formatMoney(target.amount, ccy)}
                             </div>
                             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {th('loanAmountShort')}
+                              {th('qardHasanAmountShort')}
                             </div>
                           </div>
                         </div>
@@ -922,15 +922,15 @@ export function HisabDeskDuesPanel({
                         {/* Assigned Members Compact Rows */}
                         <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
                           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            {th('assignedMembersTitle', { count: loanAssignments.length })}
+                            {th('assignedMembersTitle', { count: qardHasanAssignments.length })}
                           </div>
-                          {loanAssignments.length === 0 ? (
+                          {qardHasanAssignments.length === 0 ? (
                             <p className="text-xs text-slate-400 dark:text-slate-500">
                               {th('noMembersAssignedYetCard')}
                             </p>
                           ) : (
                             <div className="divide-y divide-slate-100 dark:divide-slate-800/60 max-h-40 overflow-y-auto pr-0.5">
-                              {loanAssignments.map((item) => (
+                              {qardHasanAssignments.map((item) => (
                                 <div
                                   key={item.id}
                                   className="py-1.5 flex items-center justify-between gap-2 text-xs"
@@ -946,7 +946,7 @@ export function HisabDeskDuesPanel({
                                       ·
                                     </span>
                                     <span className="text-slate-500 dark:text-slate-400">
-                                      {item.paymentType === 'contribution'
+                                      {item.paymentType === 'saving'
                                         ? th('savingsLabel')
                                         : th('kistiLabel')}
                                     </span>
@@ -1026,7 +1026,7 @@ export function HisabDeskDuesPanel({
                           {canActAsAccountsCommittee && (
                             <button
                               type="button"
-                              onClick={() => onAssignForLoan(target.loanId)}
+                              onClick={() => onAssignForQardHasan(target.qardHasanId)}
                               className="min-h-[40px] sm:min-h-[36px] px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors whitespace-nowrap"
                             >
                               <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1064,42 +1064,42 @@ export function HisabDeskDuesPanel({
             )}
 
             {/* Secondary Qard Hasan Applications (collapsed to reduce clutter) */}
-            {otherLoanApplications.length > 0 && (
+            {otherQardHasanApplications.length > 0 && (
               <details className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/30 overflow-hidden group">
                 <summary className="px-4 py-3 sm:px-5 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/40">
-                  <span>{th('otherAppsHeading', { count: otherLoanApplications.length })}</span>
+                  <span>{th('otherAppsHeading', { count: otherQardHasanApplications.length })}</span>
                   <ChevronDown
                     className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180 shrink-0"
                     aria-hidden="true"
                   />
                 </summary>
                 <div className="divide-y divide-slate-200/60 dark:divide-slate-800/60 border-t border-slate-200/70 dark:border-slate-800/70">
-                  {otherLoanApplications.map((loan) => (
+                  {otherQardHasanApplications.map((qardHasan) => (
                     <div
-                      key={loan.id}
+                      key={qardHasan.id}
                       className="px-4 py-3 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                     >
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                         <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                          {loan.applicationId || loan.id}
+                          {qardHasan.applicationId || qardHasan.id}
                         </span>
                         <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                           ·
                         </span>
                         <span className="font-medium text-slate-900 dark:text-white">
-                          {loan.borrowerName}
+                          {qardHasan.borrowerName}
                         </span>
                         <span className="font-mono text-slate-500 dark:text-slate-400">
-                          {loan.borrowerCode}
+                          {qardHasan.borrowerCode}
                         </span>
                         <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
                           ·
                         </span>
                         <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
-                          {formatMoney(loan.amount, ccy)}
+                          {formatMoney(qardHasan.amount, ccy)}
                         </span>
                       </div>
-                      <StatusText status={loan.status} />
+                      <StatusText status={qardHasan.status} />
                     </div>
                   ))}
                 </div>
@@ -1125,7 +1125,7 @@ export function HisabDeskDuesPanel({
               error={duesError}
               onRetry={onRetryDues}
               canActAsAccountsCommittee={canActAsAccountsCommittee}
-              hasOpenTargetLoan={hasOpenTargetLoan}
+              hasOpenTargetQardHasan={hasOpenTargetQardHasan}
               onViewMemberProfile={onViewMemberProfile}
               onAssignForMember={onAssignForMember}
             />

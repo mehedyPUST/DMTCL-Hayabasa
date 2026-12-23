@@ -5,13 +5,13 @@ const BROADCAST_GROUPABLE_TYPES = new Set<NotificationType>([
   'meeting_scheduled',
   'cooperative_notice',
   'decision_vote_requested',
-  'loan_vote_requested',
-  'monthly_contribution_reminder',
+  'qard_hasan_vote_requested',
+  'monthly_saving_reminder',
   'profit_distribution_notice',
   'signup_pending_admin',
   'profile_update_requested',
-  'contribution_placed_manager',
-  'loan_repayment_notice',
+  'saving_placed_manager',
+  'qard_hasan_repayment_notice',
 ]);
 
 const BATCH_WINDOW_MS = 120_000;

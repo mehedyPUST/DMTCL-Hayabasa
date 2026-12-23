@@ -4,7 +4,7 @@ import { makeQueryClient } from '../lib/queryClient.ts';
 import { queryKeys } from '../lib/queryKeys.ts';
 import type {
   ConstitutionDocumentInfo,
-  Contribution,
+  Saving,
   CoopMeeting,
   CoopNotice,
   DashboardOverview,
@@ -12,7 +12,7 @@ import type {
   EmailNotification,
   FaqItem,
   HalalProject,
-  LoanRequest,
+  QardHasanRequest,
   ProfileChangeRequest,
   PublicAgreementVerification,
   PublicUser,
@@ -24,10 +24,10 @@ import {
   buildMonthlySheetData,
   canUserViewPoll,
   filterNotificationsForViewer,
-  hydrateContributionForViewer,
+  hydrateSavingForViewer,
   hydrateDecisionPollForViewer,
   hydrateHalalProjectForViewer,
-  hydrateLoanForViewer,
+  hydrateQardHasanForViewer,
   hydrateProfileChangeRequestsForViewer,
   verifyDigitalAgreementByToken,
 } from './cooperativeService.ts';
@@ -117,8 +117,8 @@ export function buildDashboardBundleFromState(
   viewer: PublicUser
 ): {
   overview: DashboardOverview;
-  contributions: { contributions: Contribution[] };
-  loans: { loans: LoanRequest[] };
+  savings: { savings: Saving[] };
+  qardHasans: { qardHasans: QardHasanRequest[] };
   halalProjects: { projects: HalalProject[] };
   notifications: { notifications: EmailNotification[] };
   polls: { polls: DecisionPoll[] };
@@ -126,7 +126,7 @@ export function buildDashboardBundleFromState(
   profileChangeRequests: { requests: ProfileChangeRequest[] };
 } {
   const committeeAccess = getEffectiveMemberCommitteeAccess(state, viewer);
-  const isContributionReviewer =
+  const isSavingReviewer =
     viewer.role === 'admin' ||
     committeeAccess.isAccountsMember ||
     committeeAccess.isShuraMember ||
@@ -146,9 +146,9 @@ export function buildDashboardBundleFromState(
     })
     .sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
 
-  const contributionsList = isContributionReviewer
-    ? state.contributions
-    : state.contributions.filter(
+  const savingsList = isSavingReviewer
+    ? state.savings
+    : state.savings.filter(
         (c) =>
           c.userId === viewer.id ||
           (c.settlementChannel === 'p2p' && c.p2pRecipientUserId === viewer.id)
@@ -158,11 +158,11 @@ export function buildDashboardBundleFromState(
 
   return {
     overview: buildDashboardOverview(state, viewer),
-    contributions: {
-      contributions: contributionsList.map((c) => hydrateContributionForViewer(c, viewer, state)),
+    savings: {
+      savings: savingsList.map((c) => hydrateSavingForViewer(c, viewer, state)),
     },
-    loans: {
-      loans: state.loans.map((l) => hydrateLoanForViewer(l, viewer, state)),
+    qardHasans: {
+      qardHasans: state.qardHasans.map((l) => hydrateQardHasanForViewer(l, viewer, state)),
     },
     halalProjects: {
       projects: state.halalProjects.map((p) => hydrateHalalProjectForViewer(p, viewer)),
@@ -365,12 +365,12 @@ export async function prefetchDashboardPageState(): Promise<DehydratedState> {
         queryFn: async () => bundle.overview,
       }),
       queryClient.prefetchQuery({
-        queryKey: queryKeys.dashboard.contributions(),
-        queryFn: async () => bundle.contributions,
+        queryKey: queryKeys.dashboard.savings(),
+        queryFn: async () => bundle.savings,
       }),
       queryClient.prefetchQuery({
-        queryKey: queryKeys.dashboard.loans(),
-        queryFn: async () => bundle.loans,
+        queryKey: queryKeys.dashboard.qardHasans(),
+        queryFn: async () => bundle.qardHasans,
       }),
       queryClient.prefetchQuery({
         queryKey: queryKeys.dashboard.halalProjects(),

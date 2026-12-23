@@ -11,8 +11,8 @@ import {
 } from './routes/shared.ts';
 import { registerAuthAndProfileRoutes } from './routes/authAndProfile.ts';
 import { registerDashboardAndAiRoutes } from './routes/dashboardAndAi.ts';
-import { registerContributionsAndP2pRoutes } from './routes/contributionsAndP2p.ts';
-import { registerLoanRoutes } from './routes/loans.ts';
+import { registerSavingsAndP2pRoutes } from './routes/contributionsAndP2p.ts';
+import { registerQardHasanRoutes } from './routes/loans.ts';
 import { registerHalalProjectRoutes } from './routes/halalProjects.ts';
 import { registerAdminGovernanceRoutes } from './routes/adminGovernance.ts';
 import { registerNotificationAndPushRoutes } from './routes/notificationsAndPush.ts';
@@ -48,8 +48,8 @@ apiRouter.get('/events', requireAuth, (req: AuthenticatedRequest, res) => {
 
 registerAuthAndProfileRoutes(apiRouter);
 registerDashboardAndAiRoutes(apiRouter);
-registerContributionsAndP2pRoutes(apiRouter);
-registerLoanRoutes(apiRouter);
+registerSavingsAndP2pRoutes(apiRouter);
+registerQardHasanRoutes(apiRouter);
 registerHalalProjectRoutes(apiRouter);
 registerAdminGovernanceRoutes(apiRouter);
 registerNotificationAndPushRoutes(apiRouter);

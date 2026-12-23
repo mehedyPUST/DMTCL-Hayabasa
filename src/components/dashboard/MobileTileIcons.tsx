@@ -14,7 +14,7 @@ const BASE_SVG = {
   strokeLinejoin: 'round' as const,
 };
 
-export function ContributionIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
+export function SavingIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
       <rect x="2.75" y="5.5" width="18.5" height="13" rx="2.75" className="amanah-icon-duotone" />
@@ -36,7 +36,7 @@ export function QardHasanIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   );
 }
 
-export function RequestLoanIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
+export function RequestQardHasanIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
       <path
@@ -264,7 +264,7 @@ export function MemberRegistryIcon({ strokeWidth = 1.75, ...props }: TileIconPro
   );
 }
 
-export function ManagerContributionsIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
+export function ManagerSavingsIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
       <path
@@ -276,7 +276,7 @@ export function ManagerContributionsIcon({ strokeWidth = 1.75, ...props }: TileI
   );
 }
 
-export function ManagerLoansIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
+export function ManagerQardHasansIcon({ strokeWidth = 1.75, ...props }: TileIconProps) {
   return (
     <svg {...BASE_SVG} strokeWidth={strokeWidth} {...props}>
       <rect x="4.5" y="4.5" width="15" height="16.5" rx="2.25" className="amanah-icon-duotone" />

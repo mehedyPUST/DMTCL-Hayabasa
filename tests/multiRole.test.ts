@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { sanitizeUser, signAuthToken } from '../src/server/auth.ts';
-import { evaluateLoanEligibility } from '../src/server/cooperativeService.ts';
+import { evaluateQardHasanEligibility } from '../src/server/cooperativeService.ts';
 import type { StoredUser, DatabaseState } from '../src/server/database.ts';
 import { getEffectiveMemberCommitteeAccess } from '../src/server/loanWorkflowService.ts';
 import {
@@ -38,8 +38,8 @@ function makeMinimalVault(users: StoredUser[]): DatabaseState {
       id: 'default',
       fundName: 'Amanah Shariah Cooperative (VISION-36)',
       currency: 'BDT',
-      monthlyContributionAmount: 5000,
-      maxLoanAmount: 50000,
+      monthlySavingAmount: 5000,
+      maxQardHasanAmount: 50000,
       maxInstallmentMonths: 10,
       voteThresholdNumerator: 2,
       voteThresholdDenominator: 3,
@@ -49,8 +49,8 @@ function makeMinimalVault(users: StoredUser[]): DatabaseState {
       updatedAt: '2026-01-01T00:00:00.000Z',
       updatedBy: 'user-admin-only',
     },
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     emailNotifications: [],
     auditLogs: [],
@@ -101,7 +101,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
       roles: ['admin', 'member'],
       mobileOverviewIcons: {
         services: ['site-settings', 'committee-desk', 'meetings'],
-        more: ['site-activity', 'pay-monthly-contribution'],
+        more: ['site-activity', 'pay-monthly-savings'],
       },
     });
 
@@ -118,7 +118,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     expect(asMember.mobileOverviewIcons?.services).not.toContain('committee-desk');
     expect(asMember.mobileOverviewIcons?.services).toContain('meetings');
     expect(asMember.mobileOverviewIcons?.more).not.toContain('site-activity');
-    expect(asMember.mobileOverviewIcons?.more).toContain('pay-monthly-contribution');
+    expect(asMember.mobileOverviewIcons?.more).toContain('pay-monthly-savings');
 
     // Attempted privilege escalation falls back to granted primary role
     const tampered = sanitizeUser(makeUser({ role: 'member', roles: ['member'] }), 'admin');
@@ -156,7 +156,7 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     });
 
     const state = makeMinimalVault([pureAdmin, dualUser, regularMember]);
-    state.contributions.push({
+    state.savings.push({
       id: 'c-dual-1',
       userId: dualUser.id,
       memberName: dualUser.name,
@@ -174,16 +174,16 @@ describe('Session tokens, sanitization, and cooperative business logic', () => {
     const refDate = new Date('2026-06-15T00:00:00.000Z');
 
     // Pure admin can never borrow
-    const pureAdminEligibility = evaluateLoanEligibility(state, pureAdmin.id, refDate, 'admin');
+    const pureAdminEligibility = evaluateQardHasanEligibility(state, pureAdmin.id, refDate, 'admin');
     expect(pureAdminEligibility.eligible).toBe(false);
 
     // Dual-role user in admin session mode must switch to member mode to apply
-    const dualAsAdmin = evaluateLoanEligibility(state, dualUser.id, refDate, 'admin');
+    const dualAsAdmin = evaluateQardHasanEligibility(state, dualUser.id, refDate, 'admin');
     expect(dualAsAdmin.eligible).toBe(false);
     expect(dualAsAdmin.reasons[0]).toContain('Switch to your Member session role');
 
     // Same user after switching session role to member passes role gate
-    const dualAsMember = evaluateLoanEligibility(state, dualUser.id, refDate, 'member');
+    const dualAsMember = evaluateQardHasanEligibility(state, dualUser.id, refDate, 'member');
     expect(dualAsMember.eligible).toBe(true);
   });
 

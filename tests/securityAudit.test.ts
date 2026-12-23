@@ -19,9 +19,9 @@ function buildBaseFundConfig(): FundConfig {
     id: 'default-config',
     fundName: 'Amanah Cooperative Society',
     currency: 'BDT',
-    monthlyContributionAmount: 2000,
-    maxLoanAmount: 50000,
-    loanSavingsCapPct: 75,
+    monthlySavingAmount: 2000,
+    maxQardHasanAmount: 50000,
+    qardHasanSavingsCapPct: 75,
     monthlyDueDay: 10,
     maxInstallmentMonths: 12,
     voteThresholdNumerator: 2,
@@ -69,8 +69,8 @@ function makeSecurityMockState(): DatabaseState {
       },
     ],
     preApprovedPhones: [] as PreApprovedPhoneRecord[],
-    contributions: [],
-    loans: [],
+    savings: [],
+    qardHasans: [],
     halalProjects: [],
     faqs: [],
     notices: [],
@@ -358,7 +358,7 @@ describe('Security Hardening Regression Suite', () => {
       validateAndDecodeUpload({
         rawData: `data:image/png;base64,${Buffer.from('<html><script>alert(1)</script></html>').toString('base64')}`,
         rawName: 'receipt.png',
-        category: 'contribution-receipt',
+        category: 'saving-receipt',
       })
     ).toThrow(/Invalid image file signature/i);
 
@@ -369,7 +369,7 @@ describe('Security Hardening Regression Suite', () => {
     const decoded = validateAndDecodeUpload({
       rawData: `data:image/png;base64,${validPngBytes.toString('base64')}`,
       rawName: 'receipt.png',
-      category: 'contribution-receipt',
+      category: 'saving-receipt',
     });
     expect(decoded.mimeType).toBe('image/png');
 
@@ -435,7 +435,7 @@ describe('Security Hardening Regression Suite', () => {
 
     // Contribution rejects unsafe receiptPhotoUrl scheme
     const memberToken = signAuthToken(mockState.users[1], 'member');
-    const unsafeReceiptRes = await fetch(`${baseUrl}/api/contributions`, {
+    const unsafeReceiptRes = await fetch(`${baseUrl}/api/savings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -561,7 +561,7 @@ describe('Security Hardening Regression Suite', () => {
     expect(toSafeHref('javascript:alert(1)', { allowMailtoTel: true })).toBeUndefined();
 
     // 4. 6-Month Contribution Rate Review endpoint enforces Admin role, validation, and non-retroactive updates
-    const memberReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+    const memberReviewRes = await fetch(`${baseUrl}/api/admin/saving-review`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -571,7 +571,7 @@ describe('Security Hardening Regression Suite', () => {
     });
     expect(memberReviewRes.status).toBe(403);
 
-    const sameRateChangeRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+    const sameRateChangeRes = await fetch(`${baseUrl}/api/admin/saving-review`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -586,7 +586,7 @@ describe('Security Hardening Regression Suite', () => {
     });
     expect(sameRateChangeRes.status).toBe(400);
 
-    const keepReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+    const keepReviewRes = await fetch(`${baseUrl}/api/admin/saving-review`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -607,10 +607,10 @@ describe('Security Hardening Regression Suite', () => {
     expect(keepBody.review.decision).toBe('kept');
     expect(keepBody.review.previousAmount).toBe(2000);
     expect(keepBody.review.newAmount).toBe(2000);
-    expect(keepBody.config.monthlyContributionAmount).toBe(2000);
-    expect(keepBody.config.lastContributionRateReviewOutcome).toBe('kept');
+    expect(keepBody.config.monthlySavingAmount).toBe(2000);
+    expect(keepBody.config.lastSavingRateReviewOutcome).toBe('kept');
 
-    const changeReviewRes = await fetch(`${baseUrl}/api/admin/contribution-review`, {
+    const changeReviewRes = await fetch(`${baseUrl}/api/admin/saving-review`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -633,10 +633,10 @@ describe('Security Hardening Regression Suite', () => {
     expect(changeBody.review.decision).toBe('changed');
     expect(changeBody.review.newAmount).toBe(3500);
     expect(changeBody.review.effectiveFromMonth).toBe('2027-01');
-    expect(changeBody.config.contributionRateReviews).toHaveLength(2);
-    expect(changeBody.config.monthlyContributionSchedule?.some((s) => s.amount === 3500 && s.effectiveFromMonth === '2027-01')).toBe(true);
+    expect(changeBody.config.savingRateReviews).toHaveLength(2);
+    expect(changeBody.config.monthlySavingSchedule?.some((s) => s.amount === 3500 && s.effectiveFromMonth === '2027-01')).toBe(true);
     expect(
-      mockState.auditLogs.some((log) => log.action === 'CONTRIBUTION_RATE_REVIEWED')
+      mockState.auditLogs.some((log) => log.action === 'SAVING_RATE_REVIEWED')
     ).toBe(true);
     expect(
       mockState.emailNotifications.some((n) => n.type === 'cooperative_notice' && n.recipientUserId === member.id)
@@ -715,7 +715,7 @@ describe('Security Hardening Regression Suite', () => {
       };
     };
     expect(kycBody.kyc.memberId).toBe(member.id);
-    expect(kycBody.kyc.fundName).toBe('Amanah Cooperative');
+    expect(kycBody.kyc.fundName).toBe('Jiran Housing Fund');
     expect(kycBody.kyc.registrationDetails?.nid).toBe('1991123456789');
 
     const memberViewingPendingRes = await fetch(`${baseUrl}/api/members/${pendingUser.id}/kyc`, {
@@ -876,8 +876,8 @@ describe('Security Hardening Regression Suite', () => {
     const admin = mockState.users[0];
     const adminToken = signAuthToken(admin, 'admin');
 
-    mockState.contributions.push({
-      id: 'contrib-admin-self',
+    mockState.savings.push({
+      id: 'saving-admin-self',
       userId: admin.id,
       memberName: admin.name,
       memberCode: admin.memberCode,
@@ -892,11 +892,11 @@ describe('Security Hardening Regression Suite', () => {
         referenceId: 'TRX-SELF-1',
       }),
       status: 'pending',
-      entryHash: 'hash-contrib-self',
+      entryHash: 'hash-saving-self',
     });
 
-    mockState.loans.push({
-      id: 'loan-admin-self',
+    mockState.qardHasans.push({
+      id: 'qard-hasan-admin-self',
       borrowerId: admin.id,
       borrowerName: admin.name,
       borrowerCode: admin.memberCode,
@@ -910,7 +910,7 @@ describe('Security Hardening Regression Suite', () => {
         disbursementAccount: '2050123456',
       }),
       eligibilitySnapshot: {
-        noActiveLoan: true,
+        noActiveQardHasan: true,
         noOverdueInstallments: true,
         overdueCount: 0,
         beforeMaturityDate: true,
@@ -925,11 +925,11 @@ describe('Security Hardening Regression Suite', () => {
       installments: [],
       totalRepaid: 0,
       remainingBalance: 10000,
-      entryHash: 'hash-loan-self',
+      entryHash: 'hash-qard-hasan-self',
     });
 
-    const contribReviewRes = await fetch(
-      `${baseUrl}/api/contributions/contrib-admin-self/review`,
+    const savingReviewRes = await fetch(
+      `${baseUrl}/api/savings/saving-admin-self/review`,
       {
         method: 'PATCH',
         headers: {
@@ -939,9 +939,9 @@ describe('Security Hardening Regression Suite', () => {
         body: JSON.stringify({ decision: 'approved' }),
       }
     );
-    expect(contribReviewRes.status).toBe(403);
+    expect(savingReviewRes.status).toBe(403);
 
-    const priorityRes = await fetch(`${baseUrl}/api/loans/loan-admin-self/priority`, {
+    const priorityRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-admin-self/priority`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -952,7 +952,7 @@ describe('Security Hardening Regression Suite', () => {
     expect(priorityRes.status).toBe(403);
 
     const initiateVoteRes = await fetch(
-      `${baseUrl}/api/loans/loan-admin-self/initiate-vote`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-admin-self/initiate-vote`,
       {
         method: 'POST',
         headers: {
@@ -965,7 +965,7 @@ describe('Security Hardening Regression Suite', () => {
     expect(initiateVoteRes.status).toBe(403);
 
     const adminReviewRes = await fetch(
-      `${baseUrl}/api/loans/loan-admin-self/admin-review`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-admin-self/admin-review`,
       {
         method: 'PATCH',
         headers: {
@@ -978,7 +978,7 @@ describe('Security Hardening Regression Suite', () => {
     expect(adminReviewRes.status).toBe(403);
 
     const accountsDecisionRes = await fetch(
-      `${baseUrl}/api/loans/loan-admin-self/accounts-decision`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-admin-self/accounts-decision`,
       {
         method: 'POST',
         headers: {
@@ -990,7 +990,7 @@ describe('Security Hardening Regression Suite', () => {
     );
     expect(accountsDecisionRes.status).toBe(403);
 
-    const disburseRes = await fetch(`${baseUrl}/api/loans/loan-admin-self/disburse`, {
+    const disburseRes = await fetch(`${baseUrl}/api/qard-hasan/qard-hasan-admin-self/disburse`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1057,9 +1057,9 @@ describe('Security Hardening Regression Suite', () => {
     const member = mockState.users[1];
     const adminToken = signAuthToken(admin, 'admin');
 
-    mockState.loans.push(
+    mockState.qardHasans.push(
       {
-        id: 'loan-borrower-active',
+        id: 'qard-hasan-borrower-active',
         borrowerId: member.id,
         borrowerName: member.name,
         borrowerCode: member.memberCode,
@@ -1073,7 +1073,7 @@ describe('Security Hardening Regression Suite', () => {
           disbursementAccount: '2050123456',
         }),
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -1096,10 +1096,10 @@ describe('Security Hardening Regression Suite', () => {
         ],
         totalRepaid: 0,
         remainingBalance: 4000,
-        entryHash: 'hash-loan-active',
+        entryHash: 'hash-qard-hasan-active',
       },
       {
-        id: 'loan-borrower-pending',
+        id: 'qard-hasan-borrower-pending',
         borrowerId: member.id,
         borrowerName: member.name,
         borrowerCode: member.memberCode,
@@ -1113,7 +1113,7 @@ describe('Security Hardening Regression Suite', () => {
           disbursementAccount: '2050123456',
         }),
         eligibilitySnapshot: {
-          noActiveLoan: true,
+          noActiveQardHasan: true,
           noOverdueInstallments: true,
           overdueCount: 0,
           beforeMaturityDate: true,
@@ -1128,12 +1128,12 @@ describe('Security Hardening Regression Suite', () => {
         installments: [],
         totalRepaid: 0,
         remainingBalance: 6000,
-        entryHash: 'hash-loan-pending',
+        entryHash: 'hash-qard-hasan-pending',
       }
     );
 
     const selfP2pRes = await fetch(
-      `${baseUrl}/api/loans/loan-borrower-active/installments/1/submit`,
+      `${baseUrl}/api/qard-hasan/qard-hasan-borrower-active/installments/1/submit`,
       {
         method: 'POST',
         headers: {
@@ -1147,7 +1147,7 @@ describe('Security Hardening Regression Suite', () => {
           referenceId: 'TRX-LOOP-1',
           senderAccount: 'ACC-1',
           settlementChannel: 'p2p',
-          p2pTargetLoanId: 'loan-borrower-pending',
+          p2pTargetQardHasanId: 'qard-hasan-borrower-pending',
         }),
       }
     );

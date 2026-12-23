@@ -400,8 +400,8 @@ async function dispatchMonthlyPdfReport(options: {
     currency: summary.currency,
     amanahHeight: summary.amanahHeight,
     currentBalance: summary.currentBalance,
-    monthlyCollected: summary.monthContributionsCollected,
-    activeLoanTotal: summary.activeQardHasanTotal,
+    monthlyCollected: summary.monthSavingsCollected,
+    activeQardHasanTotal: summary.activeQardHasanTotal,
     pdfBuffer: buffer,
     templateOverrides: state.fundConfig?.emailTemplates,
   });

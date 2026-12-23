@@ -1,10 +1,10 @@
 import type {
-  Contribution,
+  Saving,
   FundConfig,
   InstallmentItem,
-  LoanRequest,
+  QardHasanRequest,
   P2pAssignmentPaymentType,
-  P2pContributionMonthDueItem,
+  P2pSavingMonthDueItem,
   P2pInstallmentDueItem,
   P2pMemberDuesSummary,
   P2pOpenCommitmentItem,
@@ -18,11 +18,11 @@ import {
   round2,
 } from './format.ts';
 import { isAdminOnlyUser } from './roles.ts';
-import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from './contributionSchedule.ts';
 import {
   computeEffectiveMemberStartMonth,
-  isContributionOnOrAfterProjectStart,
-  isLoanOnOrAfterProjectStart,
+  isSavingOnOrAfterProjectStart,
+  isQardHasanOnOrAfterProjectStart,
   resolveProjectStartDate,
 } from './projectDates.ts';
 
@@ -31,8 +31,8 @@ export interface P2pDuesCalculationSource {
   users: Array<
     Pick<PublicUser, 'id' | 'name' | 'memberCode' | 'role' | 'roles' | 'status' | 'joinedAt'>
   >;
-  contributions: Contribution[];
-  loans: LoanRequest[];
+  savings: Saving[];
+  qardHasans: QardHasanRequest[];
   p2pAssignments?: P2pPaymentAssignment[];
 }
 
@@ -51,7 +51,7 @@ export interface ValidatedP2pAllocationItem extends P2pAllocationRequestItem {
   isPartial: boolean;
   resolvedBillingMonth?: string;
   resolvedBillingMonths?: string[];
-  resolvedContributionAllocations?: Array<{ billingMonth: string; amount: number }>;
+  resolvedSavingAllocations?: Array<{ billingMonth: string; amount: number }>;
   resolvedInstallmentNumber?: number;
   resolvedInstallmentNumbers?: number[];
   resolvedInstallmentAllocations?: Array<{
@@ -62,8 +62,8 @@ export interface ValidatedP2pAllocationItem extends P2pAllocationRequestItem {
   resolvedDueDate?: string;
 }
 
-export interface TargetLoanP2pFundingSummary {
-  loanId: string;
+export interface TargetQardHasanP2pFundingSummary {
+  qardHasanId: string;
   targetAmount: number;
   settledAmount: number;
   inFlightSubmittedAmount: number;
@@ -144,11 +144,11 @@ export function getMemberOpenP2pAssignedByMonth(
 ): Map<string, number> {
   const map = new Map<string, number>();
   for (const a of assignments || []) {
-    if (a.payerUserId !== memberId || a.status !== 'assigned' || a.paymentType !== 'contribution') {
+    if (a.payerUserId !== memberId || a.status !== 'assigned' || a.paymentType !== 'saving') {
       continue;
     }
-    if (Array.isArray(a.contributionAllocations) && a.contributionAllocations.length > 0) {
-      for (const alloc of a.contributionAllocations) {
+    if (Array.isArray(a.savingAllocations) && a.savingAllocations.length > 0) {
+      for (const alloc of a.savingAllocations) {
         if (alloc.billingMonth && /^\d{4}-\d{2}$/.test(alloc.billingMonth) && alloc.amount > 0) {
           map.set(
             alloc.billingMonth,
@@ -194,7 +194,7 @@ export function getMemberOpenP2pAssignedByInstallment(
   return map;
 }
 
-export function allocateContributionAmountFifo(
+export function allocateSavingAmountFifo(
   totalAmount: number,
   orderedMonths: ReadonlyArray<string>,
   remainingDueByMonth: ReadonlyMap<string, number>
@@ -260,16 +260,16 @@ export function allocateInstallmentAmountFifo(
   return out;
 }
 
-export function computeTargetLoanP2pFundingSummary(
-  source: Pick<P2pDuesCalculationSource, 'contributions' | 'loans' | 'p2pAssignments'>,
-  targetLoanId: string
-): TargetLoanP2pFundingSummary {
-  const loan = source.loans.find((l) => l.id === targetLoanId);
-  const targetAmount = round2(Math.max(0, loan?.amount || 0));
-  const settledAmount = round2(Math.max(0, loan?.p2pFundedAmount || 0));
+export function computeTargetQardHasanP2pFundingSummary(
+  source: Pick<P2pDuesCalculationSource, 'savings' | 'qardHasans' | 'p2pAssignments'>,
+  targetQardHasanId: string
+): TargetQardHasanP2pFundingSummary {
+  const qardHasan = source.qardHasans.find((l) => l.id === targetQardHasanId);
+  const targetAmount = round2(Math.max(0, qardHasan?.amount || 0));
+  const settledAmount = round2(Math.max(0, qardHasan?.p2pFundedAmount || 0));
 
   const targetAssignments = (source.p2pAssignments || []).filter(
-    (a) => a.targetLoanId === targetLoanId
+    (a) => a.targetQardHasanId === targetQardHasanId
   );
   const openAssignedAmount = round2(
     targetAssignments
@@ -286,10 +286,10 @@ export function computeTargetLoanP2pFundingSummary(
   );
 
   let unlinkedInFlightAmount = 0;
-  for (const c of source.contributions || []) {
+  for (const c of source.savings || []) {
     if (
       c.settlementChannel === 'p2p' &&
-      c.p2pTargetLoanId === targetLoanId &&
+      c.p2pTargetQardHasanId === targetQardHasanId &&
       c.status === 'awaiting_recipient_ack' &&
       (!c.p2pAssignmentId || !submittedAssignmentIds.has(c.p2pAssignmentId))
     ) {
@@ -297,14 +297,14 @@ export function computeTargetLoanP2pFundingSummary(
     }
   }
 
-  for (const payerLoan of source.loans || []) {
-    for (const inst of payerLoan.installments || []) {
+  for (const payerQardHasan of source.qardHasans || []) {
+    for (const inst of payerQardHasan.installments || []) {
       const subs = Array.isArray(inst.partialSubmissions) ? inst.partialSubmissions : [];
       if (subs.length > 0) {
         for (const sub of subs) {
           if (
             sub.settlementChannel === 'p2p' &&
-            sub.p2pTargetLoanId === targetLoanId &&
+            sub.p2pTargetQardHasanId === targetQardHasanId &&
             sub.status === 'awaiting_recipient_ack' &&
             (!sub.p2pAssignmentId || !submittedAssignmentIds.has(sub.p2pAssignmentId))
           ) {
@@ -315,7 +315,7 @@ export function computeTargetLoanP2pFundingSummary(
         }
       } else if (
         inst.settlementChannel === 'p2p' &&
-        inst.p2pTargetLoanId === targetLoanId &&
+        inst.p2pTargetQardHasanId === targetQardHasanId &&
         inst.status === 'awaiting_recipient_ack' &&
         (!inst.p2pAssignmentId || !submittedAssignmentIds.has(inst.p2pAssignmentId))
       ) {
@@ -333,7 +333,7 @@ export function computeTargetLoanP2pFundingSummary(
   const remainingAssignableAmount = round2(Math.max(0, targetAmount - totalCommittedOrFunded));
 
   return {
-    loanId: targetLoanId,
+    qardHasanId: targetQardHasanId,
     targetAmount,
     settledAmount,
     inFlightSubmittedAmount,
@@ -369,12 +369,12 @@ export function computeMemberP2pDuesSummary(
   const openAssignedAssignments = memberAssignments.filter((a) => a.status === 'assigned');
   const submittedP2pAssignments = memberAssignments.filter((a) => a.status === 'submitted');
 
-  const openContribAssignedList = openAssignedAssignments.filter(
-    (a) => a.paymentType === 'contribution'
+  const openSavingAssignedList = openAssignedAssignments.filter(
+    (a) => a.paymentType === 'saving'
   );
-  const openAssignedByMonth = getMemberOpenP2pAssignedByMonth(openContribAssignedList, member.id);
-  const openAssignedContributionAmount = round2(
-    openContribAssignedList.reduce(
+  const openAssignedByMonth = getMemberOpenP2pAssignedByMonth(openSavingAssignedList, member.id);
+  const openAssignedSavingAmount = round2(
+    openSavingAssignedList.reduce(
       (sum, a) => sum + Math.max(0, Number(a.assignedAmount) || 0),
       0
     )
@@ -390,11 +390,11 @@ export function computeMemberP2pDuesSummary(
       ? listBillingMonthsBetweenInclusive(effectiveStartYm, relevantMonth)
       : [];
 
-  const memberContribs = source.contributions.filter(
+  const memberSavings = source.savings.filter(
     (c) =>
       c.userId === member.id &&
       c.status !== 'rejected' &&
-      isContributionOnOrAfterProjectStart(c, projectStartDate)
+      isSavingOnOrAfterProjectStart(c, projectStartDate)
   );
 
   const rawUnpaidMonths: Array<{
@@ -406,17 +406,17 @@ export function computeMemberP2pDuesSummary(
     remainingDueBeforeP2p: number;
   }> = [];
 
-  let currentMonthContributionTarget = 0;
-  let currentMonthContributionPaidOrPending = 0;
-  let currentMonthContributionOpenAssigned = 0;
-  let currentMonthContributionRemainingDue = 0;
-  let totalContributionDueBeforeP2p = 0;
+  let currentMonthSavingTarget = 0;
+  let currentMonthSavingPaidOrPending = 0;
+  let currentMonthSavingOpenAssigned = 0;
+  let currentMonthSavingRemainingDue = 0;
+  let totalSavingDueBeforeP2p = 0;
 
   for (const ym of billingMonths) {
     const targetAmount = round2(
-      resolveMonthlyContributionTarget(source.fundConfig, ym, referenceDate)
+      resolveMonthlySavingTarget(source.fundConfig, ym, referenceDate)
     );
-    const monthEntries = memberContribs.filter(
+    const monthEntries = memberSavings.filter(
       (c) => (c.billingMonth || getDhakaYearMonthFromIso(c.submittedAt)) === ym
     );
     const approvedAmount = round2(
@@ -433,15 +433,15 @@ export function computeMemberP2pDuesSummary(
     const openAssignedForMonth = openAssignedByMonth.get(ym) || 0;
 
     if (ym === relevantMonth) {
-      currentMonthContributionTarget = targetAmount;
-      currentMonthContributionPaidOrPending = round2(approvedAmount + pendingAmount);
-      currentMonthContributionOpenAssigned = openAssignedForMonth;
-      currentMonthContributionRemainingDue = remainingDueBeforeP2p;
+      currentMonthSavingTarget = targetAmount;
+      currentMonthSavingPaidOrPending = round2(approvedAmount + pendingAmount);
+      currentMonthSavingOpenAssigned = openAssignedForMonth;
+      currentMonthSavingRemainingDue = remainingDueBeforeP2p;
     }
 
     if (remainingDueBeforeP2p > 0) {
-      totalContributionDueBeforeP2p = round2(
-        totalContributionDueBeforeP2p + remainingDueBeforeP2p
+      totalSavingDueBeforeP2p = round2(
+        totalSavingDueBeforeP2p + remainingDueBeforeP2p
       );
       rawUnpaidMonths.push({
         billingMonth: ym,
@@ -454,11 +454,11 @@ export function computeMemberP2pDuesSummary(
     }
   }
 
-  const availableContributionAssignableDue = round2(
-    Math.max(0, totalContributionDueBeforeP2p - openAssignedContributionAmount)
+  const availableSavingAssignableDue = round2(
+    Math.max(0, totalSavingDueBeforeP2p - openAssignedSavingAmount)
   );
 
-  const unpaidContributionMonths: P2pContributionMonthDueItem[] = rawUnpaidMonths.map((item) => ({
+  const unpaidSavingMonths: P2pSavingMonthDueItem[] = rawUnpaidMonths.map((item) => ({
     billingMonth: item.billingMonth,
     targetAmount: item.targetAmount,
     approvedAmount: item.approvedAmount,
@@ -470,25 +470,25 @@ export function computeMemberP2pDuesSummary(
         0,
         Math.min(
           item.remainingDueBeforeP2p - item.openAssignedForMonth,
-          availableContributionAssignableDue
+          availableSavingAssignableDue
         )
       )
     ),
   }));
 
   // Active Loan & Kisti Installments
-  const activeLoans = source.loans
+  const activeQardHasans = source.qardHasans
     .filter(
       (l) =>
         l.borrowerId === member.id &&
         l.status === 'active' &&
-        isLoanOnOrAfterProjectStart(l, projectStartDate)
+        isQardHasanOnOrAfterProjectStart(l, projectStartDate)
     )
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
-  const primaryActiveLoan = activeLoans[0] || null;
+  const primaryActiveQardHasan = activeQardHasans[0] || null;
 
-  const activeLoanTotalRemainingBalance = round2(
-    activeLoans.reduce((s, l) => s + (l.remainingBalance || 0), 0)
+  const activeQardHasanTotalRemainingBalance = round2(
+    activeQardHasans.reduce((s, l) => s + (l.remainingBalance || 0), 0)
   );
 
   const openKistiAssignedList = openAssignedAssignments.filter(
@@ -503,7 +503,7 @@ export function computeMemberP2pDuesSummary(
   );
 
   const rawDueInstallments: Array<{
-    loanId: string;
+    qardHasanId: string;
     applicationId: string;
     installmentNumber: number;
     dueDate: string;
@@ -527,8 +527,8 @@ export function computeMemberP2pDuesSummary(
   const currentMonthKey = getDhakaCurrentYearMonth(referenceDate).monthKey;
   const remainingOpenByInst = new Map(openAssignedByInst);
 
-  for (const loan of activeLoans) {
-    const sortedInsts = [...(loan.installments || [])].sort(
+  for (const qardHasan of activeQardHasans) {
+    const sortedInsts = [...(qardHasan.installments || [])].sort(
       (a, b) => a.installmentNumber - b.installmentNumber
     );
     for (const inst of sortedInsts) {
@@ -558,8 +558,8 @@ export function computeMemberP2pDuesSummary(
           currentRelevantKistiOpenAssigned = round2(currentRelevantKistiOpenAssigned + openForInst);
         }
         rawDueInstallments.push({
-          loanId: loan.id,
-          applicationId: loan.applicationId || loan.id,
+          qardHasanId: qardHasan.id,
+          applicationId: qardHasan.applicationId || qardHasan.id,
           installmentNumber: inst.installmentNumber,
           dueDate: inst.dueDate,
           dueMonth,
@@ -597,7 +597,7 @@ export function computeMemberP2pDuesSummary(
   );
 
   const dueInstallments: P2pInstallmentDueItem[] = rawDueInstallments.map((item) => ({
-    loanId: item.loanId,
+    qardHasanId: item.qardHasanId,
     applicationId: item.applicationId,
     installmentNumber: item.installmentNumber,
     dueDate: item.dueDate,
@@ -621,23 +621,23 @@ export function computeMemberP2pDuesSummary(
   }));
 
   const relevantMonthTotalDueBeforeP2p = round2(
-    currentMonthContributionRemainingDue + currentRelevantKistiDueBeforeP2p
+    currentMonthSavingRemainingDue + currentRelevantKistiDueBeforeP2p
   );
-  const totalDueBeforeP2p = round2(totalContributionDueBeforeP2p + totalKistiDueBeforeP2p);
+  const totalDueBeforeP2p = round2(totalSavingDueBeforeP2p + totalKistiDueBeforeP2p);
   const totalOpenP2pAssignedAmount = round2(
-    openAssignedContributionAmount + openAssignedKistiAmount
+    openAssignedSavingAmount + openAssignedKistiAmount
   );
   const totalInFlightP2pSubmittedAmount = round2(
     submittedP2pAssignments.reduce((s, a) => s + (Number(a.assignedAmount) || 0), 0)
   );
   const remainingAssignableTotalDue = round2(
-    availableContributionAssignableDue + availableKistiAssignableDue
+    availableSavingAssignableDue + availableKistiAssignableDue
   );
 
   const openCommitments: P2pOpenCommitmentItem[] = memberAssignments.map((a) => ({
     assignmentId: a.id,
     paymentType: a.paymentType,
-    targetLoanId: a.targetLoanId,
+    targetQardHasanId: a.targetQardHasanId,
     targetApplicationId: a.targetApplicationId,
     recipientUserId: a.recipientUserId,
     recipientName: a.recipientName,
@@ -645,7 +645,7 @@ export function computeMemberP2pDuesSummary(
     assignedAmount: round2(a.assignedAmount),
     billingMonth: a.billingMonth,
     billingMonths: a.billingMonths,
-    contributionAllocations: a.contributionAllocations,
+    savingAllocations: a.savingAllocations,
     installmentNumber: a.installmentNumber,
     installmentNumbers: a.installmentNumbers,
     installmentAllocations: a.installmentAllocations,
@@ -663,21 +663,21 @@ export function computeMemberP2pDuesSummary(
     memberName: member.name,
     memberCode: member.memberCode,
     relevantMonth,
-    currentMonthContributionTarget,
-    currentMonthContributionPaidOrPending,
-    currentMonthContributionOpenAssigned,
-    currentMonthContributionRemainingDue,
-    unpaidContributionMonths,
-    totalContributionDueBeforeP2p,
-    openAssignedContributionAmount,
-    availableContributionAssignableDue,
-    remainingCentralContributionPayable: availableContributionAssignableDue,
-    hasActiveLoan: Boolean(primaryActiveLoan),
-    activeLoanId: primaryActiveLoan?.id,
-    activeLoanApplicationId: primaryActiveLoan
-      ? primaryActiveLoan.applicationId || primaryActiveLoan.id
+    currentMonthSavingTarget,
+    currentMonthSavingPaidOrPending,
+    currentMonthSavingOpenAssigned,
+    currentMonthSavingRemainingDue,
+    unpaidSavingMonths,
+    totalSavingDueBeforeP2p,
+    openAssignedSavingAmount,
+    availableSavingAssignableDue,
+    remainingCentralSavingPayable: availableSavingAssignableDue,
+    hasActiveQardHasan: Boolean(primaryActiveQardHasan),
+    activeQardHasanId: primaryActiveQardHasan?.id,
+    activeQardHasanApplicationId: primaryActiveQardHasan
+      ? primaryActiveQardHasan.applicationId || primaryActiveQardHasan.id
       : undefined,
-    activeLoanTotalRemainingBalance,
+    activeQardHasanTotalRemainingBalance,
     currentRelevantKistiDueBeforeP2p,
     currentRelevantKistiOpenAssigned,
     availableCurrentRelevantKistiAssignableDue,
@@ -714,7 +714,7 @@ export function validateP2pAssignmentAllocations(
         | 'PAYER_NOT_FOUND'
         | 'EMPTY_ALLOCATIONS'
         | 'INVALID_AMOUNT'
-        | 'PAYER_HAS_NO_ACTIVE_LOAN'
+        | 'PAYER_HAS_NO_ACTIVE_QARD_HASAN'
         | 'INSTALLMENT_NOT_FOUND'
         | 'INSTALLMENT_ALREADY_SETTLED'
         | 'BILLING_MONTH_IN_FUTURE'
@@ -738,20 +738,20 @@ export function validateP2pAssignmentAllocations(
     };
   }
 
-  let remainingContribPool = dues.availableContributionAssignableDue;
+  let remainingSavingPool = dues.availableSavingAssignableDue;
   let remainingKistiPool = dues.availableKistiAssignableDue;
   const monthPool = new Map<string, number>(
-    dues.unpaidContributionMonths.map((m) => [m.billingMonth, m.remainingAssignableAmount])
+    dues.unpaidSavingMonths.map((m) => [m.billingMonth, m.remainingAssignableAmount])
   );
   const monthBeforeP2pMap = new Map<string, number>(
-    dues.unpaidContributionMonths.map((m) => [m.billingMonth, m.remainingDueBeforeP2p])
+    dues.unpaidSavingMonths.map((m) => [m.billingMonth, m.remainingDueBeforeP2p])
   );
   const instPool = new Map<number, P2pInstallmentDueItem>(
     dues.dueInstallments.map((inst) => [inst.installmentNumber, { ...inst }])
   );
 
-  const activeBorrowerLoan = dues.hasActiveLoan
-    ? source.loans.find((l) => l.id === dues.activeLoanId)
+  const activeBorrowerQardHasan = dues.hasActiveQardHasan
+    ? source.qardHasans.find((l) => l.id === dues.activeQardHasanId)
     : undefined;
 
   const resolvedItems: ValidatedP2pAllocationItem[] = [];
@@ -768,19 +768,19 @@ export function validateP2pAssignmentAllocations(
     }
     requestedGrandTotal = round2(requestedGrandTotal + amount);
 
-    if (item.paymentType === 'contribution') {
-      if (remainingContribPool <= 0) {
+    if (item.paymentType === 'saving') {
+      if (remainingSavingPool <= 0) {
         return {
           ok: false,
           code: 'P2P_EXCEEDS_MEMBER_DUE',
           message: `${dues.memberName} (${dues.memberCode}) has 0 remaining Monthly Savings due available to assign.`,
         };
       }
-      if (amount > remainingContribPool) {
+      if (amount > remainingSavingPool) {
         return {
           ok: false,
           code: 'P2P_EXCEEDS_MEMBER_DUE',
-          message: `Contribution assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable contribution due (${remainingContribPool}).`,
+          message: `Contribution assignment (${amount}) exceeds ${dues.memberName}'s remaining assignable contribution due (${remainingSavingPool}).`,
         };
       }
 
@@ -793,7 +793,7 @@ export function validateP2pAssignmentAllocations(
         const candidateMonths =
           explicitMonths.length > 0
             ? explicitMonths
-            : dues.unpaidContributionMonths.map((m) => m.billingMonth);
+            : dues.unpaidSavingMonths.map((m) => m.billingMonth);
 
         const futureMonth = candidateMonths.find((bm) => bm > dues.relevantMonth);
         if (futureMonth) {
@@ -806,7 +806,7 @@ export function validateP2pAssignmentAllocations(
 
         const scopeRemaining = round2(
           Math.min(
-            remainingContribPool,
+            remainingSavingPool,
             candidateMonths.reduce((sum, bm) => sum + Math.max(0, monthPool.get(bm) ?? 0), 0)
           )
         );
@@ -825,14 +825,14 @@ export function validateP2pAssignmentAllocations(
           };
         }
 
-        const contribAllocs = allocateContributionAmountFifo(amount, candidateMonths, monthPool);
-        for (const alloc of contribAllocs) {
+        const savingAllocs = allocateSavingAmountFifo(amount, candidateMonths, monthPool);
+        for (const alloc of savingAllocs) {
           monthPool.set(
             alloc.billingMonth,
             round2(Math.max(0, (monthPool.get(alloc.billingMonth) ?? 0) - alloc.amount))
           );
         }
-        remainingContribPool = round2(remainingContribPool - amount);
+        remainingSavingPool = round2(remainingSavingPool - amount);
 
         const coveredBeforeP2p = round2(
           candidateMonths.reduce(
@@ -840,7 +840,7 @@ export function validateP2pAssignmentAllocations(
             0
           )
         );
-        const coveredMonths = contribAllocs.map((a) => a.billingMonth);
+        const coveredMonths = savingAllocs.map((a) => a.billingMonth);
         const isPartial =
           coveredBeforeP2p > 0 ? amount < coveredBeforeP2p : amount < scopeRemaining;
 
@@ -850,7 +850,7 @@ export function validateP2pAssignmentAllocations(
           isPartial,
           ...(coveredMonths.length === 1 ? { resolvedBillingMonth: coveredMonths[0] } : {}),
           resolvedBillingMonths: coveredMonths,
-          resolvedContributionAllocations: contribAllocs,
+          resolvedSavingAllocations: savingAllocs,
         });
       } else if (item.billingMonth) {
         const bm = item.billingMonth.trim();
@@ -876,12 +876,12 @@ export function validateP2pAssignmentAllocations(
             message: `Amount (${amount}) for ${bm} exceeds ${dues.memberName}'s remaining due for that month (${monthRemaining}).`,
           };
         }
-        const monthItem = dues.unpaidContributionMonths.find((m) => m.billingMonth === bm);
+        const monthItem = dues.unpaidSavingMonths.find((m) => m.billingMonth === bm);
         const isPartial = monthItem
           ? amount < monthItem.remainingDueBeforeP2p
           : amount < monthRemaining;
         monthPool.set(bm, round2(monthRemaining - amount));
-        remainingContribPool = round2(remainingContribPool - amount);
+        remainingSavingPool = round2(remainingSavingPool - amount);
 
         resolvedItems.push({
           ...item,
@@ -889,11 +889,11 @@ export function validateP2pAssignmentAllocations(
           isPartial,
           resolvedBillingMonth: bm,
           resolvedBillingMonths: [bm],
-          resolvedContributionAllocations: [{ billingMonth: bm, amount }],
+          resolvedSavingAllocations: [{ billingMonth: bm, amount }],
         });
       } else {
-        const isPartial = amount < remainingContribPool;
-        remainingContribPool = round2(remainingContribPool - amount);
+        const isPartial = amount < remainingSavingPool;
+        remainingSavingPool = round2(remainingSavingPool - amount);
         resolvedItems.push({
           ...item,
           assignedAmount: amount,
@@ -901,10 +901,10 @@ export function validateP2pAssignmentAllocations(
         });
       }
     } else {
-      if (!activeBorrowerLoan) {
+      if (!activeBorrowerQardHasan) {
         return {
           ok: false,
-          code: 'PAYER_HAS_NO_ACTIVE_LOAN',
+          code: 'PAYER_HAS_NO_ACTIVE_QARD_HASAN',
           message:
             'Selected member does not have an active Qard Hasan loan to pay an installment for.',
         };
@@ -926,10 +926,10 @@ export function validateP2pAssignmentAllocations(
 
         const entries: P2pInstallmentDueItem[] = [];
         for (const instNum of targetNumbers) {
-          const instOnLoan = activeBorrowerLoan.installments.find(
+          const instOnQardHasan = activeBorrowerQardHasan.installments.find(
             (i) => i.installmentNumber === instNum
           );
-          if (!instOnLoan) {
+          if (!instOnQardHasan) {
             return {
               ok: false,
               code: 'INSTALLMENT_NOT_FOUND',
@@ -939,8 +939,8 @@ export function validateP2pAssignmentAllocations(
           const dueEntry = instPool.get(instNum);
           if (!dueEntry) {
             if (
-              instOnLoan.status === 'paid' ||
-              getInstallmentRemainingDueBeforeP2p(instOnLoan) <= 0
+              instOnQardHasan.status === 'paid' ||
+              getInstallmentRemainingDueBeforeP2p(instOnQardHasan) <= 0
             ) {
               return {
                 ok: false,
@@ -951,7 +951,7 @@ export function validateP2pAssignmentAllocations(
             return {
               ok: false,
               code: 'P2P_EXCEEDS_MEMBER_DUE',
-              message: `Installment #${instNum} (due ${instOnLoan.dueDate}) is not due yet for ${dues.relevantMonth}.`,
+              message: `Installment #${instNum} (due ${instOnQardHasan.dueDate}) is not due yet for ${dues.relevantMonth}.`,
             };
           }
           if (dueEntry.remainingAssignableAmount > 0) {
@@ -1016,10 +1016,10 @@ export function validateP2pAssignmentAllocations(
           resolvedDueDate: item.dueDate || instAllocs[0]?.dueDate,
         });
       } else if (item.installmentNumber !== undefined) {
-        const instOnLoan = activeBorrowerLoan.installments.find(
+        const instOnQardHasan = activeBorrowerQardHasan.installments.find(
           (i) => i.installmentNumber === item.installmentNumber
         );
-        if (!instOnLoan) {
+        if (!instOnQardHasan) {
           return {
             ok: false,
             code: 'INSTALLMENT_NOT_FOUND',
@@ -1029,8 +1029,8 @@ export function validateP2pAssignmentAllocations(
         const dueEntry = instPool.get(item.installmentNumber);
         if (!dueEntry) {
           if (
-            instOnLoan.status === 'paid' ||
-            getInstallmentRemainingDueBeforeP2p(instOnLoan) <= 0
+            instOnQardHasan.status === 'paid' ||
+            getInstallmentRemainingDueBeforeP2p(instOnQardHasan) <= 0
           ) {
             return {
               ok: false,
@@ -1041,7 +1041,7 @@ export function validateP2pAssignmentAllocations(
           return {
             ok: false,
             code: 'P2P_EXCEEDS_MEMBER_DUE',
-            message: `Installment #${item.installmentNumber} (due ${instOnLoan.dueDate}) is not due yet for ${dues.relevantMonth}.`,
+            message: `Installment #${item.installmentNumber} (due ${instOnQardHasan.dueDate}) is not due yet for ${dues.relevantMonth}.`,
           };
         }
         if (dueEntry.remainingAssignableAmount <= 0) {

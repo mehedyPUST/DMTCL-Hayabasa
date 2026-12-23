@@ -794,12 +794,12 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
   amanahHeight: number;
   currentBalance: number;
   monthlyCollected: number;
-  activeLoanTotal: number;
+  activeQardHasanTotal: number;
   templateOverrides?: EmailTemplateCollection;
 }): { subject: string; text: string; html: string } {
   const amanahHeightText = formatMoneyText(options.amanahHeight, options.currency);
   const currentBalanceText = formatMoneyText(options.currentBalance, options.currency);
-  const activeLoanTotalText = formatMoneyText(options.activeLoanTotal, options.currency);
+  const activeQardHasanTotalText = formatMoneyText(options.activeQardHasanTotal, options.currency);
   const monthlyCollectedText = formatMoneyText(options.monthlyCollected, options.currency);
 
   const resolved = resolveEmailTemplate('monthlyPdfSummary', options.templateOverrides);
@@ -811,7 +811,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     amanahHeight: amanahHeightText,
     currentBalance: currentBalanceText,
     monthlyCollected: monthlyCollectedText,
-    activeLoanTotal: activeLoanTotalText,
+    activeQardHasanTotal: activeQardHasanTotalText,
   });
 
   const subject = rendered.subject || `[Jiran] Monthly Fund Summary PDF — ${options.monthKey}`;
@@ -826,7 +826,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     `Key Treasury Figures (${options.currency}):`,
     `- Jiran Height (Total Raised): ${amanahHeightText}`,
     `- Current Treasury Balance: ${currentBalanceText}`,
-    `- Active Qard Hasan Principal: ${activeLoanTotalText}`,
+    `- Active Qard Hasan Principal: ${activeQardHasanTotalText}`,
     `- Savings Collected (${options.monthKey}): ${monthlyCollectedText}`,
     ...(rendered.footerNote ? ['', rendered.footerNote] : []),
     '',
@@ -845,7 +845,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
       <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;background:#f8fafc;">
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Jiran Height (Total Raised)</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(amanahHeightText)}</td></tr>
         <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Current Available Balance</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(currentBalanceText)}</td></tr>
-        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeLoanTotalText)}</td></tr>
+        <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#475569;">Active Qard Hasan Total</td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(activeQardHasanTotalText)}</td></tr>
         <tr><td style="padding:8px 12px;font-size:12px;color:#475569;">Month Collected (${escapeHtml(options.monthKey)})</td><td style="padding:8px 12px;font-size:12px;font-weight:700;text-align:right;font-family:'Manrope','Anek Bangla';font-variant-numeric:tabular-nums;">${escapeHtml(monthlyCollectedText)}</td></tr>
       </table>
       ${
@@ -867,7 +867,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
   amanahHeight: number;
   currentBalance: number;
   monthlyCollected: number;
-  activeLoanTotal: number;
+  activeQardHasanTotal: number;
   pdfBuffer: Buffer;
   templateOverrides?: EmailTemplateCollection;
 }): Promise<{
@@ -896,7 +896,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
       amanahHeight: options.amanahHeight,
       currentBalance: options.currentBalance,
       monthlyCollected: options.monthlyCollected,
-      activeLoanTotal: options.activeLoanTotal,
+      activeQardHasanTotal: options.activeQardHasanTotal,
       templateOverrides: options.templateOverrides,
     });
 
@@ -937,7 +937,7 @@ export async function sendMonthlyPdfSummaryEmail(options: {
             amanahHeight: options.amanahHeight,
             currentBalance: options.currentBalance,
             monthlyCollected: options.monthlyCollected,
-            activeLoanTotal: options.activeLoanTotal,
+            activeQardHasanTotal: options.activeQardHasanTotal,
             templateOverrides: options.templateOverrides,
           });
           await persistFailedDispatch(
@@ -1346,7 +1346,7 @@ export function buildEmailTemplatePreview(options: {
         amanahHeight: 485000,
         currentBalance: 390000,
         monthlyCollected: 65000,
-        activeLoanTotal: 95000,
+        activeQardHasanTotal: 95000,
         templateOverrides: options.templateOverrides,
       });
   }

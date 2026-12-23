@@ -13,7 +13,7 @@ import {
   extractGoogleSpreadsheetId,
   filterNotificationsForViewer,
   getDhakaCurrentYearMonth,
-  hydrateContributionForViewer,
+  hydrateSavingForViewer,
   isValidEmailSyntax,
   loadDatabaseState,
   normalizeSafeHttpUrl,
@@ -786,36 +786,36 @@ apiRouter.get(
         }
 
         if (
-          entry.action === 'LOAN_VOTE_CAST' ||
-          entry.action === 'LOAN_VOTE_CHANGED' ||
-          entry.action === 'LOAN_SHURA_SIGNED' ||
-          entry.action === 'LOAN_SHURA_DECLINED' ||
+          entry.action === 'QARD_HASAN_VOTE_CAST' ||
+          entry.action === 'QARD_HASAN_VOTE_CHANGED' ||
+          entry.action === 'QARD_HASAN_SHURA_SIGNED' ||
+          entry.action === 'QARD_HASAN_SHURA_DECLINED' ||
           entry.action === 'INVESTMENT_VOTE_CAST' ||
           entry.action === 'DECISION_POLL_VOTE_CAST'
         ) {
           const isShuraAction =
-            entry.action === 'LOAN_SHURA_SIGNED' || entry.action === 'LOAN_SHURA_DECLINED';
+            entry.action === 'QARD_HASAN_SHURA_SIGNED' || entry.action === 'QARD_HASAN_SHURA_DECLINED';
           return {
             ...entry,
             actorId: isShuraAction ? 'shura-confidential' : 'anon-ballot',
             actorName: isShuraAction ? 'Shura Committee (Confidential)' : 'Anonymized Verified Member',
             actorRole: 'member' as UserRole,
             summary:
-              entry.action === 'LOAN_SHURA_DECLINED'
+              entry.action === 'QARD_HASAN_SHURA_DECLINED'
                 ? `A Shura Committee member declined Qard Hasan application (${entry.resourceId})`
-                : entry.action === 'LOAN_SHURA_SIGNED'
+                : entry.action === 'QARD_HASAN_SHURA_SIGNED'
                   ? `A confidential Shura Committee signature was recorded (${entry.resourceId})`
                   : entry.summary.includes('anonymized')
                     ? entry.summary
                     : `Anonymized ballot recorded (${entry.resourceId})`,
             decryptedPayload: isShuraAction && decryptedPayload
               ? {
-                  loanId: decryptedPayload.loanId,
+                  qardHasanId: decryptedPayload.qardHasanId,
                   applicationId: decryptedPayload.applicationId,
                   round: decryptedPayload.round,
                   approveCount: decryptedPayload.approveCount,
                   requiredSignatures: decryptedPayload.requiredSignatures,
-                  ...(entry.action === 'LOAN_SHURA_DECLINED' ? { reason: decryptedPayload.reason } : {}),
+                  ...(entry.action === 'QARD_HASAN_SHURA_DECLINED' ? { reason: decryptedPayload.reason } : {}),
                 }
               : decryptedPayload,
             hashVerified,
@@ -855,21 +855,21 @@ apiRouter.get(
   requireGovernanceAccess,
   async (req: AuthenticatedRequest, res) => {
     try {
-      const rawType = String(req.query?.type || 'contributions').trim().toLowerCase();
-      if (!['contributions', 'loans', 'members', 'audit'].includes(rawType)) {
+      const rawType = String(req.query?.type || 'savings').trim().toLowerCase();
+      if (!['savings', 'qardHasans', 'members', 'audit'].includes(rawType)) {
         res.status(400).json({
           error: 'Invalid export type. Allowed types: contributions, loans, members, audit.',
         });
         return;
       }
-      const type = rawType as 'contributions' | 'loans' | 'members' | 'audit';
+      const type = rawType as 'savings' | 'qardHasans' | 'members' | 'audit';
       const state = await loadDatabaseState();
       const viewer = req.authUser!;
 
       let csv = '';
       let filename = `amanah-${type}-${new Date().toISOString().slice(0, 10)}.csv`;
 
-      if (type === 'contributions') {
+      if (type === 'savings') {
         const rows = [
           [
             'ID',
@@ -886,8 +886,8 @@ apiRouter.get(
             'Reviewed By',
             'Entry Hash',
           ],
-          ...state.contributions.map((c) => {
-            const hydrated = hydrateContributionForViewer(c, viewer, state);
+          ...state.savings.map((c) => {
+            const hydrated = hydrateSavingForViewer(c, viewer, state);
             return [
               c.id,
               c.memberCode,
@@ -906,7 +906,7 @@ apiRouter.get(
           }),
         ];
         csv = rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
-      } else if (type === 'loans') {
+      } else if (type === 'qardHasans') {
         const rows = [
           [
             'Loan ID',
@@ -924,7 +924,7 @@ apiRouter.get(
             'Requested At',
             'Disbursed At',
           ],
-          ...state.loans.map((l) => [
+          ...state.qardHasans.map((l) => [
             l.id,
             l.borrowerCode,
             l.borrowerName,
@@ -961,8 +961,8 @@ apiRouter.get(
             m.email,
             normalizeUserRoles(m.role, m.roles).join(' + '),
             m.status,
-            m.totalContributed,
-            m.activeLoanBalance,
+            m.totalSaved,
+            m.activeQardHasanBalance,
             m.joinedAt,
           ]),
         ];
@@ -979,13 +979,13 @@ apiRouter.get(
           'MEMBER_REACTIVATED',
           'MEMBER_REMOVED_BY_ADMIN',
           'MEMBER_RBAC_UPDATED',
-          'CONTRIBUTION_APPROVED',
-          'CONTRIBUTION_REJECTED',
-          'LOAN_ADMIN_APPROVED',
-          'LOAN_ADMIN_REJECTED',
-          'LOAN_DISBURSED',
-          'LOAN_RESCHEDULE_APPROVED',
-          'LOAN_RESCHEDULE_REJECTED',
+          'SAVING_APPROVED',
+          'SAVING_REJECTED',
+          'QARD_HASAN_ADMIN_APPROVED',
+          'QARD_HASAN_ADMIN_REJECTED',
+          'QARD_HASAN_DISBURSED',
+          'QARD_HASAN_RESCHEDULE_APPROVED',
+          'QARD_HASAN_RESCHEDULE_REJECTED',
           'REPAYMENT_VERIFIED',
           'REPAYMENT_REJECTED',
           'HALAL_PROJECT_PROPOSED',
@@ -1019,7 +1019,7 @@ apiRouter.get(
           ],
           ...targetLogs.map((a) => {
             const isVote =
-              a.action === 'LOAN_VOTE_CAST' ||
+              a.action === 'QARD_HASAN_VOTE_CAST' ||
               a.action === 'INVESTMENT_VOTE_CAST' ||
               a.action === 'DECISION_POLL_VOTE_CAST';
             return [

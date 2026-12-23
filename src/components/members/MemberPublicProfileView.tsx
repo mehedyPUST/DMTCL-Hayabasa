@@ -131,8 +131,8 @@ export function MemberPublicProfileView({
     };
     return subscribeRealtimeEvents({
       'members:updated': handleSync,
-      'contribution:reviewed': handleSync,
-      'loan:reviewed': handleSync,
+      'saving:reviewed': handleSync,
+      'qardHasan:reviewed': handleSync,
       'repayment:verified': handleSync,
       'investment:distributed': handleSync,
     });
@@ -357,9 +357,9 @@ export function MemberPublicProfileView({
         {/* Top Highlight Metrics Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiApprovedContributions')}</div>
+            <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">{t('kpiApprovedSavings')}</div>
             <div className="mt-1 text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatMoney(fundSummary.totalContributed, ccy)}
+              {formatMoney(fundSummary.totalSaved, ccy)}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {t('kpiPoolSharePct', { pct: fundSummary.fundSharePct })}
@@ -378,7 +378,7 @@ export function MemberPublicProfileView({
               )}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-              {t('monthsContributed', { count: fundSummary.approvedMonthsCount })}
+              {t('monthsSaved', { count: fundSummary.approvedMonthsCount })}
             </div>
           </div>
         </div>
@@ -442,15 +442,15 @@ export function MemberPublicProfileView({
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                 <div className="p-3 sm:p-4 rounded-xl bg-slate-50/85 dark:bg-slate-950/65 space-y-1">
                   <div className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400">
-                    {t('approvedDeposits', { count: fundSummary.approvedContributionsCount })}
+                    {t('approvedDeposits', { count: fundSummary.approvedSavingsCount })}
                   </div>
                   <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {formatMoney(fundSummary.totalContributed, ccy)}
+                    {formatMoney(fundSummary.totalSaved, ccy)}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {t('monthlyTarget', { amount: formatMoney(fundSummary.monthlyTarget, ccy) })}
-                    {fundSummary.pendingContributionsCount > 0
-                      ? ` · ${t('pendingReview', { count: fundSummary.pendingContributionsCount })}`
+                    {fundSummary.pendingSavingsCount > 0
+                      ? ` · ${t('pendingReview', { count: fundSummary.pendingSavingsCount })}`
                       : ''}
                   </div>
                 </div>
@@ -461,15 +461,15 @@ export function MemberPublicProfileView({
                     <span className="truncate">{t('qardBalanceLabel')}</span>
                   </div>
                   <div className="text-base sm:text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                    {formatMoney(fundSummary.activeLoanBalance, ccy)}{' '}
+                    {formatMoney(fundSummary.activeQardHasanBalance, ccy)}{' '}
                     <span className="text-xs font-normal text-slate-500 dark:text-slate-400 block sm:inline">
                       {t('activeBalance')}
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {t('loanSummaryLine', {
-                      taken: fundSummary.totalLoansTakenCount,
-                      repaid: fundSummary.loansRepaidCount,
+                    {t('qardHasanSummaryLine', {
+                      taken: fundSummary.totalQardHasansTakenCount,
+                      repaid: fundSummary.qardHasansRepaidCount,
                       amount: formatMoney(fundSummary.totalRepaid, ccy),
                     })}
                   </div>
@@ -505,7 +505,7 @@ export function MemberPublicProfileView({
                   </span>
                 </div>
 
-                {fundSummary.recentContributions.length === 0 ? (
+                {fundSummary.recentSavings.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-white/40 dark:bg-slate-950/25 p-4 text-center text-xs text-slate-500 dark:text-slate-400">
                     {t('noApprovedDeposits')}
                   </div>
@@ -513,7 +513,7 @@ export function MemberPublicProfileView({
                   <>
                     {/* Mobile Compact Rows (< lg) */}
                     <div className="lg:hidden -mx-4 sm:-mx-6 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-                      {fundSummary.recentContributions.map((item) => (
+                      {fundSummary.recentSavings.map((item) => (
                         <div
                           key={item.id}
                           className="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 text-xs"
@@ -547,7 +547,7 @@ export function MemberPublicProfileView({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {fundSummary.recentContributions.map((item) => (
+                          {fundSummary.recentSavings.map((item) => (
                             <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                               <td className="py-2 px-3 font-mono font-semibold text-slate-900 dark:text-white">
                                 {item.billingMonth}

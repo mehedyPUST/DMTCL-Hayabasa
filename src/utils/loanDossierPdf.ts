@@ -1,9 +1,9 @@
 import { jsPDF } from 'jspdf';
 import type {
   InstallmentItem,
-  LoanRequest,
+  QardHasanRequest,
   ShuraCommitteeReviewEntry,
-  SignedLoanApplicationDocument,
+  SignedQardHasanApplicationDocument,
 } from '../types/cooperative.ts';
 import { generateAgreementQrDataUrl } from './agreementQr.ts';
 import { buildSemanticDownloadFileName } from './fileNames.ts';
@@ -19,15 +19,15 @@ export interface ShuraSeatMatrixRow {
 }
 
 export function isShuraMatrixConfidential(
-  docData: SignedLoanApplicationDocument,
-  loan?: LoanRequest | null
+  docData: SignedQardHasanApplicationDocument,
+  qardHasan?: QardHasanRequest | null
 ): boolean {
-  const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
-  const effectiveStatus = loan?.status || docData.status;
+  const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
+  const effectiveStatus = qardHasan?.status || docData.status;
   const allReviews =
     docData.shuraReviews && docData.shuraReviews.length > 0
       ? docData.shuraReviews
-      : loan?.shuraReviews || [];
+      : qardHasan?.shuraReviews || [];
   const roundReviews = allReviews.filter((r) => (r.round || 1) === round);
   const hasConfidentialEntries = roundReviews.some(
     (r) => r.memberCode === 'CONFIDENTIAL' || r.memberId.startsWith('anon-shura-')
@@ -35,7 +35,7 @@ export function isShuraMatrixConfidential(
   const hasDecline =
     effectiveStatus === 'shura_declined' ||
     Boolean(docData.shuraDeclineSummary) ||
-    Boolean(loan?.shuraDeclineSummary) ||
+    Boolean(qardHasan?.shuraDeclineSummary) ||
     roundReviews.some((r) => r.decision === 'decline');
   const isFinalApproved =
     !hasDecline &&
@@ -52,23 +52,23 @@ export function isShuraMatrixConfidential(
 }
 
 export function buildOfficialShuraSeatRows(
-  docData: SignedLoanApplicationDocument,
-  loan?: LoanRequest | null
+  docData: SignedQardHasanApplicationDocument,
+  qardHasan?: QardHasanRequest | null
 ): ShuraSeatMatrixRow[] {
-  const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
+  const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
   const requiredSeats = Math.max(5, docData.shuraRequiredSignatures || 5);
-  const effectiveStatus = loan?.status || docData.status;
+  const effectiveStatus = qardHasan?.status || docData.status;
   const allReviews =
     docData.shuraReviews && docData.shuraReviews.length > 0
       ? docData.shuraReviews
-      : loan?.shuraReviews || [];
+      : qardHasan?.shuraReviews || [];
   const roundReviews = allReviews.filter((r) => (r.round || 1) === round);
   const hasDecline =
     effectiveStatus === 'shura_declined' ||
     Boolean(docData.shuraDeclineSummary) ||
-    Boolean(loan?.shuraDeclineSummary) ||
+    Boolean(qardHasan?.shuraDeclineSummary) ||
     roundReviews.some((r) => r.decision === 'decline');
-  const isFinalApproved = !isShuraMatrixConfidential(docData, loan);
+  const isFinalApproved = !isShuraMatrixConfidential(docData, qardHasan);
 
   // Confidential ballot mode: never pair real Shura member names/codes with pending or declined seats.
   if (!isFinalApproved) {
@@ -109,7 +109,7 @@ export function buildOfficialShuraSeatRows(
   const assigned =
     docData.shuraAssignedMembers && docData.shuraAssignedMembers.length > 0
       ? docData.shuraAssignedMembers
-      : loan?.shuraAssignedMembers || [];
+      : qardHasan?.shuraAssignedMembers || [];
 
   const reviewByMemberId = new Map<string, ShuraCommitteeReviewEntry>();
   for (const rev of roundReviews) {
@@ -331,8 +331,8 @@ function drawFittedImage(
   doc.addImage(img.dataUrl, img.format, dx, dy, drawW, drawH, undefined, 'FAST');
 }
 
-function formatOfficialLoanStatusLabel(
-  status: LoanRequest['status'],
+function formatOfficialQardHasanStatusLabel(
+  status: QardHasanRequest['status'],
   approveCount: number,
   requiredSigs: number
 ): string {
@@ -358,26 +358,26 @@ function formatOfficialLoanStatusLabel(
   }
 }
 
-export function buildLoanSignedDossierJsonBlob(
-  docData: SignedLoanApplicationDocument
+export function buildQardHasanSignedDossierJsonBlob(
+  docData: SignedQardHasanApplicationDocument
 ): Blob {
   return new Blob([JSON.stringify(docData, null, 2)], {
     type: 'application/json;charset=utf-8',
   });
 }
 
-export function downloadLoanSignedJson(
-  loan: LoanRequest,
-  docData: SignedLoanApplicationDocument
+export function downloadQardHasanSignedJson(
+  qardHasan: QardHasanRequest,
+  docData: SignedQardHasanApplicationDocument
 ): void {
   if (typeof window === 'undefined') return;
-  const blob = buildLoanSignedDossierJsonBlob(docData);
+  const blob = buildQardHasanSignedDossierJsonBlob(docData);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = buildSemanticDownloadFileName({
     category: 'qard-hasan-dossier',
-    scope: docData.applicationId || loan.id,
+    scope: docData.applicationId || qardHasan.id,
     ext: 'json',
   });
   document.body.appendChild(a);
@@ -394,12 +394,12 @@ interface PdfCellSpec {
   valueColor?: [number, number, number];
 }
 
-export async function buildLoanSignedDossierPdf(params: {
-  loan?: LoanRequest | null;
-  docData: SignedLoanApplicationDocument;
+export async function buildQardHasanSignedDossierPdf(params: {
+  qardHasan?: QardHasanRequest | null;
+  docData: SignedQardHasanApplicationDocument;
   fundName?: string;
 }): Promise<{ pdf: jsPDF; filename: string; totalPages: number }> {
-  const { loan, docData } = params;
+  const { qardHasan, docData } = params;
   const fundName = docData.fundName || params.fundName || 'Jiran Housing Fund';
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   const ccy = docData.request.currency || 'BDT';
@@ -419,7 +419,7 @@ export async function buildLoanSignedDossierPdf(params: {
       400
     ),
     generateAgreementQrDataUrl(
-      `AMANAH-QARD-HASAN|APP:${docData.applicationId}|LOAN:${docData.loanId}|SHA256:${docData.documentSha256}`,
+      `AMANAH-QARD-HASAN|APP:${docData.applicationId}|QARD_HASAN:${docData.qardHasanId}|SHA256:${docData.documentSha256}`,
       200
     ).catch(() => null),
   ]);
@@ -507,7 +507,7 @@ export async function buildLoanSignedDossierPdf(params: {
   pdf.setFillColor(5, 150, 105);
   pdf.rect(0, 0, pageWidth, 2.5, 'F');
 
-  const round = docData.shuraReviewRound || loan?.shuraReviewRound || 1;
+  const round = docData.shuraReviewRound || qardHasan?.shuraReviewRound || 1;
   const requiredSigs = Math.max(5, docData.shuraRequiredSignatures || 5);
   const approveCount = new Set(
     (docData.shuraReviews || [])
@@ -574,7 +574,7 @@ export async function buildLoanSignedDossierPdf(params: {
   pdf.setLineWidth(0.3);
   pdf.roundedRect(refBoxX, headerTopY - 0.5, refBoxW, refBoxH, 1.5, 1.5, 'FD');
 
-  const statusText = formatOfficialLoanStatusLabel(docData.status, approveCount, requiredSigs);
+  const statusText = formatOfficialQardHasanStatusLabel(docData.status, approveCount, requiredSigs);
   const statusColor: [number, number, number] = isDeclined
     ? [185, 28, 28]
     : isShuraCleared
@@ -582,8 +582,8 @@ export async function buildLoanSignedDossierPdf(params: {
       : [180, 83, 9];
 
   const refRows: Array<{ k: string; v: string; c?: [number, number, number] }> = [
-    { k: 'App Ref:', v: docData.applicationId || docData.loanId },
-    { k: 'Loan ID:', v: docData.loanId },
+    { k: 'App Ref:', v: docData.applicationId || docData.qardHasanId },
+    { k: 'Loan ID:', v: docData.qardHasanId },
     { k: 'Status:', v: statusText, c: statusColor },
     { k: 'Applied:', v: formatDateOnly(docData.request.requestedAt) },
   ];
@@ -756,7 +756,7 @@ export async function buildLoanSignedDossierPdf(params: {
     },
     {
       label: 'Approved Borrowing Limit',
-      value: formatMoney(docData.eligibilitySnapshot.effectiveMaxLoanAmount, ccy),
+      value: formatMoney(docData.eligibilitySnapshot.effectiveMaxQardHasanAmount, ccy),
       mono: true,
       weight: 1,
     },
@@ -840,15 +840,15 @@ export async function buildLoanSignedDossierPdf(params: {
   // =========================================================================
   // SECTION 04: SHURA COMMITTEE VERIFICATION
   // =========================================================================
-  const isConfidentialBallot = isShuraMatrixConfidential(docData, loan);
+  const isConfidentialBallot = isShuraMatrixConfidential(docData, qardHasan);
   const allDocReviews =
     docData.shuraReviews && docData.shuraReviews.length > 0
       ? docData.shuraReviews
-      : loan?.shuraReviews || [];
+      : qardHasan?.shuraReviews || [];
   const roundDocReviews = allDocReviews.filter((r) => (r.round || 1) === round);
   const declineReason =
     docData.shuraDeclineSummary?.reason ||
-    loan?.shuraDeclineSummary?.reason ||
+    qardHasan?.shuraDeclineSummary?.reason ||
     roundDocReviews.find((r) => r.decision === 'decline' && r.reason)?.reason;
   const totalVotesCast = Math.min(
     requiredSigs,
@@ -961,7 +961,7 @@ export async function buildLoanSignedDossierPdf(params: {
       `SHURA COMMITTEE 5-OF-5 SIGNATURES MATRIX (ROUND ${round} · ${approveCount}/${requiredSigs} SIGNED)`
     );
 
-    const seatRows = buildOfficialShuraSeatRows(docData, loan);
+    const seatRows = buildOfficialShuraSeatRows(docData, qardHasan);
     const shuraCols = [12, 46, 30, 58, 38]; // sum = 184mm
     const drawShuraTableHeader = () => {
       ensureSpace(14);
@@ -1112,8 +1112,8 @@ export async function buildLoanSignedDossierPdf(params: {
     if (docData.accountsDecision) {
       const dec = docData.accountsDecision;
       const splitStr = [
-        dec.fundingBreakdown.fromMonthlyContributions > 0
-          ? `Savings: ${formatMoney(dec.fundingBreakdown.fromMonthlyContributions, ccy)}`
+        dec.fundingBreakdown.fromMonthlySavings > 0
+          ? `Savings: ${formatMoney(dec.fundingBreakdown.fromMonthlySavings, ccy)}`
           : null,
         dec.fundingBreakdown.fromInstallmentRefunds > 0
           ? `Refunds: ${formatMoney(dec.fundingBreakdown.fromInstallmentRefunds, ccy)}`
@@ -1183,8 +1183,8 @@ export async function buildLoanSignedDossierPdf(params: {
   const installmentsList: Array<
     Pick<InstallmentItem, 'installmentNumber' | 'dueDate' | 'amount' | 'paidAmount' | 'status'>
   > =
-    loan?.installments && loan.installments.length > 0
-      ? loan.installments
+    qardHasan?.installments && qardHasan.installments.length > 0
+      ? qardHasan.installments
       : docData.installments || [];
 
   if (installmentsList.length > 0) {
@@ -1323,7 +1323,7 @@ export async function buildLoanSignedDossierPdf(params: {
     pdf.setFontSize(6.8);
     pdf.setTextColor(100, 116, 139);
     pdf.text(
-      `${fundName} · Official Qard Hasan Application (${docData.applicationId || docData.loanId}) · A4`,
+      `${fundName} · Official Qard Hasan Application (${docData.applicationId || docData.qardHasanId}) · A4`,
       margin,
       pageHeight - 8
     );
@@ -1334,18 +1334,18 @@ export async function buildLoanSignedDossierPdf(params: {
 
   const filename = buildSemanticDownloadFileName({
     category: 'qard-hasan-official-application',
-    scope: docData.applicationId || loan?.id || docData.loanId,
+    scope: docData.applicationId || qardHasan?.id || docData.qardHasanId,
     ext: 'pdf',
   });
 
   return { pdf, filename, totalPages };
 }
 
-export async function downloadLoanSignedDossierPdf(params: {
-  loan?: LoanRequest | null;
-  docData: SignedLoanApplicationDocument;
+export async function downloadQardHasanSignedDossierPdf(params: {
+  qardHasan?: QardHasanRequest | null;
+  docData: SignedQardHasanApplicationDocument;
   fundName?: string;
 }): Promise<void> {
-  const { pdf, filename } = await buildLoanSignedDossierPdf(params);
+  const { pdf, filename } = await buildQardHasanSignedDossierPdf(params);
   pdf.save(filename);
 }

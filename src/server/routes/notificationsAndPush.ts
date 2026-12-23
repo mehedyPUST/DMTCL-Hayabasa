@@ -13,7 +13,7 @@ import {
   removeFcmDeviceTokenInState,
   requireAuth,
   requireGovernanceAccess,
-  resolveMonthlyContributionTarget,
+  resolveMonthlySavingTarget,
   sanitizeFcmPlatform,
   sendTestPushToUser,
   updateDatabaseState,
@@ -100,19 +100,19 @@ apiRouter.post(
 
         // Monthly contribution reminders for active members without approved/pending contribution this month
         activeMembers.forEach((member) => {
-          const alreadyPaidOrPending = draft.contributions.some(
+          const alreadyPaidOrPending = draft.savings.some(
             (c) =>
               c.userId === member.id &&
               c.billingMonth === billingMonth &&
               c.status !== 'rejected'
           );
           if (!alreadyPaidOrPending) {
-            const targetAmountForMonth = resolveMonthlyContributionTarget(
+            const targetAmountForMonth = resolveMonthlySavingTarget(
               draft.fundConfig,
               billingMonth
             );
             queueEmailNotification(draft, {
-              type: 'monthly_contribution_reminder',
+              type: 'monthly_saving_reminder',
               recipientEmail: member.email,
               recipientName: member.name,
               recipientUserId: member.id,
@@ -125,20 +125,20 @@ apiRouter.post(
         });
 
         // Loan repayment reminders for active borrowers with next scheduled installment
-        draft.loans
+        draft.qardHasans
           .filter((l) => l.status === 'active')
-          .forEach((loan) => {
-            const nextScheduled = loan.installments.find((i) => i.status === 'scheduled');
-            const borrower = draft.users.find((u) => u.id === loan.borrowerId);
+          .forEach((qardHasan) => {
+            const nextScheduled = qardHasan.installments.find((i) => i.status === 'scheduled');
+            const borrower = draft.users.find((u) => u.id === qardHasan.borrowerId);
             if (nextScheduled && borrower) {
               queueEmailNotification(draft, {
-                type: 'loan_repayment_notice',
+                type: 'qard_hasan_repayment_notice',
                 recipientEmail: borrower.email,
                 recipientName: borrower.name,
                 recipientUserId: borrower.id,
-                subject: `Upcoming Loan Repayment Reminder: ${loan.applicationId || loan.id} Installment #${nextScheduled.installmentNumber}`,
-                body: `Assalamu Alaikum ${borrower.name}, installment #${nextScheduled.installmentNumber} (${nextScheduled.amount} ${draft.fundConfig.currency}) for Qard Hasan loan ${loan.applicationId || loan.id} is scheduled for ${nextScheduled.dueDate}. Verified repayments restore the central fund balance.`,
-                relatedId: `${loan.id}#${nextScheduled.installmentNumber}`,
+                subject: `Upcoming Loan Repayment Reminder: ${qardHasan.applicationId || qardHasan.id} Installment #${nextScheduled.installmentNumber}`,
+                body: `Assalamu Alaikum ${borrower.name}, installment #${nextScheduled.installmentNumber} (${nextScheduled.amount} ${draft.fundConfig.currency}) for Qard Hasan loan ${qardHasan.applicationId || qardHasan.id} is scheduled for ${nextScheduled.dueDate}. Verified repayments restore the central fund balance.`,
+                relatedId: `${qardHasan.id}#${nextScheduled.installmentNumber}`,
               });
               createdCount += 1;
             }
@@ -156,7 +156,7 @@ apiRouter.post(
         return draft;
       });
 
-      broadcastRealtimeEvent('notification:created', { type: 'monthly_contribution_reminder' });
+      broadcastRealtimeEvent('notification:created', { type: 'monthly_saving_reminder' });
       broadcastRealtimeEvent('audit:updated', {
         action: 'REMINDER_BATCH_GENERATED',
         resourceType: 'notification',

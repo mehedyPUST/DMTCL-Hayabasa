@@ -817,7 +817,7 @@ apiRouter.get('/uploads/:filename', (req, res) => {
 
     if (fs.existsSync(filePath)) {
       const isSensitiveDoc =
-        /^(member-nid-|member-kyc-|member-signature-|member-signed-agreement-|nominee-identity-|nominee-kyc-|contribution-receipt-|loan-repayment-slip-)/i.test(
+        /^(member-nid-|member-kyc-|member-signature-|member-signed-agreement-|nominee-identity-|nominee-kyc-|saving-receipt-|qard-hasan-repayment-slip-)/i.test(
           safeName
         );
       res.setHeader('Content-Type', expectedContentType);
@@ -851,8 +851,8 @@ const ALLOWED_UPLOAD_CATEGORIES = new Set<UploadDocumentCategory>([
   'nominee-kyc-photo',
   'nominee-identity-front',
   'nominee-identity-back',
-  'contribution-receipt',
-  'loan-repayment-slip',
+  'saving-receipt',
+  'qard-hasan-repayment-slip',
   'meeting-agenda',
   'document',
 ]);

@@ -111,28 +111,28 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   signup_pending_admin: 'Signup Approval Request',
   signup_activation_issued: 'Activation Codes Issued',
   signup_approved: 'Account Approved',
-  contribution_placed_manager: 'Savings Placed',
-  contribution_accepted: 'Savings Accepted',
-  contribution_rejected: 'Savings Correction Needed',
-  loan_vote_requested: 'Qard Hasan Vote Open',
-  loan_shura_review_requested: 'Shura Verification Needed',
-  loan_shura_declined: 'Shura Committee Returned Application',
-  loan_shura_all_signed: 'All 5 Shura Signatures Verified',
-  loan_accounts_handover: 'Forwarded to Accounts Committee',
-  loan_accounts_decision_needed: 'Accounts Committee Decision Needed',
-  loan_deferred_next_month: 'Qard Hasan Deferred to Next Month',
-  loan_disbursed_active: 'Qard Hasan Disbursed & Active',
-  loan_approved_confirmation: 'Qard Hasan Approved',
-  loan_rejected_notice: 'Qard Hasan Declined',
-  loan_repayment_notice: 'Qard Hasan Installment Notice',
-  loan_repayment_rejected: 'Installment Correction Needed',
+  saving_placed_manager: 'Savings Placed',
+  saving_accepted: 'Savings Accepted',
+  saving_rejected: 'Savings Correction Needed',
+  qard_hasan_vote_requested: 'Qard Hasan Vote Open',
+  qard_hasan_shura_review_requested: 'Shura Verification Needed',
+  qard_hasan_shura_declined: 'Shura Committee Returned Application',
+  qard_hasan_shura_all_signed: 'All 5 Shura Signatures Verified',
+  qard_hasan_accounts_handover: 'Forwarded to Accounts Committee',
+  qard_hasan_accounts_decision_needed: 'Accounts Committee Decision Needed',
+  qard_hasan_deferred_next_month: 'Qard Hasan Deferred to Next Month',
+  qard_hasan_disbursed_active: 'Qard Hasan Disbursed & Active',
+  qard_hasan_approved_confirmation: 'Qard Hasan Approved',
+  qard_hasan_rejected_notice: 'Qard Hasan Declined',
+  qard_hasan_repayment_notice: 'Qard Hasan Installment Notice',
+  qard_hasan_repayment_rejected: 'Installment Correction Needed',
   p2p_payment_assigned: 'Accounts Committee P2P Payment Directive',
   p2p_assignment_reassignment_needed: 'P2P Reassignment Required',
   p2p_assignment_payment_details: 'P2P Payment Details Submitted',
   p2p_transfer_ack_requested: 'P2P Receipt Confirmation Requested',
   p2p_transfer_acknowledged: 'P2P Transfer Confirmed',
   p2p_transfer_disputed: 'P2P Transfer Disputed',
-  monthly_contribution_reminder: 'Monthly Savings Reminder',
+  monthly_saving_reminder: 'Monthly Savings Reminder',
   monthly_payment_order_issued: 'Monthly Payment Order Issued',
   profit_distribution_notice: 'Halal Profit Distribution',
   meeting_scheduled: 'Cooperative Meeting Notice',
@@ -143,37 +143,37 @@ const TYPE_LABELS: Record<NotificationType, string> = {
   cooperative_notice: 'Cooperative Notice',
 };
 
-type CategoryFilter = 'all' | 'contributions' | 'loans' | 'meetings' | 'voting' | 'community_profile';
+type CategoryFilter = 'all' | 'savings' | 'qardHasans' | 'meetings' | 'voting' | 'community_profile';
 type StatusFilter = 'all' | 'unread' | 'queued' | 'sent';
 
 function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter, 'all'> {
   if (
-    type === 'contribution_placed_manager' ||
-    type === 'contribution_accepted' ||
-    type === 'contribution_rejected' ||
-    type === 'monthly_contribution_reminder' ||
+    type === 'saving_placed_manager' ||
+    type === 'saving_accepted' ||
+    type === 'saving_rejected' ||
+    type === 'monthly_saving_reminder' ||
     type === 'monthly_payment_order_issued'
   ) {
-    return 'contributions';
+    return 'savings';
   }
-  if (type === 'loan_vote_requested' || type === 'decision_vote_requested') {
+  if (type === 'qard_hasan_vote_requested' || type === 'decision_vote_requested') {
     return 'voting';
   }
   if (type === 'meeting_scheduled') {
     return 'meetings';
   }
   if (
-    type === 'loan_shura_review_requested' ||
-    type === 'loan_shura_declined' ||
-    type === 'loan_shura_all_signed' ||
-    type === 'loan_accounts_handover' ||
-    type === 'loan_accounts_decision_needed' ||
-    type === 'loan_deferred_next_month' ||
-    type === 'loan_disbursed_active' ||
-    type === 'loan_approved_confirmation' ||
-    type === 'loan_rejected_notice' ||
-    type === 'loan_repayment_notice' ||
-    type === 'loan_repayment_rejected' ||
+    type === 'qard_hasan_shura_review_requested' ||
+    type === 'qard_hasan_shura_declined' ||
+    type === 'qard_hasan_shura_all_signed' ||
+    type === 'qard_hasan_accounts_handover' ||
+    type === 'qard_hasan_accounts_decision_needed' ||
+    type === 'qard_hasan_deferred_next_month' ||
+    type === 'qard_hasan_disbursed_active' ||
+    type === 'qard_hasan_approved_confirmation' ||
+    type === 'qard_hasan_rejected_notice' ||
+    type === 'qard_hasan_repayment_notice' ||
+    type === 'qard_hasan_repayment_rejected' ||
     type === 'p2p_payment_assigned' ||
     type === 'p2p_assignment_reassignment_needed' ||
     type === 'p2p_assignment_payment_details' ||
@@ -181,7 +181,7 @@ function getNotificationCategory(type: NotificationType): Exclude<CategoryFilter
     type === 'p2p_transfer_acknowledged' ||
     type === 'p2p_transfer_disputed'
   ) {
-    return 'loans';
+    return 'qardHasans';
   }
   return 'community_profile';
 }
@@ -205,14 +205,14 @@ function getCategoryVisual(type: NotificationType, isUnread: boolean, isPriority
   }
   const cat = getNotificationCategory(type);
   switch (cat) {
-    case 'contributions':
+    case 'savings':
       return {
         Icon: Wallet,
         tileClass:
           'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-900/60',
         labelClass: 'text-emerald-700 dark:text-emerald-400',
       };
-    case 'loans':
+    case 'qardHasans':
       return {
         Icon: HandCoins,
         tileClass:
@@ -964,8 +964,8 @@ export function NotificationsView({
       availableSessionRoles: availableRoles,
     });
     const actionCanDeskQard = canAccessCommitteeDeskTab('qard-hasan', actionRoleAccess);
-    const actionCanDeskContributions = canAccessCommitteeDeskTab(
-      'contributions',
+    const actionCanDeskSavings = canAccessCommitteeDeskTab(
+      'savings',
       actionRoleAccess
     );
     const actionCanAccessMemberQard = canAccessDashboardSection(
@@ -1001,7 +1001,7 @@ export function NotificationsView({
       }
       if (
         actionCanDeskQard &&
-        group.type === 'loan_vote_requested' &&
+        group.type === 'qard_hasan_vote_requested' &&
         (subjLower.includes('initiate vote') || subjLower.includes('ready to initiate')) &&
         onOpenManagerDeskTab
       ) {
@@ -1024,8 +1024,8 @@ export function NotificationsView({
         );
       }
       if (
-        actionCanDeskContributions &&
-        group.type === 'contribution_placed_manager' &&
+        actionCanDeskSavings &&
+        group.type === 'saving_placed_manager' &&
         onOpenManagerDeskTab
       ) {
         return (
@@ -1036,7 +1036,7 @@ export function NotificationsView({
                 void handleMarkGroupRead(group.viewerUnreadIds);
               }
               void runWithNotificationRole(targetRoleForAction, () =>
-                onOpenManagerDeskTab('contributions')
+                onOpenManagerDeskTab('savings')
               );
             }}
             className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
@@ -1047,7 +1047,7 @@ export function NotificationsView({
         );
       }
       if (
-        (group.type === 'loan_vote_requested' || group.type === 'decision_vote_requested') &&
+        (group.type === 'qard_hasan_vote_requested' || group.type === 'decision_vote_requested') &&
         actionCanAccessVoting &&
         onNavigate
       ) {
@@ -1091,15 +1091,15 @@ export function NotificationsView({
         );
       }
       if (
-        (group.type === 'loan_shura_review_requested' ||
-          group.type === 'loan_shura_declined' ||
-          group.type === 'loan_shura_all_signed' ||
-          group.type === 'loan_accounts_handover' ||
-          group.type === 'loan_disbursed_active' ||
-          group.type === 'loan_approved_confirmation' ||
-          group.type === 'loan_rejected_notice' ||
-          group.type === 'loan_repayment_notice' ||
-          group.type === 'loan_repayment_rejected' ||
+        (group.type === 'qard_hasan_shura_review_requested' ||
+          group.type === 'qard_hasan_shura_declined' ||
+          group.type === 'qard_hasan_shura_all_signed' ||
+          group.type === 'qard_hasan_accounts_handover' ||
+          group.type === 'qard_hasan_disbursed_active' ||
+          group.type === 'qard_hasan_approved_confirmation' ||
+          group.type === 'qard_hasan_rejected_notice' ||
+          group.type === 'qard_hasan_repayment_notice' ||
+          group.type === 'qard_hasan_repayment_rejected' ||
           group.type === 'p2p_assignment_payment_details') &&
         actionCanAccessMemberQard &&
         onNavigate
@@ -2265,8 +2265,8 @@ export function NotificationsView({
             {(
               [
                 { id: 'all', label: t('topicAll') },
-                { id: 'contributions', label: t('topicContributions') },
-                { id: 'loans', label: t('topicLoans') },
+                { id: 'savings', label: t('topicSavings') },
+                { id: 'qardHasans', label: t('topicQardHasans') },
                 { id: 'voting', label: t('topicVoting') },
                 { id: 'meetings', label: t('topicMeetings') },
                 { id: 'community_profile', label: t('topicCommunityProfile') },

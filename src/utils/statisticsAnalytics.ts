@@ -2,15 +2,15 @@ import type {
   DashboardOverview,
   FundConfig,
   LeaderboardEntry,
-  LoanRequest,
-  LoanUrgencyLevel,
+  QardHasanRequest,
+  QardHasanUrgencyLevel,
   MonthClearanceEntry,
   MonthlyCashflowPoint,
   PublicUser,
 } from '../types/cooperative.ts';
-import { resolveMonthlyContributionTarget } from './contributionSchedule.ts';
+import { resolveMonthlySavingTarget } from './contributionSchedule.ts';
 import { formatBillingMonth, getDhakaCurrentYearMonth, round2 } from './format.ts';
-import { isLoanOnOrAfterProjectStart, resolveProjectStartDate } from './projectDates.ts';
+import { isQardHasanOnOrAfterProjectStart, resolveProjectStartDate } from './projectDates.ts';
 
 export type SafeRatioResult = {
   value: number;
@@ -47,20 +47,20 @@ export interface ExecutiveStats {
   availableLiquidity: number;
   centralBalance: number;
   totalPool: number;
-  activeLoansOutstanding: number;
+  activeQardHasansOutstanding: number;
   liquidityUtilizationPct: number;
   thisMonthCombinedCollected: number;
   thisMonthCombinedTarget: number;
   thisMonthCombinedPct: number;
-  thisMonthContribCollected: number;
-  thisMonthContribTarget: number;
-  thisMonthContribPct: number;
+  thisMonthSavingCollected: number;
+  thisMonthSavingTarget: number;
+  thisMonthSavingPct: number;
   thisMonthInstallmentCollected: number;
   thisMonthInstallmentNeed: number;
   thisMonthInstallmentPct: number;
-  totalLoansDisbursed: number;
+  totalQardHasansDisbursed: number;
   totalRepaid: number;
-  loanRecoveryPct: number;
+  qardHasanRecoveryPct: number;
   overdueInstallmentsCount: number;
   clearedMembersCount: number;
   totalClearanceMembersCount: number;
@@ -71,7 +71,7 @@ export interface ExecutiveStats {
   personalStanding: {
     rank: number;
     totalMembers: number;
-    totalContributed: number;
+    totalSaved: number;
     consistencyScore: number;
     currentStreakMonths: number;
     poolSharePct: number;
@@ -91,30 +91,30 @@ export function computeExecutiveStats(
 
   const availableLiquidity = round2(treasury?.availableLiquidity ?? 0);
   const centralBalance = round2(treasury?.centralBalance ?? 0);
-  const totalPool = round2(treasury?.totalContributionsPool ?? 0);
-  const activeLoansOutstanding = round2(treasury?.activeLoansOutstanding ?? 0);
+  const totalPool = round2(treasury?.totalSavingsPool ?? 0);
+  const activeQardHasansOutstanding = round2(treasury?.activeQardHasansOutstanding ?? 0);
 
-  const capitalDeployedBase = Math.max(totalPool, availableLiquidity + activeLoansOutstanding);
-  const liquidityUtilizationPct = safePct(activeLoansOutstanding, capitalDeployedBase);
+  const capitalDeployedBase = Math.max(totalPool, availableLiquidity + activeQardHasansOutstanding);
+  const liquidityUtilizationPct = safePct(activeQardHasansOutstanding, capitalDeployedBase);
 
-  const thisMonthContribCollected = round2(treasury?.thisMonthContributionCollected ?? 0);
-  const thisMonthContribTarget = round2(treasury?.thisMonthContributionTarget ?? 0);
-  const thisMonthContribPct = safePct(thisMonthContribCollected, thisMonthContribTarget);
+  const thisMonthSavingCollected = round2(treasury?.thisMonthSavingCollected ?? 0);
+  const thisMonthSavingTarget = round2(treasury?.thisMonthSavingTarget ?? 0);
+  const thisMonthSavingPct = safePct(thisMonthSavingCollected, thisMonthSavingTarget);
 
   const thisMonthInstallmentCollected = round2(treasury?.thisMonthHasanInstallmentCollected ?? 0);
   const thisMonthInstallmentNeed = round2(treasury?.thisMonthHasanInstallmentNeed ?? 0);
   const thisMonthInstallmentPct = safePct(thisMonthInstallmentCollected, thisMonthInstallmentNeed);
 
   const thisMonthCombinedCollected = round2(
-    thisMonthContribCollected + thisMonthInstallmentCollected
+    thisMonthSavingCollected + thisMonthInstallmentCollected
   );
-  const thisMonthCombinedTarget = round2(thisMonthContribTarget + thisMonthInstallmentNeed);
+  const thisMonthCombinedTarget = round2(thisMonthSavingTarget + thisMonthInstallmentNeed);
   const thisMonthCombinedPct = safePct(thisMonthCombinedCollected, thisMonthCombinedTarget);
 
-  const totalLoansDisbursed = round2(treasury?.totalLoansDisbursed ?? 0);
+  const totalQardHasansDisbursed = round2(treasury?.totalQardHasansDisbursed ?? 0);
   const totalRepaid = round2(treasury?.totalRepaid ?? 0);
-  const loanRecoveryPct =
-    totalLoansDisbursed > 0 ? safePct(totalRepaid, totalLoansDisbursed) : 100;
+  const qardHasanRecoveryPct =
+    totalQardHasansDisbursed > 0 ? safePct(totalRepaid, totalQardHasansDisbursed) : 100;
 
   const overdueInstallmentsCount = treasury?.overdueInstallmentsCount ?? 0;
 
@@ -132,7 +132,7 @@ export function computeExecutiveStats(
   const avgMemberSavings =
     memberCount > 0
       ? round2(
-          leaderboard.reduce((sum, entry) => sum + entry.totalContributed, 0) / memberCount
+          leaderboard.reduce((sum, entry) => sum + entry.totalSaved, 0) / memberCount
         )
       : 0;
 
@@ -142,7 +142,7 @@ export function computeExecutiveStats(
   let personalStanding: ExecutiveStats['personalStanding'] = null;
   if (user.role !== 'admin' && leaderboard.length > 0) {
     const sortedByTotal = [...leaderboard].sort((a, b) => {
-      if (b.totalContributed !== a.totalContributed) return b.totalContributed - a.totalContributed;
+      if (b.totalSaved !== a.totalSaved) return b.totalSaved - a.totalSaved;
       if (b.approvedMonthsCount !== a.approvedMonthsCount) {
         return b.approvedMonthsCount - a.approvedMonthsCount;
       }
@@ -154,11 +154,11 @@ export function computeExecutiveStats(
       personalStanding = {
         rank: idx + 1,
         totalMembers: sortedByTotal.length,
-        totalContributed: self.totalContributed,
+        totalSaved: self.totalSaved,
         consistencyScore: self.consistencyScore,
         currentStreakMonths: self.currentStreakMonths,
-        poolSharePct: safePct(self.totalContributed, totalPool, true),
-        vsAvgSavingsDelta: round2(self.totalContributed - avgMemberSavings),
+        poolSharePct: safePct(self.totalSaved, totalPool, true),
+        vsAvgSavingsDelta: round2(self.totalSaved - avgMemberSavings),
         vsAvgConsistencyDelta: self.consistencyScore - avgConsistencyPct,
       };
     }
@@ -168,20 +168,20 @@ export function computeExecutiveStats(
     availableLiquidity,
     centralBalance,
     totalPool,
-    activeLoansOutstanding,
+    activeQardHasansOutstanding,
     liquidityUtilizationPct,
     thisMonthCombinedCollected,
     thisMonthCombinedTarget,
     thisMonthCombinedPct,
-    thisMonthContribCollected,
-    thisMonthContribTarget,
-    thisMonthContribPct,
+    thisMonthSavingCollected,
+    thisMonthSavingTarget,
+    thisMonthSavingPct,
     thisMonthInstallmentCollected,
     thisMonthInstallmentNeed,
     thisMonthInstallmentPct,
-    totalLoansDisbursed,
+    totalQardHasansDisbursed,
     totalRepaid,
-    loanRecoveryPct,
+    qardHasanRecoveryPct,
     overdueInstallmentsCount,
     clearedMembersCount,
     totalClearanceMembersCount,
@@ -193,7 +193,7 @@ export function computeExecutiveStats(
   };
 }
 
-export type LoanStageBucketKey =
+export type QardHasanStageBucketKey =
   | 'active'
   | 'repaid'
   | 'awaiting_disbursement'
@@ -201,8 +201,8 @@ export type LoanStageBucketKey =
   | 'deferred'
   | 'declined';
 
-export interface LoanStageStat {
-  key: LoanStageBucketKey;
+export interface QardHasanStageStat {
+  key: QardHasanStageBucketKey;
   count: number;
   amount: number;
   sharePct: number;
@@ -218,7 +218,7 @@ export interface SettlementMixStat {
 }
 
 export interface UrgencyMixStat {
-  level: LoanUrgencyLevel;
+  level: QardHasanUrgencyLevel;
   count: number;
   amount: number;
   sharePct: number;
@@ -238,27 +238,27 @@ export interface InstallmentHealthStats {
   overdueRatePct: number;
 }
 
-export interface LoanPortfolioStats {
+export interface QardHasanPortfolioStats {
   totalRequests: number;
   activeCount: number;
   repaidCount: number;
   deferredCount: number;
   declinedCount: number;
-  avgLoanAmount: number;
+  avgQardHasanAmount: number;
   avgTenureMonths: number;
-  stages: LoanStageStat[];
+  stages: QardHasanStageStat[];
   settlementMix: SettlementMixStat;
   urgencyMix: UrgencyMixStat[];
   installmentHealth: InstallmentHealthStats;
   sourceAllocationTotals: {
-    fromMonthlyContributions: number;
+    fromMonthlySavings: number;
     fromInstallmentRefunds: number;
     fromCentralOwnFund: number;
     totalAllocated: number;
   };
 }
 
-function classifyLoanStage(status: LoanRequest['status']): LoanStageBucketKey {
+function classifyQardHasanStage(status: QardHasanRequest['status']): QardHasanStageBucketKey {
   switch (status) {
     case 'active':
       return 'active';
@@ -280,14 +280,14 @@ function classifyLoanStage(status: LoanRequest['status']): LoanStageBucketKey {
   }
 }
 
-export function computeLoanPortfolioStats(
-  loans: LoanRequest[],
+export function computeQardHasanPortfolioStats(
+  qardHasans: QardHasanRequest[],
   config: FundConfig | null
-): LoanPortfolioStats {
+): QardHasanPortfolioStats {
   const effectiveStartDate = resolveProjectStartDate(config);
-  const scopedLoans = loans.filter((l) => isLoanOnOrAfterProjectStart(l, effectiveStartDate));
+  const scopedQardHasans = qardHasans.filter((l) => isQardHasanOnOrAfterProjectStart(l, effectiveStartDate));
 
-  const stageMap: Record<LoanStageBucketKey, { count: number; amount: number }> = {
+  const stageMap: Record<QardHasanStageBucketKey, { count: number; amount: number }> = {
     active: { count: 0, amount: 0 },
     repaid: { count: 0, amount: 0 },
     awaiting_disbursement: { count: 0, amount: 0 },
@@ -301,7 +301,7 @@ export function computeLoanPortfolioStats(
   let p2pCount = 0;
   let p2pAmount = 0;
 
-  const urgencyMap: Record<LoanUrgencyLevel, { count: number; amount: number }> = {
+  const urgencyMap: Record<QardHasanUrgencyLevel, { count: number; amount: number }> = {
     emergency: { count: 0, amount: 0 },
     high: { count: 0, amount: 0 },
     normal: { count: 0, amount: 0 },
@@ -316,7 +316,7 @@ export function computeLoanPortfolioStats(
   let inVerificationAmount = 0;
   let overdueAmount = 0;
 
-  let fromMonthlyContributions = 0;
+  let fromMonthlySavings = 0;
   let fromInstallmentRefunds = 0;
   let fromCentralOwnFund = 0;
 
@@ -324,63 +324,63 @@ export function computeLoanPortfolioStats(
   let approvedOrLiveAmount = 0;
   let approvedOrLiveTenure = 0;
 
-  scopedLoans.forEach((loan) => {
-    const stage = classifyLoanStage(loan.status);
+  scopedQardHasans.forEach((qardHasan) => {
+    const stage = classifyQardHasanStage(qardHasan.status);
     stageMap[stage].count += 1;
-    stageMap[stage].amount = round2(stageMap[stage].amount + loan.amount);
+    stageMap[stage].amount = round2(stageMap[stage].amount + qardHasan.amount);
 
-    const urgency: LoanUrgencyLevel =
-      loan.urgencyLevel === 'emergency' || loan.urgencyLevel === 'high'
-        ? loan.urgencyLevel
+    const urgency: QardHasanUrgencyLevel =
+      qardHasan.urgencyLevel === 'emergency' || qardHasan.urgencyLevel === 'high'
+        ? qardHasan.urgencyLevel
         : 'normal';
     if (stage !== 'declined') {
       urgencyMap[urgency].count += 1;
-      urgencyMap[urgency].amount = round2(urgencyMap[urgency].amount + loan.amount);
+      urgencyMap[urgency].amount = round2(urgencyMap[urgency].amount + qardHasan.amount);
     }
 
     if (stage === 'active' || stage === 'repaid' || stage === 'awaiting_disbursement') {
       approvedOrLiveCount += 1;
-      approvedOrLiveAmount = round2(approvedOrLiveAmount + loan.amount);
-      approvedOrLiveTenure += loan.installmentMonths;
+      approvedOrLiveAmount = round2(approvedOrLiveAmount + qardHasan.amount);
+      approvedOrLiveTenure += qardHasan.installmentMonths;
 
       const channel =
-        loan.accountsDisbursement?.settlementChannel ??
-        loan.accountsDecision?.settlementChannel ??
+        qardHasan.accountsDisbursement?.settlementChannel ??
+        qardHasan.accountsDecision?.settlementChannel ??
         'central_account';
       if (channel === 'p2p') {
         p2pCount += 1;
-        p2pAmount = round2(p2pAmount + loan.amount);
+        p2pAmount = round2(p2pAmount + qardHasan.amount);
       } else {
         centralCount += 1;
-        centralAmount = round2(centralAmount + loan.amount);
+        centralAmount = round2(centralAmount + qardHasan.amount);
       }
 
       const breakdown =
-        loan.accountsDisbursement?.fundingBreakdown ??
-        loan.accountsDecision?.fundingBreakdown;
+        qardHasan.accountsDisbursement?.fundingBreakdown ??
+        qardHasan.accountsDecision?.fundingBreakdown;
       const explicitSource =
-        loan.accountsDisbursement?.fundingSource ?? loan.accountsDecision?.fundingSource;
+        qardHasan.accountsDisbursement?.fundingSource ?? qardHasan.accountsDecision?.fundingSource;
       if (breakdown) {
-        fromMonthlyContributions = round2(
-          fromMonthlyContributions + (breakdown.fromMonthlyContributions || 0)
+        fromMonthlySavings = round2(
+          fromMonthlySavings + (breakdown.fromMonthlySavings || 0)
         );
         fromInstallmentRefunds = round2(
           fromInstallmentRefunds + (breakdown.fromInstallmentRefunds || 0)
         );
         fromCentralOwnFund = round2(fromCentralOwnFund + (breakdown.fromCentralOwnFund || 0));
-      } else if (loan.status === 'active' || loan.status === 'repaid') {
+      } else if (qardHasan.status === 'active' || qardHasan.status === 'repaid') {
         if (explicitSource === 'installment_refunds') {
-          fromInstallmentRefunds = round2(fromInstallmentRefunds + loan.amount);
+          fromInstallmentRefunds = round2(fromInstallmentRefunds + qardHasan.amount);
         } else if (explicitSource === 'central_own_fund') {
-          fromCentralOwnFund = round2(fromCentralOwnFund + loan.amount);
+          fromCentralOwnFund = round2(fromCentralOwnFund + qardHasan.amount);
         } else {
-          fromMonthlyContributions = round2(fromMonthlyContributions + loan.amount);
+          fromMonthlySavings = round2(fromMonthlySavings + qardHasan.amount);
         }
       }
     }
 
-    if (loan.status === 'active' || loan.status === 'repaid') {
-      (loan.installments || []).forEach((inst) => {
+    if (qardHasan.status === 'active' || qardHasan.status === 'repaid') {
+      (qardHasan.installments || []).forEach((inst) => {
         const remaining = Math.max(0, round2(inst.amount - (inst.paidAmount || 0)));
         const rawPending =
           typeof inst.pendingAmount === 'number' && Number.isFinite(inst.pendingAmount)
@@ -417,8 +417,8 @@ export function computeLoanPortfolioStats(
     }
   });
 
-  const totalRequests = scopedLoans.length;
-  const stageOrder: LoanStageBucketKey[] = [
+  const totalRequests = scopedQardHasans.length;
+  const stageOrder: QardHasanStageBucketKey[] = [
     'active',
     'repaid',
     'awaiting_disbursement',
@@ -427,7 +427,7 @@ export function computeLoanPortfolioStats(
     'declined',
   ];
 
-  const stages: LoanStageStat[] = stageOrder.map((key) => ({
+  const stages: QardHasanStageStat[] = stageOrder.map((key) => ({
     key,
     count: stageMap[key].count,
     amount: stageMap[key].amount,
@@ -440,7 +440,7 @@ export function computeLoanPortfolioStats(
 
   const urgencyTotalCount =
     urgencyMap.emergency.count + urgencyMap.high.count + urgencyMap.normal.count;
-  const urgencyOrder: LoanUrgencyLevel[] = ['emergency', 'high', 'normal'];
+  const urgencyOrder: QardHasanUrgencyLevel[] = ['emergency', 'high', 'normal'];
   const urgencyMix: UrgencyMixStat[] = urgencyOrder.map((level) => ({
     level,
     count: urgencyMap[level].count,
@@ -459,7 +459,7 @@ export function computeLoanPortfolioStats(
     repaidCount: stageMap.repaid.count,
     deferredCount: stageMap.deferred.count,
     declinedCount: stageMap.declined.count,
-    avgLoanAmount:
+    avgQardHasanAmount:
       approvedOrLiveCount > 0 ? round2(approvedOrLiveAmount / approvedOrLiveCount) : 0,
     avgTenureMonths:
       approvedOrLiveCount > 0 ? Math.round((approvedOrLiveTenure / approvedOrLiveCount) * 10) / 10 : 0,
@@ -487,11 +487,11 @@ export function computeLoanPortfolioStats(
       overdueRatePct,
     },
     sourceAllocationTotals: {
-      fromMonthlyContributions,
+      fromMonthlySavings,
       fromInstallmentRefunds,
       fromCentralOwnFund,
       totalAllocated: round2(
-        fromMonthlyContributions + fromInstallmentRefunds + fromCentralOwnFund
+        fromMonthlySavings + fromInstallmentRefunds + fromCentralOwnFund
       ),
     },
   };
@@ -551,19 +551,19 @@ export function computeCollectionClearanceStats(
   const effectiveStartDate = resolveProjectStartDate(config);
   const effectiveStartYm = effectiveStartDate.slice(0, 7);
 
-  const contributingCount = Math.max(
+  const savingCount = Math.max(
     0,
-    treasury?.contributingMembersCount ?? treasury?.thisMonthClearanceTotalMembers ?? 0
+    treasury?.savingMembersCount ?? treasury?.thisMonthClearanceTotalMembers ?? 0
   );
 
   const seriesByMonth = new Map<string, number>();
   monthlySeries.forEach((pt) => {
     if (pt.month >= effectiveStartYm) {
-      seriesByMonth.set(pt.month, round2(pt.contributions));
+      seriesByMonth.set(pt.month, round2(pt.savings));
     }
   });
   if (treasury?.thisMonthKey && treasury.thisMonthKey >= effectiveStartYm) {
-    seriesByMonth.set(treasury.thisMonthKey, round2(treasury.thisMonthContributionCollected));
+    seriesByMonth.set(treasury.thisMonthKey, round2(treasury.thisMonthSavingCollected));
   }
 
   const recentKeys = getRecentMonthKeys(monthsWindow, treasury?.thisMonthKey).filter(
@@ -577,10 +577,10 @@ export function computeCollectionClearanceStats(
 
   const monthlyTargetPoints: CoopCollectionMonthPoint[] = mergedKeys.map((month) => {
     const collected = round2(seriesByMonth.get(month) ?? 0);
-    const isAnchorMonth = treasury?.thisMonthKey === month && treasury.thisMonthContributionTarget > 0;
+    const isAnchorMonth = treasury?.thisMonthKey === month && treasury.thisMonthSavingTarget > 0;
     const target = isAnchorMonth
-      ? round2(treasury!.thisMonthContributionTarget)
-      : round2(resolveMonthlyContributionTarget(config, month) * contributingCount);
+      ? round2(treasury!.thisMonthSavingTarget)
+      : round2(resolveMonthlySavingTarget(config, month) * savingCount);
     return {
       month,
       monthLabel: formatBillingMonth(month),
