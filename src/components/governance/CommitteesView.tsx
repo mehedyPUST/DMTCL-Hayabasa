@@ -1142,8 +1142,12 @@ export function CommitteesView({
                                     )}
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                    <span className="font-mono tabular-nums">{seat.memberCode}</span>
-                                    {' · '}
+                                    {seat.memberCode && (
+                                      <>
+                                        <span className="font-mono tabular-nums">{seat.memberCode}</span>
+                                        {' · '}
+                                      </>
+                                    )}
                                     <span>{t('generalMemberTag')}</span>
                                   </div>
                                 </div>
@@ -1372,9 +1376,11 @@ export function CommitteesView({
                                             · {t('smsReceiverBadge')}
                                           </span>
                                         )}
-                                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                                        {seat.memberCode}
-                                      </span>
+                                      {seat.memberCode && (
+                                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                                          {seat.memberCode}
+                                        </span>
+                                      )}
                                     </div>
                                     {onViewMemberProfile && (
                                       <button

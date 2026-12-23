@@ -2,6 +2,7 @@ import type { Router } from 'express';
 import {
   appendAuditLog,
   broadcastRealtimeEvent,
+  buildAdminOnlyIdSets,
   buildContentDispositionHeader,
   buildGoogleSheetsBlueprint,
   buildMonthlyPaymentOrdersReport,
@@ -20,6 +21,7 @@ import {
   loadAndSyncOverdueState,
   loadDatabaseState,
   queueEmailNotification,
+  redactAdminCodeForViewer,
   requireAuth,
   requireGovernanceAccess,
   sanitizeUser,
@@ -79,7 +81,34 @@ apiRouter.get(
         canIssue,
         issuedBatches: state.monthlyPaymentOrderBatches || [],
       });
-      res.json({ report });
+      const viewerIsAdmin = viewer.role === 'admin';
+      const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
+      const safeReport =
+        viewerIsAdmin || !report.issuedMeta
+          ? report
+          : {
+              ...report,
+              issuedMeta: {
+                ...report.issuedMeta,
+                issuedByCode: redactAdminCodeForViewer(
+                  report.issuedMeta.issuedByCode,
+                  report.issuedMeta.issuedById,
+                  adminSets!,
+                  false
+                ),
+                ...(report.issuedMeta.updatedByCode
+                  ? {
+                      updatedByCode: redactAdminCodeForViewer(
+                        report.issuedMeta.updatedByCode,
+                        undefined,
+                        adminSets!,
+                        false
+                      ),
+                    }
+                  : {}),
+              },
+            };
+      res.json({ report: safeReport });
     } catch (err) {
       console.error('Monthly payment orders build error:', err);
       res.status(500).json({ error: 'Failed to load monthly payment orders.' });

@@ -875,10 +875,14 @@ export function ActiveMembersView({
 
                         {/* Unboxed Metadata Line */}
                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                            {m.memberCode}
-                          </span>
-                          <span aria-hidden="true">·</span>
+                          {m.memberCode && (
+                            <>
+                              <span className="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                                {m.memberCode}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
                           <span>{m.roleDisplay}</span>
                           <span aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
@@ -1065,10 +1069,14 @@ export function ActiveMembersView({
                                   )}
                                 </div>
                                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                                  <span className="font-mono font-medium text-slate-700 dark:text-slate-300 tabular-nums">
-                                    {m.memberCode}
-                                  </span>
-                                  <span aria-hidden="true">·</span>
+                                  {m.memberCode && (
+                                    <>
+                                      <span className="font-mono font-medium text-slate-700 dark:text-slate-300 tabular-nums">
+                                        {m.memberCode}
+                                      </span>
+                                      <span aria-hidden="true">·</span>
+                                    </>
+                                  )}
                                   <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                                     <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                                     <span>{t('verifiedBadge')}</span>

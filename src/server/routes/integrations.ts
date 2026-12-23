@@ -2,6 +2,7 @@ import type { Router } from 'express';
 import {
   appendAuditLog,
   broadcastRealtimeEvent,
+  buildAdminOnlyIdSets,
   buildContentDispositionHeader,
   buildGoogleSheetsBlueprint,
   buildMemberSummaries,
@@ -18,6 +19,8 @@ import {
   loadDatabaseState,
   normalizeSafeHttpUrl,
   normalizeUserRoles,
+  redactAdminCodeForViewer,
+  redactTextAdminCodes,
   requireAuth,
   requireGovernanceAccess,
   stripCrlf,
@@ -748,11 +751,55 @@ apiRouter.get(
   '/audit-logs',
   requireAuth,
   requireGovernanceAccess,
-  async (_req, res) => {
+  async (req: AuthenticatedRequest, res) => {
     try {
       const state = await loadDatabaseState();
+      const viewerIsAdmin = req.authUser?.role === 'admin';
+      const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
       const rawLogs = state.auditLogs;
       const brokenLinks: string[] = [];
+
+      const redactPayload = (payload?: Record<string, unknown>): Record<string, unknown> | undefined => {
+        if (!payload || viewerIsAdmin || !adminSets) return payload;
+        const clone: Record<string, unknown> = { ...payload };
+        const codeKeys = [
+          'memberCode',
+          'targetMemberCode',
+          'authorCode',
+          'issuedByCode',
+          'updatedByCode',
+          'assignedByCode',
+          'requesterCode',
+        ];
+        for (const key of codeKeys) {
+          if (typeof clone[key] === 'string') {
+            clone[key] = redactAdminCodeForViewer(
+              clone[key] as string,
+              typeof clone.targetUserId === 'string' ? clone.targetUserId : undefined,
+              adminSets,
+              false
+            );
+          }
+        }
+        if (clone.changes && typeof clone.changes === 'object' && !Array.isArray(clone.changes)) {
+          const changesClone = { ...(clone.changes as Record<string, unknown>) };
+          if (changesClone.memberCode && typeof changesClone.memberCode === 'object') {
+            const mc = changesClone.memberCode as { from?: unknown; to?: unknown };
+            changesClone.memberCode = {
+              from:
+                typeof mc.from === 'string'
+                  ? redactAdminCodeForViewer(mc.from, undefined, adminSets, false)
+                  : mc.from,
+              to:
+                typeof mc.to === 'string'
+                  ? redactAdminCodeForViewer(mc.to, undefined, adminSets, false)
+                  : mc.to,
+            };
+          }
+          clone.changes = changesClone;
+        }
+        return clone;
+      };
 
       const logs = rawLogs.map((entry, idx) => {
         let decryptedPayload: Record<string, unknown> | undefined;
@@ -817,14 +864,15 @@ apiRouter.get(
                   requiredSignatures: decryptedPayload.requiredSignatures,
                   ...(entry.action === 'QARD_HASAN_SHURA_DECLINED' ? { reason: decryptedPayload.reason } : {}),
                 }
-              : decryptedPayload,
+              : redactPayload(decryptedPayload),
             hashVerified,
             chainLinkVerified,
           };
         }
         return {
           ...entry,
-          decryptedPayload,
+          summary: viewerIsAdmin ? entry.summary : redactTextAdminCodes(entry.summary, adminSets!),
+          decryptedPayload: redactPayload(decryptedPayload),
           hashVerified,
           chainLinkVerified,
         };
@@ -943,7 +991,8 @@ apiRouter.get(
         ];
         csv = rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
       } else if (type === 'members') {
-        const summaries = buildMemberSummaries(state);
+        const viewerIsAdmin = req.authUser?.role === 'admin';
+        const summaries = buildMemberSummaries(state, false, viewerIsAdmin);
         const rows = [
           [
             'Member Code',

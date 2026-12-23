@@ -42,6 +42,8 @@ import {
   type DatabaseState,
 } from './database.ts';
 import {
+  buildAdminOnlyIdSets,
+  redactAdminCodeForViewer,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
   sessionRoleToBaseRole,
@@ -202,11 +204,32 @@ export async function prefetchHomePageState(): Promise<DehydratedState> {
 
     const notices =
       user && user.status === 'active'
-        ? [...(await loadNoticesOnly())].sort((a, b) => {
-            const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
-            if (pinDiff !== 0) return pinDiff;
-            return b.createdAt.localeCompare(a.createdAt);
-          })
+        ? await (async () => {
+            const raw = await loadNoticesOnly();
+            const viewerIsAdmin = user.role === 'admin';
+            const adminSets = viewerIsAdmin
+              ? null
+              : buildAdminOnlyIdSets((await loadDatabaseState()).users);
+            return [...raw]
+              .sort((a, b) => {
+                const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+                if (pinDiff !== 0) return pinDiff;
+                return b.createdAt.localeCompare(a.createdAt);
+              })
+              .map((n) =>
+                viewerIsAdmin
+                  ? n
+                  : {
+                      ...n,
+                      authorCode: redactAdminCodeForViewer(
+                        n.authorCode,
+                        n.authorId,
+                        adminSets!,
+                        false
+                      ),
+                    }
+              );
+          })()
         : null;
 
     await Promise.all([

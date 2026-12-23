@@ -287,10 +287,14 @@ export function MemberPublicProfileView({
               </h2>
 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
-                <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
-                  {profile.memberCode}
-                </span>
-                <span aria-hidden="true">·</span>
+                {profile.memberCode && (
+                  <>
+                    <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
+                      {profile.memberCode}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
                 <span>{translateRoleLabel(profile.role, locale)}</span>
                 <span aria-hidden="true">·</span>
                 <span>

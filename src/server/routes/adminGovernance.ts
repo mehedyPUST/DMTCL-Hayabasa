@@ -27,8 +27,10 @@ import {
   extractBdDistrict,
   extractUserCanonicalMobile,
   formatBillingMonth,
+  buildAdminOnlyIdSets,
   fs,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyId,
   generateNextJiranMemberId,
   getDhakaCurrentYearMonth,
   getEncryptionKeyStatus,
@@ -39,6 +41,7 @@ import {
   getMemberCommitteeAccess,
   getSmtpStatusSummary,
   getStorageDiagnostic,
+  isAdminOnlyIdCode,
   isAdminOnlyUser,
   isGroqConfigured,
   isImageKitUrl,
@@ -65,6 +68,7 @@ import {
   path,
   processDueEmailQueue,
   queueEmailNotification,
+  redactAdminCodeForViewer,
   removeCommitteeMemberInState,
   requireAuth,
   requireGovernanceAccess,
@@ -128,10 +132,11 @@ export function registerAdminGovernanceRoutes(apiRouter: Router): void {
 // 6. Admin Governance, RBAC, Fund Settings, Audit Logs & Automated Reports
 // ---------------------------------------------------------------------------
 
-apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest, res) => {
+apiRouter.get('/members/active', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadDatabaseState();
-    const summaries = buildMemberSummaries(state, true);
+    const viewerIsAdmin = req.authUser?.role === 'admin';
+    const summaries = buildMemberSummaries(state, true, viewerIsAdmin);
     const activeMembers = summaries
       .filter((m) => m.status === 'active')
       .map((m) => ({
@@ -155,7 +160,12 @@ apiRouter.get('/members/active', requireAuth, async (_req: AuthenticatedRequest,
         approvedSavingsCount: m.approvedSavingsCount,
         monthlyTarget: resolveMonthlySavingTarget(state.fundConfig),
       }))
-      .sort((a, b) => a.memberCode.localeCompare(b.memberCode));
+      .sort((a, b) => {
+        if (!a.memberCode && !b.memberCode) return a.name.localeCompare(b.name);
+        if (!a.memberCode) return 1;
+        if (!b.memberCode) return -1;
+        return a.memberCode.localeCompare(b.memberCode);
+      });
 
     res.json({ members: activeMembers });
   } catch (err) {
@@ -212,12 +222,18 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
       }
     }
 
+    const viewerIsAdmin = req.authUser?.role === 'admin';
+    const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
+    const safeMemberCode = viewerIsAdmin
+      ? target.memberCode
+      : redactAdminCodeForViewer(target.memberCode, target.id, adminSets!, false);
+
     res.json({
       kyc: {
         memberId: target.id,
         applicantName: target.name,
         email: target.email,
-        memberCode: target.memberCode,
+        memberCode: safeMemberCode,
         status: target.status,
         submittedAt: target.joinedAt,
         fundName: 'Jiran Housing Fund',
@@ -230,10 +246,11 @@ apiRouter.get('/members/:id/kyc', requireAuth, async (req: AuthenticatedRequest,
   }
 });
 
-apiRouter.get('/committees', requireAuth, async (_req: AuthenticatedRequest, res) => {
+apiRouter.get('/committees', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
     const state = await loadDatabaseState();
-    const committees = buildCommitteesOverview(state);
+    const viewerIsAdmin = req.authUser?.role === 'admin';
+    const committees = buildCommitteesOverview(state, new Date(), viewerIsAdmin);
     res.json({ committees });
   } catch (err) {
     console.error('Committees overview error:', err);
@@ -1028,10 +1045,15 @@ apiRouter.post(
       const passwordHash = bcrypt.hashSync(password, 10);
       let newUser!: StoredUser;
 
+      const isNewAdminOnly = isAdminOnlyUser({ role, roles: assignedRoles });
       const nextState = await updateDatabaseState((draft) => {
         if (draft.users.some((u) => u.email.toLowerCase() === email)) {
           throw new Error('EMAIL_IN_USE');
         }
+
+        const assignedMemberCode = isNewAdminOnly
+          ? generateNextAdminOnlyId(draft.users)
+          : generateNextAdminCreatedMemberId(draft.users);
 
         newUser = {
           id: `usr-${role === 'admin' ? 'adm' : 'mem'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1040,7 +1062,7 @@ apiRouter.post(
           passwordHash,
           role,
           roles: assignedRoles,
-          memberCode: generateNextAdminCreatedMemberId(draft.users),
+          memberCode: assignedMemberCode,
           status,
           joinedAt: new Date().toISOString(),
           phoneMasked: mobile ? maskReference(mobile) : undefined,
@@ -1099,6 +1121,12 @@ apiRouter.post(
       if (err instanceof Error && err.message === 'ADMIN_MEMBER_CODE_EXHAUSTED') {
         res.status(409).json({
           error: 'All admin-created Member IDs (AC050–AC100) are already allocated.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ADMIN_ONLY_CODE_EXHAUSTED') {
+        res.status(409).json({
+          error: 'All Admin-Only IDs (AD01–AD9999) are already allocated.',
         });
         return;
       }
@@ -1206,6 +1234,9 @@ apiRouter.patch(
         name: string;
         previousCode: string;
         newCode: string;
+        releasedCode?: string;
+        convertedToAdminOnly?: boolean;
+        convertedFromAdminOnly?: boolean;
       } | null = null;
       let preApprovedPhoneSynced = false;
       let rotatedSelfSessionToken: string | undefined;
@@ -1231,136 +1262,256 @@ apiRouter.patch(
         }
 
         let shouldInvalidateSessions = false;
-        if (
+
+        // Compute target roles before resolving Member/Admin ID transitions so that
+        // switching between participating member and admin-only updates the ID pool atomically.
+        let targetRoles = prevRoles;
+        let targetPrimaryRole = prevRole;
+        if (parsedRoles && parsedRoles.length > 0) {
+          targetPrimaryRole =
+            role && parsedRoles.includes(role)
+              ? role
+              : parsedRoles.includes(user.role)
+                ? user.role
+                : parsedRoles[0];
+          targetRoles = parsedRoles;
+        } else if (role && isUserRole(role)) {
+          targetRoles =
+            prevRoles.length > 1
+              ? normalizeUserRoles(role, [...prevRoles, role])
+              : [role];
+          targetPrimaryRole = role;
+        }
+
+        const wasAdminOnly = isAdminOnlyUser({ role: prevRole, roles: prevRoles });
+        const willBeAdminOnly = isAdminOnlyUser({ role: targetPrimaryRole, roles: targetRoles });
+        const transitioningToAdminOnly = !wasAdminOnly && willBeAdminOnly;
+        const transitioningFromAdminOnly = wasAdminOnly && !willBeAdminOnly;
+
+        if (transitioningToAdminOnly) {
+          const hasOpenLoan = (draft.qardHasans || []).some(
+            (l) =>
+              l.borrowerId === id &&
+              [
+                'pending_manager_review',
+                'pending_shura_review',
+                'pending_vote',
+                'pending_accounts_decision',
+                'approved_pending_disbursement',
+                'deferred_next_month',
+                'active',
+              ].includes(l.status)
+          );
+          if (hasOpenLoan) {
+            throw new Error('CANNOT_CONVERT_ACTIVE_LOAN');
+          }
+          const hasPendingP2p = (draft.p2pAssignments || []).some(
+            (a) =>
+              (a.payerUserId === id || a.recipientUserId === id) &&
+              ['pending', 'accepted', 'submitted', 'reassignment_requested'].includes(a.status)
+          );
+          if (hasPendingP2p) {
+            throw new Error('CANNOT_CONVERT_PENDING_P2P');
+          }
+          const hasPendingSaving = (draft.savings || []).some(
+            (s) =>
+              s.userId === id &&
+              (s.status === 'pending' || s.status === 'awaiting_recipient_ack')
+          );
+          if (hasPendingSaving) {
+            throw new Error('CANNOT_CONVERT_PENDING_SAVING');
+          }
+          const activeTerm = (draft.committeeTerms || []).find((term) => term.status === 'active');
+          const hasActiveCommitteeSeat = Boolean(
+            activeTerm &&
+              [
+                ...(activeTerm.shuraMembers || []),
+                ...(activeTerm.accountsMembers || []),
+                ...(activeTerm.bankHolderMembers || []),
+              ].some((seat) => seat.memberId === id)
+          );
+          if (hasActiveCommitteeSeat) {
+            throw new Error('CANNOT_CONVERT_ACTIVE_COMMITTEE_SEAT');
+          }
+        }
+
+        const prevCodeNorm = normalizeMemberIdInput(prevMemberCode || '');
+        let finalMemberCodeToApply: string | undefined;
+        let isConvertingToAdminOnlyId = false;
+        let isConvertingFromAdminOnlyId = false;
+
+        if (transitioningToAdminOnly) {
+          isConvertingToAdminOnlyId = true;
+          if (
+            normalizedMemberCode !== undefined &&
+            normalizedMemberCode !== prevCodeNorm &&
+            isAdminOnlyIdCode(normalizedMemberCode)
+          ) {
+            finalMemberCodeToApply = normalizedMemberCode;
+          } else {
+            finalMemberCodeToApply = generateNextAdminOnlyId(draft.users, {
+              excludeUserId: user.id,
+            });
+          }
+        } else if (transitioningFromAdminOnly) {
+          isConvertingFromAdminOnlyId = true;
+          if (
+            normalizedMemberCode !== undefined &&
+            normalizedMemberCode !== prevCodeNorm &&
+            !isAdminOnlyIdCode(normalizedMemberCode)
+          ) {
+            finalMemberCodeToApply = normalizedMemberCode;
+          } else {
+            finalMemberCodeToApply = generateNextAdminCreatedMemberId(draft.users, {
+              excludeUserId: user.id,
+            });
+          }
+        } else if (
           normalizedMemberCode !== undefined &&
-          normalizedMemberCode !== normalizeMemberIdInput(prevMemberCode || '')
+          normalizedMemberCode !== prevCodeNorm
+        ) {
+          if (willBeAdminOnly && !isAdminOnlyIdCode(normalizedMemberCode)) {
+            throw new Error('ADMIN_ONLY_CODE_FORMAT_INVALID');
+          }
+          finalMemberCodeToApply = normalizedMemberCode;
+        }
+
+        if (
+          finalMemberCodeToApply !== undefined &&
+          finalMemberCodeToApply !== prevCodeNorm
         ) {
           const codeInUse = draft.users.some((u) => {
             if (u.id === id) return false;
             const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(
               Boolean
             ) as string[];
-            return candidates.some((c) => normalizeMemberIdInput(c) === normalizedMemberCode);
+            return candidates.some((c) => normalizeMemberIdInput(c) === finalMemberCodeToApply);
           });
           if (codeInUse) {
             throw new Error('MEMBER_CODE_IN_USE');
           }
-          changes.memberCode = { from: prevMemberCode, to: normalizedMemberCode };
-          user.memberCode = normalizedMemberCode;
+          changes.memberCode = { from: prevMemberCode, to: finalMemberCodeToApply };
+          if (isConvertingToAdminOnlyId || isConvertingFromAdminOnlyId) {
+            changes.releasedMemberCode = { from: prevMemberCode, to: null };
+          }
+          user.memberCode = finalMemberCodeToApply;
           if (user.activationMeta) {
-            user.activationMeta.memberCode = normalizedMemberCode;
+            // Updating activationMeta.memberCode ensures the released ID returns immediately to its pool.
+            user.activationMeta.memberCode = finalMemberCodeToApply;
           }
-          for (const rec of draft.usedActivationOtps || []) {
-            if (rec.userId === id) {
-              rec.memberCode = normalizedMemberCode;
-            }
-          }
-          for (const saving of draft.savings || []) {
-            if (saving.userId === id) {
-              saving.memberCode = normalizedMemberCode;
-            }
-            if (saving.p2pRecipientUserId === id) {
-              saving.p2pRecipientCode = normalizedMemberCode;
-            }
-          }
-          for (const qardHasan of draft.qardHasans || []) {
-            if (qardHasan.borrowerId === id) {
-              qardHasan.borrowerCode = normalizedMemberCode;
-            }
-            if (qardHasan.applicantSignature?.signedById === id) {
-              qardHasan.applicantSignature.signedByCode = normalizedMemberCode;
-            }
-            for (const assigned of qardHasan.shuraAssignedMembers || []) {
-              if (assigned.memberId === id) {
-                assigned.memberCode = normalizedMemberCode;
+          if (!isConvertingToAdminOnlyId) {
+            for (const rec of draft.usedActivationOtps || []) {
+              if (rec.userId === id) {
+                rec.memberCode = finalMemberCodeToApply;
               }
             }
-            for (const review of qardHasan.shuraReviews || []) {
-              if (review.memberId === id) {
-                review.memberCode = normalizedMemberCode;
+            for (const saving of draft.savings || []) {
+              if (saving.userId === id) {
+                saving.memberCode = finalMemberCodeToApply;
+              }
+              if (saving.p2pRecipientUserId === id) {
+                saving.p2pRecipientCode = finalMemberCodeToApply;
               }
             }
-            for (const hist of qardHasan.shuraReviewHistory || []) {
-              if (hist.memberId === id) {
-                hist.memberCode = normalizedMemberCode;
+            for (const qardHasan of draft.qardHasans || []) {
+              if (qardHasan.borrowerId === id) {
+                qardHasan.borrowerCode = finalMemberCodeToApply;
               }
-            }
-            if (qardHasan.shuraDeclineSummary?.declinedById === id) {
-              qardHasan.shuraDeclineSummary.declinedByCode = normalizedMemberCode;
-            }
-            if (qardHasan.accountsDecision?.decidedById === id) {
-              qardHasan.accountsDecision.decidedByCode = normalizedMemberCode;
-            }
-            if (qardHasan.accountsDisbursement?.disbursedById === id) {
-              qardHasan.accountsDisbursement.disbursedByCode = normalizedMemberCode;
-            }
-            for (const inst of qardHasan.installments || []) {
-              if (inst.p2pRecipientUserId === id) {
-                inst.p2pRecipientCode = normalizedMemberCode;
+              if (qardHasan.applicantSignature?.signedById === id) {
+                qardHasan.applicantSignature.signedByCode = finalMemberCodeToApply;
               }
-              for (const sub of inst.partialSubmissions || []) {
-                if (sub.p2pRecipientUserId === id) {
-                  sub.p2pRecipientCode = normalizedMemberCode;
+              for (const assigned of qardHasan.shuraAssignedMembers || []) {
+                if (assigned.memberId === id) {
+                  assigned.memberCode = finalMemberCodeToApply;
+                }
+              }
+              for (const review of qardHasan.shuraReviews || []) {
+                if (review.memberId === id) {
+                  review.memberCode = finalMemberCodeToApply;
+                }
+              }
+              for (const hist of qardHasan.shuraReviewHistory || []) {
+                if (hist.memberId === id) {
+                  hist.memberCode = finalMemberCodeToApply;
+                }
+              }
+              if (qardHasan.shuraDeclineSummary?.declinedById === id) {
+                qardHasan.shuraDeclineSummary.declinedByCode = finalMemberCodeToApply;
+              }
+              if (qardHasan.accountsDecision?.decidedById === id) {
+                qardHasan.accountsDecision.decidedByCode = finalMemberCodeToApply;
+              }
+              if (qardHasan.accountsDisbursement?.disbursedById === id) {
+                qardHasan.accountsDisbursement.disbursedByCode = finalMemberCodeToApply;
+              }
+              for (const inst of qardHasan.installments || []) {
+                if (inst.p2pRecipientUserId === id) {
+                  inst.p2pRecipientCode = finalMemberCodeToApply;
+                }
+                for (const sub of inst.partialSubmissions || []) {
+                  if (sub.p2pRecipientUserId === id) {
+                    sub.p2pRecipientCode = finalMemberCodeToApply;
+                  }
                 }
               }
             }
-          }
-          for (const proj of draft.halalProjects || []) {
-            for (const dist of proj.distributions || []) {
-              for (const alloc of dist.allocations || []) {
-                if (alloc.userId === id) {
-                  alloc.memberCode = normalizedMemberCode;
+            for (const proj of draft.halalProjects || []) {
+              for (const dist of proj.distributions || []) {
+                for (const alloc of dist.allocations || []) {
+                  if (alloc.userId === id) {
+                    alloc.memberCode = finalMemberCodeToApply;
+                  }
                 }
               }
             }
-          }
-          for (const meeting of draft.meetings || []) {
-            for (const rsvp of meeting.rsvps || []) {
-              if (rsvp.memberId === id) {
-                rsvp.memberCode = normalizedMemberCode;
+            for (const meeting of draft.meetings || []) {
+              for (const rsvp of meeting.rsvps || []) {
+                if (rsvp.memberId === id) {
+                  rsvp.memberCode = finalMemberCodeToApply;
+                }
               }
             }
-          }
-          for (const notice of draft.notices || []) {
-            if (notice.authorId === id) {
-              notice.authorCode = normalizedMemberCode;
+            for (const notice of draft.notices || []) {
+              if (notice.authorId === id) {
+                notice.authorCode = finalMemberCodeToApply;
+              }
+            }
+            for (const term of draft.committeeTerms || []) {
+              for (const seat of term.shuraMembers || []) {
+                if (seat.memberId === id) seat.memberCode = finalMemberCodeToApply;
+              }
+              for (const seat of term.accountsMembers || []) {
+                if (seat.memberId === id) seat.memberCode = finalMemberCodeToApply;
+              }
+              for (const seat of term.bankHolderMembers || []) {
+                if (seat.memberId === id) seat.memberCode = finalMemberCodeToApply;
+              }
+            }
+            for (const assignment of draft.p2pAssignments || []) {
+              if (assignment.payerUserId === id) {
+                assignment.payerCode = finalMemberCodeToApply;
+              }
+              if (assignment.recipientUserId === id) {
+                assignment.recipientCode = finalMemberCodeToApply;
+              }
+              if (assignment.assignedById === id) {
+                assignment.assignedByCode = finalMemberCodeToApply;
+              }
             }
           }
           for (const reqItem of draft.profileChangeRequests || []) {
             if (reqItem.userId === id) {
-              reqItem.memberCode = normalizedMemberCode;
+              reqItem.memberCode = finalMemberCodeToApply;
             }
           }
           for (const resetReq of draft.passwordResetRequests || []) {
             if (resetReq.userId === id) {
-              resetReq.memberCode = normalizedMemberCode;
-            }
-          }
-          for (const term of draft.committeeTerms || []) {
-            for (const seat of term.shuraMembers || []) {
-              if (seat.memberId === id) seat.memberCode = normalizedMemberCode;
-            }
-            for (const seat of term.accountsMembers || []) {
-              if (seat.memberId === id) seat.memberCode = normalizedMemberCode;
-            }
-            for (const seat of term.bankHolderMembers || []) {
-              if (seat.memberId === id) seat.memberCode = normalizedMemberCode;
-            }
-          }
-          for (const assignment of draft.p2pAssignments || []) {
-            if (assignment.payerUserId === id) {
-              assignment.payerCode = normalizedMemberCode;
-            }
-            if (assignment.recipientUserId === id) {
-              assignment.recipientCode = normalizedMemberCode;
-            }
-            if (assignment.assignedById === id) {
-              assignment.assignedByCode = normalizedMemberCode;
+              resetReq.memberCode = finalMemberCodeToApply;
             }
           }
           for (const phoneEntry of draft.preApprovedPhones || []) {
             if (phoneEntry.joinedUserId === id) {
-              phoneEntry.joinedMemberCode = normalizedMemberCode;
+              phoneEntry.joinedMemberCode = finalMemberCodeToApply;
               preApprovedPhoneSynced = true;
             }
           }
@@ -1368,7 +1519,12 @@ apiRouter.patch(
             email: email || user.email,
             name: name || user.name,
             previousCode: prevMemberCode,
-            newCode: normalizedMemberCode,
+            newCode: finalMemberCodeToApply,
+            ...(isConvertingToAdminOnlyId || isConvertingFromAdminOnlyId
+              ? { releasedCode: prevMemberCode }
+              : {}),
+            ...(isConvertingToAdminOnlyId ? { convertedToAdminOnly: true } : {}),
+            ...(isConvertingFromAdminOnlyId ? { convertedFromAdminOnly: true } : {}),
           };
         }
         if (email && email !== user.email.toLowerCase()) {
@@ -1398,41 +1554,17 @@ apiRouter.patch(
           shouldInvalidateSessions = true;
         }
 
-        if (parsedRoles && parsedRoles.length > 0) {
-          const nextPrimaryRole =
-            role && parsedRoles.includes(role)
-              ? role
-              : parsedRoles.includes(user.role)
-                ? user.role
-                : parsedRoles[0];
-          if (JSON.stringify(parsedRoles) !== JSON.stringify(prevRoles)) {
-            changes.roles = { from: prevRoles, to: parsedRoles };
-            if (prevRoles.some((r) => !parsedRoles.includes(r))) {
-              shouldInvalidateSessions = true;
-            }
+        if (JSON.stringify(targetRoles) !== JSON.stringify(prevRoles)) {
+          changes.roles = { from: prevRoles, to: targetRoles };
+          if (prevRoles.some((r) => !targetRoles.includes(r))) {
+            shouldInvalidateSessions = true;
           }
-          if (nextPrimaryRole !== prevRole) {
-            changes.role = { from: prevRole, to: nextPrimaryRole };
-          }
-          user.roles = parsedRoles;
-          user.role = nextPrimaryRole;
-        } else if (role && isUserRole(role)) {
-          const nextRoles =
-            prevRoles.length > 1
-              ? normalizeUserRoles(role, [...prevRoles, role])
-              : [role];
-          if (JSON.stringify(nextRoles) !== JSON.stringify(prevRoles)) {
-            changes.roles = { from: prevRoles, to: nextRoles };
-            if (prevRoles.some((r) => !nextRoles.includes(r))) {
-              shouldInvalidateSessions = true;
-            }
-          }
-          if (role !== prevRole) {
-            changes.role = { from: prevRole, to: role };
-          }
-          user.role = role;
-          user.roles = nextRoles;
         }
+        if (targetPrimaryRole !== prevRole) {
+          changes.role = { from: prevRole, to: targetPrimaryRole };
+        }
+        user.roles = targetRoles;
+        user.role = targetPrimaryRole;
         if (
           status &&
           ['pending_approval', 'pending_activation', 'active', 'suspended'].includes(status) &&
@@ -1637,6 +1769,9 @@ apiRouter.patch(
         name: string;
         previousCode: string;
         newCode: string;
+        releasedCode?: string;
+        convertedToAdminOnly?: boolean;
+        convertedFromAdminOnly?: boolean;
       } | null;
       if (changedIdMeta) {
         try {
@@ -1694,6 +1829,11 @@ apiRouter.patch(
         ...(changedIdMeta
           ? {
               memberCodeChanged: true,
+              previousMemberCode: changedIdMeta.previousCode,
+              assignedMemberCode: changedIdMeta.newCode,
+              ...(changedIdMeta.releasedCode ? { releasedMemberCode: changedIdMeta.releasedCode } : {}),
+              ...(changedIdMeta.convertedToAdminOnly ? { convertedToAdminOnly: true } : {}),
+              ...(changedIdMeta.convertedFromAdminOnly ? { convertedFromAdminOnly: true } : {}),
               memberCodeEmailSent,
               memberCodeEmailReason,
             }
@@ -1711,6 +1851,52 @@ apiRouter.patch(
       if (err instanceof Error && err.message === 'MEMBER_CODE_IN_USE') {
         res.status(409).json({
           error: 'That Member Account ID is already assigned to another member. Choose a unique ID.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ADMIN_ONLY_CODE_FORMAT_INVALID') {
+        res.status(400).json({
+          error: 'Admin-Only accounts must use an AD sequence ID (e.g. AD01, AD02).',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ADMIN_ONLY_CODE_EXHAUSTED') {
+        res.status(409).json({
+          error: 'All Admin-Only IDs (AD01–AD9999) are already allocated.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'ADMIN_MEMBER_CODE_EXHAUSTED') {
+        res.status(409).json({
+          error: 'All admin-created Member IDs (AC050–AC100) are already allocated.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_CONVERT_ACTIVE_LOAN') {
+        res.status(409).json({
+          error:
+            'Cannot convert this member to Admin-Only while they have an active or pending Qard Hasan loan. Resolve or close the loan first.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_CONVERT_PENDING_P2P') {
+        res.status(409).json({
+          error:
+            'Cannot convert this member to Admin-Only while they have pending P2P payment assignments. Complete or reassign them first.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_CONVERT_PENDING_SAVING') {
+        res.status(409).json({
+          error:
+            'Cannot convert this member to Admin-Only while they have pending savings submissions. Review them first.',
+        });
+        return;
+      }
+      if (err instanceof Error && err.message === 'CANNOT_CONVERT_ACTIVE_COMMITTEE_SEAT') {
+        res.status(409).json({
+          error:
+            'Cannot convert this member to Admin-Only while they hold a seat in the active committee term. Remove their committee seat first.',
         });
         return;
       }

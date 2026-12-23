@@ -28,7 +28,12 @@ import type {
 } from '../../types/cooperative.ts';
 import { api } from '../../utils/api.ts';
 import { formatDateTime, formatShortDate } from '../../utils/format.ts';
-import { ALL_USER_ROLES, normalizeUserRoles, userHasRole } from '../../utils/roles.ts';
+import {
+  ALL_USER_ROLES,
+  isAdminOnlyUser,
+  normalizeUserRoles,
+  userHasRole,
+} from '../../utils/roles.ts';
 import { isTopModal, registerTopModal, useBodyScrollLock } from '../../utils/modalLock.ts';
 import { useTranslations } from 'next-intl';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
@@ -426,6 +431,12 @@ export function AdminUserManagementPanel({
       : payload.role
         ? [payload.role]
         : null;
+    const wasAdminOnly = isAdminOnlyUser({ role: member.role, roles: currentRoles });
+    const willBeAdminOnly = Boolean(
+      nextRoles && nextRoles.length === 1 && nextRoles[0] === 'admin'
+    );
+    const convertingToAdminOnly = Boolean(nextRoles && !wasAdminOnly && willBeAdminOnly);
+    const convertingFromAdminOnly = Boolean(nextRoles && wasAdminOnly && !willBeAdminOnly);
     const isSuspend = payload.status === 'suspended';
     const actionLabel = nextRoles
       ? t('changeRoleTo', { role: rolesLabel(nextRoles) })
@@ -435,11 +446,23 @@ export function AdminUserManagementPanel({
           : t('reactivateAccount')
         : t('suspendAccount');
 
+    const confirmDescription = isSuspend
+      ? t('suspendDesc')
+      : convertingToAdminOnly
+        ? t('adminOnlyConvertToDesc', { code: member.memberCode })
+        : convertingFromAdminOnly
+          ? t('adminOnlyConvertFromDesc', { code: member.memberCode })
+          : t('updateConfirmDesc');
+
     setModal({
       mode: 'confirm',
-      tone: isSuspend ? 'red' : nextRoles?.includes('admin') ? 'amber' : 'emerald',
+      tone: isSuspend
+        ? 'red'
+        : convertingToAdminOnly || nextRoles?.includes('admin')
+          ? 'amber'
+          : 'emerald',
       title: t('confirmTitleQ', { action: actionLabel }),
-      description: isSuspend ? t('suspendDesc') : t('updateConfirmDesc'),
+      description: confirmDescription,
       details: [
         { label: t('member'), value: `${member.name} (${member.memberCode})` },
         { label: t('currentRole'), value: rolesLabel(currentRoles) },
@@ -456,6 +479,7 @@ export function AdminUserManagementPanel({
           const res = await api.updateMember(member.id, payload);
           onMembersUpdated(res.members);
           await onRefreshAll();
+          const finalCode = res.assignedMemberCode || member.memberCode;
           setModal({
             mode: 'notice',
             tone: 'emerald',
@@ -464,19 +488,30 @@ export function AdminUserManagementPanel({
               ? res.emailSent
                 ? t('approvedEmailSent', {
                     name: member.name,
-                    code: member.memberCode,
+                    code: finalCode,
                     email: member.email,
                   })
                 : t('approvedEmailSkipped', {
                     name: member.name,
-                    code: member.memberCode,
+                    code: finalCode,
                     reason: res.emailReason
                       ? t('emailSkippedReason', { reason: res.emailReason })
                       : '',
                   })
               : successText,
             details: [
-              { label: t('member'), value: `${member.name} (${member.memberCode})` },
+              { label: t('member'), value: `${member.name} (${finalCode})` },
+              ...(res.memberCodeChanged && res.previousMemberCode && res.assignedMemberCode
+                ? [
+                    {
+                      label: t('memberAccountIdLabel'),
+                      value: `${res.previousMemberCode} → ${res.assignedMemberCode}`,
+                    },
+                  ]
+                : []),
+              ...(res.releasedMemberCode
+                ? [{ label: t('adminOnlyIdReleasedLabel'), value: res.releasedMemberCode }]
+                : []),
               ...(nextRoles ? [{ label: t('assignedRoles'), value: rolesLabel(nextRoles) }] : []),
               ...(payload.status
                 ? [{ label: t('status'), value: statusLabel(payload.status) }]
@@ -685,34 +720,55 @@ export function AdminUserManagementPanel({
       setEditRoleError(t('selectAtLeastOneRole'));
       return;
     }
-    const nextMemberCode = editForm.memberCode.trim().replace(/\s+/g, '').toUpperCase();
-    if (!/^[A-Z0-9-]{3,32}$/.test(nextMemberCode) || nextMemberCode === 'PENDING') {
-      setEditMemberCodeError(t('memberAccountIdInvalid'));
-      return;
-    }
-    setEditRoleError(null);
-    setEditMemberCodeError(null);
     const targetMember = editingMember;
     const prevMemberCode = targetMember.memberCode.trim().toUpperCase();
-    const memberCodeChanged = nextMemberCode !== prevMemberCode;
     const nextRoles = normalizeUserRoles(targetMember.role, editForm.roles);
     const nextPrimaryRole = nextRoles.includes(targetMember.role)
       ? targetMember.role
       : nextRoles[0];
+    const wasAdminOnly = isAdminOnlyUser({ role: targetMember.role, roles: targetMember.roles });
+    const willBeAdminOnly = isAdminOnlyUser({ role: nextPrimaryRole, roles: nextRoles });
+    const switchingPool = wasAdminOnly !== willBeAdminOnly;
+    const typedMemberCode = editForm.memberCode.trim().replace(/\s+/g, '').toUpperCase();
+    const shouldAutoAssign =
+      switchingPool && (typedMemberCode === '' || typedMemberCode === prevMemberCode);
+    const nextMemberCode = shouldAutoAssign ? '' : typedMemberCode;
+
+    if (!shouldAutoAssign) {
+      if (!/^[A-Z0-9-]{3,32}$/.test(nextMemberCode) || nextMemberCode === 'PENDING') {
+        setEditMemberCodeError(t('memberAccountIdInvalid'));
+        return;
+      }
+    }
+    setEditRoleError(null);
+    setEditMemberCodeError(null);
+    const memberCodeChanged = !shouldAutoAssign && nextMemberCode !== prevMemberCode;
     const trimmedName = editForm.name.trim();
     const trimmedEmail = editForm.email.trim();
+    const confirmDesc =
+      !wasAdminOnly && willBeAdminOnly
+        ? t('adminOnlyConvertToDesc', { code: targetMember.memberCode })
+        : wasAdminOnly && !willBeAdminOnly
+          ? t('adminOnlyConvertFromDesc', { code: targetMember.memberCode })
+          : t('saveChangesDesc');
+    const previewCode = shouldAutoAssign
+      ? willBeAdminOnly
+        ? t('adminOnlyAutoAssignedPlaceholder')
+        : 'AC050–AC100'
+      : nextMemberCode;
+
     setModal({
       mode: 'confirm',
-      tone: 'emerald',
+      tone: !wasAdminOnly && willBeAdminOnly ? 'amber' : 'emerald',
       title: t('saveChangesTitle'),
-      description: t('saveChangesDesc'),
+      description: confirmDesc,
       details: [
-        { label: t('member'), value: `${trimmedName} (${nextMemberCode})` },
-        ...(memberCodeChanged
+        { label: t('member'), value: `${trimmedName} (${shouldAutoAssign ? targetMember.memberCode : nextMemberCode})` },
+        ...(shouldAutoAssign || memberCodeChanged
           ? [
               {
                 label: t('memberAccountIdLabel'),
-                value: `${targetMember.memberCode} → ${nextMemberCode}`,
+                value: `${targetMember.memberCode} → ${previewCode}`,
               },
             ]
           : []),
@@ -729,7 +785,7 @@ export function AdminUserManagementPanel({
         try {
           const res = await api.updateMember(targetMember.id, {
             name: trimmedName,
-            memberCode: nextMemberCode,
+            ...(shouldAutoAssign ? {} : { memberCode: nextMemberCode }),
             email: trimmedEmail,
             secondaryEmail: editForm.secondaryEmail.trim(),
             role: nextPrimaryRole,
@@ -745,6 +801,8 @@ export function AdminUserManagementPanel({
           onMembersUpdated(res.members);
           setEditingMember(null);
           await onRefreshAll();
+          const finalCode = res.assignedMemberCode || (shouldAutoAssign ? targetMember.memberCode : nextMemberCode);
+          const previousCode = res.previousMemberCode || targetMember.memberCode;
           setModal({
             mode: 'notice',
             tone: 'emerald',
@@ -752,19 +810,27 @@ export function AdminUserManagementPanel({
             description: res.memberCodeChanged
               ? t('profileUpdatedIdNotifiedDesc', {
                   name: trimmedName,
-                  code: nextMemberCode,
+                  code: finalCode,
                 })
               : t('profileUpdatedDesc', {
                   name: trimmedName,
-                  code: nextMemberCode,
+                  code: finalCode,
                 }),
             ...(res.memberCodeChanged
               ? {
                   details: [
                     {
                       label: t('memberAccountIdLabel'),
-                      value: `${targetMember.memberCode} → ${nextMemberCode}`,
+                      value: `${previousCode} → ${finalCode}`,
                     },
+                    ...(res.releasedMemberCode
+                      ? [
+                          {
+                            label: t('adminOnlyIdReleasedLabel'),
+                            value: res.releasedMemberCode,
+                          },
+                        ]
+                      : []),
                     {
                       label: t('memberIdNotifyLabel'),
                       value: res.memberCodeEmailSent
@@ -1521,9 +1587,15 @@ export function AdminUserManagementPanel({
             </div>
 
             <form onSubmit={handleCreateUserSubmit} className="p-4 sm:p-6 space-y-4 text-xs sm:text-[13px]">
-              <p className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
-                {t('memberIdAutoRangeNote')}
-              </p>
+              {createForm.roles.length === 1 && createForm.roles[0] === 'admin' ? (
+                <p className="rounded-xl border border-amber-200/85 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200">
+                  {t('adminOnlyAutoIdNote')}
+                </p>
+              ) : (
+                <p className="rounded-xl border border-emerald-200/80 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
+                  {t('memberIdAutoRangeNote')}
+                </p>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -1781,34 +1853,63 @@ export function AdminUserManagementPanel({
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
-                <div>
-                  <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    {t('memberAccountIdLabel')}
-                  </label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    required
-                    minLength={3}
-                    maxLength={32}
-                    placeholder={t('memberAccountIdPlaceholder')}
-                    value={editForm.memberCode}
-                    onChange={(e) => {
-                      setEditMemberCodeError(null);
-                      const nextValue = e.target.value.toUpperCase();
-                      setEditForm((p) => ({ ...p, memberCode: nextValue }));
-                    }}
-                    className="w-full px-3 py-2 text-sm font-mono uppercase rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {t('memberAccountIdHint')}
-                  </p>
-                  {editMemberCodeError && (
-                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
-                      {editMemberCodeError}
-                    </p>
-                  )}
-                </div>
+                {(() => {
+                  const editWasAdminOnly = isAdminOnlyUser({
+                    role: editingMember.role,
+                    roles: editingMember.roles,
+                  });
+                  const editWillBeAdminOnly =
+                    editForm.roles.length === 1 && editForm.roles[0] === 'admin';
+                  const editSwitchingPool = editWasAdminOnly !== editWillBeAdminOnly;
+                  return (
+                    <div>
+                      <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        {t('memberAccountIdLabel')}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        required={!editSwitchingPool}
+                        minLength={editSwitchingPool ? undefined : 3}
+                        maxLength={32}
+                        placeholder={
+                          !editWasAdminOnly && editWillBeAdminOnly
+                            ? t('adminOnlyAutoAssignedPlaceholder')
+                            : t('memberAccountIdPlaceholder')
+                        }
+                        value={editForm.memberCode}
+                        onChange={(e) => {
+                          setEditMemberCodeError(null);
+                          const nextValue = e.target.value.toUpperCase();
+                          setEditForm((p) => ({ ...p, memberCode: nextValue }));
+                        }}
+                        className="w-full px-3 py-2 text-sm font-mono uppercase rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                      {!editWasAdminOnly && editWillBeAdminOnly ? (
+                        <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                          {t('adminOnlyEditAutoHint', { code: editingMember.memberCode })}
+                        </p>
+                      ) : editWasAdminOnly && !editWillBeAdminOnly ? (
+                        <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                          {t('adminOnlyFromEditHint', { code: editingMember.memberCode })}
+                        </p>
+                      ) : editWasAdminOnly && editWillBeAdminOnly ? (
+                        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+                          {t('adminOnlyIdHiddenNote')}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          {t('memberAccountIdHint')}
+                        </p>
+                      )}
+                      {editMemberCodeError && (
+                        <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400" role="alert">
+                          {editMemberCodeError}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div>
                   <label className="block text-[13px] sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     {t('emailAddress')}
@@ -1867,12 +1968,27 @@ export function AdminUserManagementPanel({
                             onChange={() => {
                               if (selfLockedAdmin) return;
                               setEditRoleError(null);
+                              setEditMemberCodeError(null);
                               setEditForm((p) => {
                                 const exists = p.roles.includes(r);
                                 const nextRoles = exists
                                   ? p.roles.filter((x) => x !== r)
                                   : normalizeUserRoles(r, [...p.roles, r]);
-                                return { ...p, roles: nextRoles };
+                                const origAdminOnly = isAdminOnlyUser({
+                                  role: editingMember.role,
+                                  roles: editingMember.roles,
+                                });
+                                const nextAdminOnly =
+                                  nextRoles.length === 1 && nextRoles[0] === 'admin';
+                                const origCode = editingMember.memberCode.trim().toUpperCase();
+                                const curCode = p.memberCode.trim().toUpperCase();
+                                let nextMemberCode = p.memberCode;
+                                if (origAdminOnly !== nextAdminOnly && curCode === origCode) {
+                                  nextMemberCode = '';
+                                } else if (origAdminOnly === nextAdminOnly && curCode === '') {
+                                  nextMemberCode = editingMember.memberCode;
+                                }
+                                return { ...p, roles: nextRoles, memberCode: nextMemberCode };
                               });
                             }}
                             className="w-4 h-4 accent-emerald-600 rounded"

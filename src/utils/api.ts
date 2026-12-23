@@ -1723,6 +1723,11 @@ export const api = {
       emailReason?: string;
       sessionToken?: string;
       memberCodeChanged?: boolean;
+      previousMemberCode?: string;
+      assignedMemberCode?: string;
+      releasedMemberCode?: string;
+      convertedToAdminOnly?: boolean;
+      convertedFromAdminOnly?: boolean;
       memberCodeEmailSent?: boolean;
       memberCodeEmailReason?: string;
     }>(`/api/admin/members/${id}`, {

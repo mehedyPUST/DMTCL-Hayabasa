@@ -124,10 +124,16 @@ import {
   resolveProjectStartDate,
 } from '../../utils/projectDates.ts';
 import {
+  buildAdminOnlyIdSets,
+  formatAdminOnlyIdCode,
+  isAdminOnlyIdCode,
   isAdminOnlyUser,
   isSessionRole,
   isUserRole,
   normalizeUserRoles,
+  parseAdminOnlyIdNumber,
+  redactAdminCodeForViewer,
+  redactTextAdminCodes,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
   resolveEffectiveSessionRole,
@@ -140,6 +146,7 @@ import {
   decryptActivationOtpForEmailDelivery,
   decryptAdminActivationView,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyId,
   generateNextJiranMemberId,
   issueMemberActivationInState,
   normalizeMemberIdInput,
@@ -398,9 +405,12 @@ export {
   filterNotificationsForViewer,
   formatBdAddress,
   formatBillingMonth,
+  buildAdminOnlyIdSets,
+  formatAdminOnlyIdCode,
   fs,
   generateMonthlyFundSummaryPdfBuffer,
   generateNextAdminCreatedMemberId,
+  generateNextAdminOnlyId,
   generateNextJiranMemberId,
   generateTotpSecret,
   generateUniqueQardHasanApplicationId,
@@ -430,6 +440,7 @@ export {
   hydrateHalalProjectForViewer,
   hydrateQardHasanForViewer,
   hydrateProfileChangeRequestsForViewer,
+  isAdminOnlyIdCode,
   isAdminOnlyUser,
   isCanonicalMobileAlreadyRegistered,
   isSavingOnOrAfterProjectStart,
@@ -438,6 +449,9 @@ export {
   isMeetingAudienceAllowed,
   isMeetingDueFor30MinReminder,
   isMonthlyPdfScheduleDue,
+  parseAdminOnlyIdNumber,
+  redactAdminCodeForViewer,
+  redactTextAdminCodes,
   isPushServerConfigured,
   isSafeUploadedUrl,
   isSessionRole,
@@ -856,6 +870,11 @@ export function hydrateP2pAssignmentForViewer(
   viewer: { id: string; role: UserRole },
   state: DatabaseState
 ): P2pPaymentAssignment {
+  const viewerIsAdmin = viewer.role === 'admin';
+  const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
+  const redactedAssignedByCode = viewerIsAdmin
+    ? assignment.assignedByCode
+    : redactAdminCodeForViewer(assignment.assignedByCode, assignment.assignedById, adminSets!, false);
   const canViewFull =
     assignment.payerUserId === viewer.id ||
     assignment.recipientUserId === viewer.id ||
@@ -863,6 +882,7 @@ export function hydrateP2pAssignmentForViewer(
   if (!canViewFull) {
     return {
       ...assignment,
+      assignedByCode: redactedAssignedByCode,
       recipientAccountFull: undefined,
       assigneePaymentDetails: undefined,
     };
@@ -871,6 +891,7 @@ export function hydrateP2pAssignmentForViewer(
   const payout = targetQardHasan ? resolveQardHasanPayoutInfo(state, targetQardHasan) : null;
   return {
     ...assignment,
+    assignedByCode: redactedAssignedByCode,
     recipientProvider: assignment.recipientProvider || payout?.provider,
     recipientChannel: assignment.recipientChannel || payout?.payoutChannel,
     recipientAccountMasked: assignment.recipientAccountMasked || payout?.accountMasked,

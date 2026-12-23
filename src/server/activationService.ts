@@ -6,6 +6,7 @@ import type {
   UsedActivationOtpRecord,
   UserRegistrationDetails,
 } from '../types/cooperative.ts';
+import { formatAdminOnlyIdCode, parseAdminOnlyIdNumber } from '../utils/roles.ts';
 import { appendAuditLog, queueEmailNotification } from './cooperativeService.ts';
 import { computeSha256Hash, decryptSensitiveObject, encryptSensitiveObject } from './crypto.ts';
 import type { StoredUser, DatabaseState } from './database.ts';
@@ -192,6 +193,42 @@ export function generateNextAdminCreatedMemberId(
     exhaustedErrorCode: 'ADMIN_MEMBER_CODE_EXHAUSTED',
     excludeUserId: options?.excludeUserId,
   });
+}
+
+/**
+ * Generates the next unique Admin-Only governance ID (AD01, AD02, AD03, ...).
+ * Reuses the lowest unoccupied sequential number when an admin-only account is
+ * removed or converted back to a participating member.
+ */
+export function generateNextAdminOnlyId(
+  users: StoredUser[],
+  options?: { excludeUserId?: string }
+): string {
+  const excludeId = options?.excludeUserId;
+  const takenCodes = new Set<string>();
+  const occupiedNums = new Set<number>();
+
+  for (const u of users) {
+    if (excludeId && u.id === excludeId) continue;
+    const candidates = [u.memberCode, u.activationMeta?.memberCode].filter(Boolean) as string[];
+    for (const rawCode of candidates) {
+      const normalized = normalizeMemberIdInput(rawCode);
+      takenCodes.add(normalized);
+      const parsed = parseAdminOnlyIdNumber(normalized);
+      if (parsed !== null) {
+        occupiedNums.add(parsed);
+      }
+    }
+  }
+
+  for (let num = 1; num <= 9999; num += 1) {
+    const candidate = formatAdminOnlyIdCode(num);
+    if (!occupiedNums.has(num) && !takenCodes.has(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error('ADMIN_ONLY_CODE_EXHAUSTED');
 }
 
 /**

@@ -29,6 +29,7 @@ import type {
   UserRole,
   UserStatus,
 } from '../types/cooperative.ts';
+import { isAdminOnlyUser } from '../utils/roles.ts';
 import {
   isValidYearMonth,
   normalizeSavingRateReviews,
@@ -317,7 +318,7 @@ function hydrateReadCachesFromState(state: DatabaseState): void {
     value: structuredClone(state.notices || []),
     expiresAt: now + PUBLIC_SLICE_CACHE_TTL_MS,
   };
-  const activeUsers = state.users.filter((u) => u.status === 'active');
+  const activeUsers = state.users.filter((u) => u.status === 'active' && !isAdminOnlyUser(u));
   runtime.bootstrapSummaryCache = {
     value: {
       hasMembers: state.users.length > 0,
@@ -1373,20 +1374,22 @@ export async function loadUserBootstrapSummary(): Promise<UserBootstrapSummary> 
   }
   const res = await executeWithDatabaseRecovery((database) =>
     database
-      .collection<Pick<StoredUser, 'name' | 'memberCode' | 'status'>>(DATABASE_COLLECTIONS.users)
-      .find({}, { projection: { _id: 0, name: 1, memberCode: 1, status: 1 } })
+      .collection<Pick<StoredUser, 'name' | 'memberCode' | 'status' | 'role' | 'roles'>>(
+        DATABASE_COLLECTIONS.users
+      )
+      .find({}, { projection: { _id: 0, name: 1, memberCode: 1, status: 1, role: 1, roles: 1 } })
       .toArray()
   );
   if (!res.usedPrimaryDatabase) {
     const state = readLocalDatabase();
-    const active = state.users.filter((u) => u.status === 'active');
+    const active = state.users.filter((u) => u.status === 'active' && !isAdminOnlyUser(u));
     return {
       hasMembers: state.users.length > 0,
       activeMembersCount: active.length,
       activeReferences: active.map((u) => ({ name: u.name, memberCode: u.memberCode })),
     };
   }
-  const active = res.value.filter((u) => u.status === 'active');
+  const active = res.value.filter((u) => u.status === 'active' && !isAdminOnlyUser(u));
   const summary: UserBootstrapSummary = {
     hasMembers: res.value.length > 0,
     activeMembersCount: active.length,

@@ -3,6 +3,7 @@ import {
   EMAIL_BRAND_TAG,
   appendAuditLog,
   broadcastRealtimeEvent,
+  buildAdminOnlyIdSets,
   buildLegacyMinutesSummaryFromEntries,
   canUserFinalizeMeetingMinutes,
   canUserViewMeeting,
@@ -25,6 +26,7 @@ import {
   maybeTriggerMeetingReminderSweep,
   path,
   queueEmailNotification,
+  redactAdminCodeForViewer,
   requireAuth,
   requireGovernanceAccess,
   requireShuraAccess,
@@ -482,12 +484,58 @@ apiRouter.get('/meetings', requireAuth, async (req: AuthenticatedRequest, res) =
       const parsed = Date.parse(String(val ?? ''));
       return Number.isFinite(parsed) ? parsed : 0;
     };
+    const viewerIsAdmin = viewer.role === 'admin';
+    const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
     const meetings = [...(state.meetings || [])]
       .filter((m) => canUserViewMeeting(m, viewer.id, viewFlags))
       .sort((a, b) => {
         const diff = toSortKey(b.scheduledFor) - toSortKey(a.scheduledFor);
         if (diff !== 0) return diff;
         return String(b.scheduledFor || '').localeCompare(String(a.scheduledFor || ''));
+      })
+      .map((m) => {
+        if (viewerIsAdmin || !adminSets) return m;
+        return {
+          ...m,
+          ...(m.rsvps
+            ? {
+                rsvps: m.rsvps.map((r) => ({
+                  ...r,
+                  memberCode: redactAdminCodeForViewer(r.memberCode, r.memberId, adminSets, false),
+                })),
+              }
+            : {}),
+          ...(m.rescheduleRequests
+            ? {
+                rescheduleRequests: m.rescheduleRequests.map((rq) => ({
+                  ...rq,
+                  requesterCode: redactAdminCodeForViewer(
+                    rq.requesterCode,
+                    rq.requesterId,
+                    adminSets,
+                    false
+                  ),
+                })),
+              }
+            : {}),
+          ...(m.minutesEntries
+            ? {
+                minutesEntries: m.minutesEntries.map((me) => ({
+                  ...me,
+                  ...(me.authorCode
+                    ? {
+                        authorCode: redactAdminCodeForViewer(
+                          me.authorCode,
+                          me.authorId,
+                          adminSets,
+                          false
+                        ),
+                      }
+                    : {}),
+                })),
+              }
+            : {}),
+        };
       });
     res.json({ meetings });
   } catch (err) {

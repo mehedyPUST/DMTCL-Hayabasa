@@ -2,9 +2,12 @@ import type { Router } from 'express';
 import {
   appendAuditLog,
   broadcastRealtimeEvent,
+  buildAdminOnlyIdSets,
+  loadDatabaseState,
   loadFaqsOnly,
   loadNoticesOnly,
   queueEmailNotification,
+  redactAdminCodeForViewer,
   requireAuth,
   requireGovernanceAccess,
   requireRole,
@@ -25,14 +28,27 @@ const VALID_NOTICE_PRIORITIES: ReadonlySet<NoticePriority> = new Set([
   'urgent',
 ]);
 
-apiRouter.get('/notices', requireAuth, async (_req: AuthenticatedRequest, res) => {
+apiRouter.get('/notices', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const rawNotices = await loadNoticesOnly();
-    const notices = [...rawNotices].sort((a, b) => {
-      const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
-      if (pinDiff !== 0) return pinDiff;
-      return b.createdAt.localeCompare(a.createdAt);
-    });
+    const viewerIsAdmin = req.authUser?.role === 'admin';
+    const [rawNotices, adminSets] = await Promise.all([
+      loadNoticesOnly(),
+      viewerIsAdmin ? Promise.resolve(null) : loadDatabaseState().then((s) => buildAdminOnlyIdSets(s.users)),
+    ]);
+    const notices = [...rawNotices]
+      .sort((a, b) => {
+        const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinDiff !== 0) return pinDiff;
+        return b.createdAt.localeCompare(a.createdAt);
+      })
+      .map((n) =>
+        viewerIsAdmin
+          ? n
+          : {
+              ...n,
+              authorCode: redactAdminCodeForViewer(n.authorCode, n.authorId, adminSets!, false),
+            }
+      );
     res.json({ notices });
   } catch (err) {
     console.error('Fetch notices error:', err);

@@ -57,8 +57,10 @@ import {
   isNotificationForUser,
 } from '../utils/notificationAlerts.ts';
 import {
+  buildAdminOnlyIdSets,
   isAdminOnlyUser,
   normalizeUserRoles,
+  redactAdminCodeForViewer,
   resolveAvailableSessionRoles,
   resolveEffectiveActiveSessionRole,
   userHasRole,
@@ -1214,7 +1216,15 @@ export function buildDashboardOverview(
       ...(committeeAccess.smsReceiverSeat
         ? {
             smsReceiverMemberName: committeeAccess.smsReceiverSeat.memberName,
-            smsReceiverMemberCode: committeeAccess.smsReceiverSeat.memberCode,
+            smsReceiverMemberCode:
+              currentUser.role === 'admin'
+                ? committeeAccess.smsReceiverSeat.memberCode
+                : redactAdminCodeForViewer(
+                    committeeAccess.smsReceiverSeat.memberCode,
+                    committeeAccess.smsReceiverSeat.memberId,
+                    buildAdminOnlyIdSets(state.users),
+                    false
+                  ),
           }
         : {}),
       activeSessionRole,
@@ -1649,9 +1659,11 @@ export function hydrateDecisionPollForViewer(
 
 export function buildMemberSummaries(
   state: DatabaseState,
-  includeRegistrationDetails = false
+  includeRegistrationDetails = false,
+  viewerIsAdmin = includeRegistrationDetails
 ): MemberSummary[] {
   const projectStartDate = resolveProjectStartDate(state.fundConfig);
+  const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
   const fcmTokensByUserId = includeRegistrationDetails
     ? (state.fcmTokens || []).reduce((map, rec) => {
         if (!rec?.userId || !rec?.token) return map;
@@ -1746,7 +1758,9 @@ export function buildMemberSummaries(
       email: u.email,
       role: u.role,
       roles: normalizeUserRoles(u.role, u.roles),
-      memberCode: u.memberCode,
+      memberCode: viewerIsAdmin
+        ? u.memberCode
+        : redactAdminCodeForViewer(u.memberCode, u.id, adminSets!, false),
       status: u.status,
       joinedAt: u.joinedAt,
       phoneMasked: u.phoneMasked,
@@ -1903,10 +1917,15 @@ export function buildMemberPublicProfile(
       status: 'approved' as const,
     }));
 
+  const targetIsAdminOnly = isAdminOnlyUser(target);
+  const viewerIsAdmin = viewer.role === 'admin';
+  const safeMemberCode =
+    viewerIsAdmin || !targetIsAdminOnly ? target.memberCode : '';
+
   return {
     id: target.id,
     name: target.name,
-    memberCode: target.memberCode,
+    memberCode: safeMemberCode,
     role: target.role,
     status: target.status,
     joinedAt: target.joinedAt,
@@ -1921,24 +1940,43 @@ export function buildMemberPublicProfile(
       referenceMemberName: reg?.referenceMemberName || undefined,
       joinedAt: target.joinedAt,
     },
-    fundSummary: {
-      currency: state.fundConfig.currency,
-      monthlyTarget: resolveMonthlySavingTarget(state.fundConfig, currentMonthKey, now),
-      totalSaved,
-      approvedSavingsCount: memberApproved.length,
-      pendingSavingsCount: memberPending.length,
-      approvedMonthsCount,
-      currentStreakMonths: streak,
-      consistencyScore,
-      currentMonthPaid,
-      fundSharePct,
-      totalProfitDistributed,
-      activeQardHasanBalance,
-      totalRepaid,
-      totalQardHasansTakenCount: takenQardHasans.length,
-      qardHasansRepaidCount,
-      recentSavings,
-    },
+    fundSummary: targetIsAdminOnly
+      ? {
+          currency: state.fundConfig.currency,
+          monthlyTarget: 0,
+          totalSaved: 0,
+          approvedSavingsCount: 0,
+          pendingSavingsCount: 0,
+          approvedMonthsCount: 0,
+          currentStreakMonths: 0,
+          consistencyScore: 0,
+          currentMonthPaid: false,
+          fundSharePct: 0,
+          totalProfitDistributed: 0,
+          activeQardHasanBalance: 0,
+          totalRepaid: 0,
+          totalQardHasansTakenCount: 0,
+          qardHasansRepaidCount: 0,
+          recentSavings: [],
+        }
+      : {
+          currency: state.fundConfig.currency,
+          monthlyTarget: resolveMonthlySavingTarget(state.fundConfig, currentMonthKey, now),
+          totalSaved,
+          approvedSavingsCount: memberApproved.length,
+          pendingSavingsCount: memberPending.length,
+          approvedMonthsCount,
+          currentStreakMonths: streak,
+          consistencyScore,
+          currentMonthPaid,
+          fundSharePct,
+          totalProfitDistributed,
+          activeQardHasanBalance,
+          totalRepaid,
+          totalQardHasansTakenCount: takenQardHasans.length,
+          qardHasansRepaidCount,
+          recentSavings,
+        },
   };
 }
 
@@ -2050,11 +2088,11 @@ export function buildGoogleSheetsBlueprint(
     ['Approved Loans Deducted (-)', totalQardHasansDeducted, `${approvedQardHasans.length} approved/active/repaid loans`],
     ['Verified Repayments (+)', totalRepaid, 'Installments returned to fund'],
     ['Central Fund Balance (=)', centralBalance, 'Live available cooperative treasury'],
-    ['Active Members', state.users.filter((u) => u.status === 'active').length, 'Eligible voters'],
+    ['Active Members', state.users.filter((u) => u.status === 'active' && !isAdminOnlyUser(u)).length, 'Eligible voters'],
     ['Last Blueprint Generated', new Date().toISOString(), 'Jiran'],
   ];
 
-  const memberSummaries = buildMemberSummaries(state);
+  const memberSummaries = buildMemberSummaries(state, false, true);
   const memberRows: (string | number)[][] = [
     [
       'Member Code',
@@ -3111,6 +3149,9 @@ export function verifyDigitalAgreementByToken(
   const projectHeading = state.fundConfig?.fundName?.trim() || 'Jiran Housing Fund';
 
   for (const user of state.users || []) {
+    if (isAdminOnlyUser(user)) {
+      continue;
+    }
     let reg: UserRegistrationDetails | undefined;
     if (user.encryptedRegistrationDetails) {
       try {
@@ -3368,8 +3409,26 @@ function hydrateActiveTermSnapshots(state: DatabaseState, term: CommitteeTerm): 
 
 export function buildCommitteesOverview(
   state: DatabaseState,
-  referenceDate = new Date()
+  referenceDate = new Date(),
+  viewerIsAdmin = true
 ): CommitteesOverviewPayload {
+  const adminSets = viewerIsAdmin ? null : buildAdminOnlyIdSets(state.users);
+  const redactCode = (code: string, userId?: string) =>
+    viewerIsAdmin ? code : redactAdminCodeForViewer(code, userId, adminSets!, false);
+  const redactSeat = (seat: CommitteeMemberSeat): CommitteeMemberSeat => ({
+    ...seat,
+    memberCode: redactCode(seat.memberCode, seat.memberId),
+  });
+  const redactTerm = (term: CommitteeTerm): CommitteeTerm =>
+    viewerIsAdmin
+      ? term
+      : {
+          ...term,
+          shuraMembers: (term.shuraMembers || []).map(redactSeat),
+          accountsMembers: (term.accountsMembers || []).map(redactSeat),
+          bankHolderMembers: (term.bankHolderMembers || []).map(redactSeat),
+        };
+
   const activeUsers = (state.users || [])
     .filter((u) => u.status === 'active')
     .sort((a, b) => a.memberCode.localeCompare(b.memberCode) || a.name.localeCompare(b.name));
@@ -3380,7 +3439,12 @@ export function buildCommitteesOverview(
 
   const siteAdmins = activeUsers
     .filter((u) => userHasRole(u, 'admin'))
-    .map(toCommitteeEligibleMember);
+    .map((u) => {
+      const entry = toCommitteeEligibleMember(u);
+      return viewerIsAdmin
+        ? entry
+        : { ...entry, memberCode: redactCode(entry.memberCode, entry.id) };
+    });
 
   const terms = [...(state.committeeTerms || [])].sort(
     (a, b) =>
@@ -3390,8 +3454,8 @@ export function buildCommitteesOverview(
   );
 
   const rawActive = terms.find((t) => t.status === 'active') || null;
-  const activeTerm = rawActive ? hydrateActiveTermSnapshots(state, rawActive) : null;
-  const historyTerms = terms.filter((t) => t.status === 'archived');
+  const activeTerm = rawActive ? redactTerm(hydrateActiveTermSnapshots(state, rawActive)) : null;
+  const historyTerms = terms.filter((t) => t.status === 'archived').map(redactTerm);
 
   const todayYmd = getDhakaTodayYmd(referenceDate);
   let isActiveTermExpired = false;

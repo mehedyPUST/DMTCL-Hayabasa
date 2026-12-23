@@ -228,3 +228,81 @@ export function isAdminOnlyUser(
   const roles = normalizeUserRoles(user.role, user.roles);
   return roles.length === 1 && roles[0] === 'admin';
 }
+
+export function formatAdminOnlyIdCode(num: number): string {
+  return `AD${String(Math.max(1, Math.floor(num))).padStart(2, '0')}`;
+}
+
+export function parseAdminOnlyIdNumber(code?: string | null): number | null {
+  if (!code) return null;
+  const normalized = String(code).trim().replace(/\s+/g, '').toUpperCase();
+  const match = normalized.match(/^AD-?(\d+)$/i);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function isAdminOnlyIdCode(code?: string | null): boolean {
+  return parseAdminOnlyIdNumber(code) !== null;
+}
+
+export interface AdminOnlyIdSets {
+  userIds: Set<string>;
+  codes: Set<string>;
+}
+
+export function buildAdminOnlyIdSets(
+  users: ReadonlyArray<{
+    id?: string;
+    role?: unknown;
+    roles?: unknown;
+    memberCode?: string | null;
+    activationMeta?: { memberCode?: string | null } | null;
+  }> = []
+): AdminOnlyIdSets {
+  const userIds = new Set<string>();
+  const codes = new Set<string>();
+  for (const u of users) {
+    if (!isAdminOnlyUser(u)) continue;
+    if (u.id) userIds.add(u.id);
+    const candidates = [u.memberCode, u.activationMeta?.memberCode];
+    for (const raw of candidates) {
+      const normalized = String(raw || '').trim().replace(/\s+/g, '').toUpperCase();
+      if (normalized && normalized !== 'PENDING') {
+        codes.add(normalized);
+      }
+    }
+  }
+  return { userIds, codes };
+}
+
+export function redactAdminCodeForViewer(
+  code: string | undefined | null,
+  userId: string | undefined | null,
+  sets: AdminOnlyIdSets,
+  viewerIsAdmin: boolean
+): string {
+  const raw = String(code || '').trim();
+  if (!raw || viewerIsAdmin) return raw;
+  const normalized = raw.replace(/\s+/g, '').toUpperCase();
+  if (userId && sets.userIds.has(userId)) return '';
+  if (sets.codes.has(normalized) || isAdminOnlyIdCode(normalized)) return '';
+  return raw;
+}
+
+export function redactTextAdminCodes(
+  text: string | undefined | null,
+  sets?: AdminOnlyIdSets
+): string {
+  if (!text) return '';
+  let result = String(text).replace(/\bAD-?\d{2,}\b/gi, '[protected]');
+  if (sets && sets.codes.size > 0) {
+    for (const code of sets.codes) {
+      if (!code || code.length < 3) continue;
+      const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      result = result.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), '[protected]');
+    }
+  }
+  return result;
+}
+
