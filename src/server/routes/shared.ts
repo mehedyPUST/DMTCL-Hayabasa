@@ -235,6 +235,7 @@ import {
   verifyMemberSecretCredential,
 } from '../loanWorkflowService.ts';
 import {
+  EMAIL_BRAND_TAG,
   buildEmailTemplatePreview,
   getSmtpAuthCooldownStatus,
   getSmtpStatusSummary,
@@ -503,6 +504,7 @@ export {
   sanitizeRoleArray,
   sanitizeSignedQardHasanDocumentForViewer,
   sanitizeUser,
+  EMAIL_BRAND_TAG,
   sendEmail,
   sendMemberActivationCodesEmail,
   sendMemberCodeUpdatedEmail,

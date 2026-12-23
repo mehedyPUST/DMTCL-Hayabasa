@@ -1,5 +1,6 @@
 import type { Router } from 'express';
 import {
+  EMAIL_BRAND_TAG,
   appendAuditLog,
   broadcastRealtimeEvent,
   buildLegacyMinutesSummaryFromEntries,
@@ -822,7 +823,6 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
         const recipients = scheduler
           ? [scheduler]
           : activeUsers.filter((u) => u.role === 'admin');
-        const fundName = draft.fundConfig?.fundName || 'Jiran Housing Fund';
         const subject = `Reschedule request: ${meeting.title}`;
 
         for (const recipient of recipients) {
@@ -846,7 +846,7 @@ apiRouter.post('/meetings/:id/rsvp', requireAuth, async (req: AuthenticatedReque
           if (recipient.email) {
             schedulerEmails.push({
               to: recipient.email,
-              subject: `[${fundName}] ${subject}`,
+              subject: `${EMAIL_BRAND_TAG} — ${subject}`,
               text: bodyText,
             });
           }
@@ -972,7 +972,6 @@ apiRouter.post(
         foundRequest = true;
 
         const nowIso = new Date().toISOString();
-        const fundName = draft.fundConfig?.fundName || 'Jiran Housing Fund';
 
         if (action === 'reschedule' && normalizedNewScheduledFor) {
           const previousScheduledFor = meeting.scheduledFor;
@@ -1027,7 +1026,7 @@ apiRouter.post(
             if (member.email) {
               outgoingEmails.push({
                 to: member.email,
-                subject: `[${fundName}] ${subject}`,
+                subject: `${EMAIL_BRAND_TAG} — ${subject}`,
                 text: bodyText,
               });
             }
@@ -1083,7 +1082,7 @@ apiRouter.post(
             if (requester.email) {
               outgoingEmails.push({
                 to: requester.email,
-                subject: `[${fundName}] ${subject}`,
+                subject: `${EMAIL_BRAND_TAG} — ${subject}`,
                 text: bodyText,
               });
             }

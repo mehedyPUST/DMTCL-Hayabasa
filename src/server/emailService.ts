@@ -15,6 +15,8 @@ import {
 } from '../utils/emailTemplates.ts';
 import { stripCrlf } from '../utils/safeUrl.ts';
 
+export const EMAIL_BRAND_TAG = 'Jiran (জীরান)';
+
 export interface EmailSendResult {
   sent: boolean;
   messageId?: string;
@@ -416,7 +418,7 @@ export function buildTransactionSummaryEmailPayload(
   });
 
   const subject =
-    rendered.subject || `[Jiran] ${input.eventTitle} — ${amountFormatted} (${input.referenceId})`;
+    rendered.subject || `${EMAIL_BRAND_TAG} — ${input.eventTitle} — ${amountFormatted} (${input.referenceId})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -513,7 +515,7 @@ export function buildTempPasswordEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = rendered.subject || `[Jiran] Temporary Password Reset (${options.memberCode})`;
+  const subject = rendered.subject || `${EMAIL_BRAND_TAG} — Temporary Password Reset (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -587,7 +589,7 @@ export function buildPasswordResetAdminAlertEmailPayload(options: {
   });
 
   const subject =
-    rendered.subject || `[Jiran] Password Reset Request: ${options.memberName} (${options.memberCode})`;
+    rendered.subject || `${EMAIL_BRAND_TAG} — Password Reset Request: ${options.memberName} (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -634,7 +636,7 @@ export function buildPasswordResetOtpEmailPayload(options: {
   fundName: string;
 }): { subject: string; text: string; html: string } {
   const safeFundName = options.fundName || 'Jiran Housing Fund';
-  const subject = `[${safeFundName}] Password Reset OTP: ${options.otp}`;
+  const subject = `${EMAIL_BRAND_TAG} — Password Reset OTP: ${options.otp}`;
   const headerTop = '#047857';
   const headerBottom = darkenHexColor(headerTop);
 
@@ -703,7 +705,7 @@ export function buildAdminDeleteMemberOtpEmailPayload(options: {
 }): { subject: string; text: string; html: string } {
   const safeFundName = stripCrlf(options.fundName || 'Jiran Housing Fund');
   const safeOtp = stripCrlf(options.otp);
-  const subject = `[${safeFundName}] Admin Verification OTP to Remove Account: ${safeOtp}`;
+  const subject = `${EMAIL_BRAND_TAG} — Admin Verification OTP to Remove Account: ${safeOtp}`;
   const headerTop = '#b91c1c';
   const headerBottom = darkenHexColor(headerTop);
 
@@ -814,7 +816,7 @@ export function buildMonthlyPdfSummaryEmailPayload(options: {
     activeQardHasanTotal: activeQardHasanTotalText,
   });
 
-  const subject = rendered.subject || `[Jiran] Monthly Fund Summary PDF — ${options.monthKey}`;
+  const subject = rendered.subject || `${EMAIL_BRAND_TAG} — Monthly Fund Summary PDF — ${options.monthKey}`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -987,7 +989,7 @@ export function buildRegistrationPendingAdminEmailPayload(options: {
 
   const subject =
     rendered.subject ||
-    `[Jiran] New Member Signup Request: ${options.applicantName} (${options.applicantCode})`;
+    `${EMAIL_BRAND_TAG} — New Member Signup Request: ${options.applicantName} (${options.applicantCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -1060,7 +1062,7 @@ export function buildRegistrationApprovedEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = rendered.subject || `[Jiran] Membership Approved — Welcome (${options.memberCode})`;
+  const subject = rendered.subject || `${EMAIL_BRAND_TAG} — Membership Approved — Welcome (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -1119,7 +1121,7 @@ export function buildMemberActivationCodesEmailPayload(options: {
   const resolved = resolveEmailTemplate('registrationApproved', options.templateOverrides);
   const headerTop = resolved.headerColor || '#059669';
   const headerBottom = darkenHexColor(headerTop);
-  const subject = `[Jiran] Membership Approved — Member ID (${options.memberCode}) & Activation OTP`;
+  const subject = `${EMAIL_BRAND_TAG} — Membership Approved — Member ID (${options.memberCode}) & Activation OTP`;
 
   const text = [
     `Assalamu Alaikum ${options.memberName},`,
@@ -1210,7 +1212,7 @@ export function buildMembershipActivatedConfirmationEmailPayload(options: {
     fundName: options.fundName,
   });
 
-  const subject = `[Jiran] Membership Confirmed & Activated — Welcome (${options.memberCode})`;
+  const subject = `${EMAIL_BRAND_TAG} — Membership Confirmed & Activated — Welcome (${options.memberCode})`;
   const headerTop = rendered.headerColor;
   const headerBottom = darkenHexColor(headerTop);
 
@@ -1360,7 +1362,7 @@ export function buildMemberCodeUpdatedEmailPayload(options: {
   fundName: string;
 }): { subject: string; text: string; html: string } {
   const safeFundName = options.fundName.trim() || 'Jiran Housing Fund';
-  const subject = `[Jiran] Member Account ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
+  const subject = `${EMAIL_BRAND_TAG} — Member Account ID Updated: ${options.previousMemberCode} → ${options.newMemberCode}`;
 
   const text = [
     `Assalamu Alaikum ${options.memberName},`,

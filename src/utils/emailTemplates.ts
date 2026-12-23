@@ -40,7 +40,7 @@ export const EMAIL_HEADER_COLOR_PRESETS: Array<{ label: string; hex: string }> =
 
 export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplateFormat> = {
   transactionSummary: {
-    subject: '[Jiran] {{eventTitle}} — {{amount}} ({{referenceId}})',
+    subject: 'Jiran (জীরান) — {{eventTitle}} — {{amount}} ({{referenceId}})',
     greeting: 'Assalamu Alaikum {{recipientName}},',
     introBody: '{{summaryText}}',
     footerNote:
@@ -48,7 +48,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplateForm
     headerColor: '#059669',
   },
   registrationApproved: {
-    subject: '[Jiran] Membership Approved — Welcome ({{memberCode}})',
+    subject: 'Jiran (জীরান) — Membership Approved — Welcome ({{memberCode}})',
     greeting: 'Assalamu Alaikum {{memberName}},',
     introBody:
       'Your cooperative membership application for {{fundName}} has been verified and approved by administrator {{adminName}}.',
@@ -57,7 +57,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplateForm
     headerColor: '#059669',
   },
   registrationPendingAdmin: {
-    subject: '[Jiran] New Member Signup Request: {{applicantName}} ({{applicantCode}})',
+    subject: 'Jiran (জীরান) — New Member Signup Request: {{applicantName}} ({{applicantCode}})',
     greeting: 'Assalamu Alaikum Administrator,',
     introBody:
       '{{applicantName}} ({{applicantCode}}) submitted a cooperative membership application for {{fundName}}.',
@@ -66,7 +66,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplateForm
     headerColor: '#0f766e',
   },
   tempPassword: {
-    subject: '[Jiran] Temporary Password Reset ({{memberCode}})',
+    subject: 'Jiran (জীরান) — Temporary Password Reset ({{memberCode}})',
     greeting: 'Assalamu Alaikum {{memberName}} ({{memberCode}}),',
     introBody:
       'Administrator {{adminName}} has processed your password reset request for {{fundName}} and generated a temporary credential for your account.',
@@ -75,7 +75,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplateForm
     headerColor: '#059669',
   },
   passwordResetAdminAlert: {
-    subject: '[Jiran] Password Reset Request: {{memberName}} ({{memberCode}})',
+    subject: 'Jiran (জীরান) — Password Reset Request: {{memberName}} ({{memberCode}})',
     greeting: 'Assalamu Alaikum Administrator,',
     introBody:
       '{{memberName}} ({{memberCode}} · {{memberEmail}}) submitted a forgotten-password reset request for {{fundName}}.',
@@ -84,7 +84,7 @@ export const DEFAULT_EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplateForm
     headerColor: '#0f766e',
   },
   monthlyPdfSummary: {
-    subject: '[Jiran] Monthly Fund Summary PDF — {{monthKey}}',
+    subject: 'Jiran (জীরান) — Monthly Fund Summary PDF — {{monthKey}}',
     greeting: 'Assalamu Alaikum {{recipientName}},',
     introBody:
       'Please find attached the monthly audited PDF statement for {{monthKey}} from {{fundName}}.',

@@ -1,6 +1,7 @@
 import type { Router } from 'express';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
+  EMAIL_BRAND_TAG,
   GoogleIdTokenError,
   IDENTITY_DOC_CATEGORIES,
   QRCode,
@@ -774,7 +775,7 @@ apiRouter.post('/auth/reset-password-otp', passwordResetVerifyLimiter, async (re
       });
       void sendEmail({
         to: info.email,
-        subject: `[${info.fundName}] Password Changed Successfully`,
+        subject: `${EMAIL_BRAND_TAG} — Password Changed Successfully`,
         text: `Assalamu Alaikum ${info.name},\n\nYour password for account (${info.memberCode}) was successfully updated using email OTP verification. Previous sessions have been signed out for security.\n\nIf you did not perform this action, please contact an administrator immediately.`,
         category: 'password_reset',
       }).catch((err) => {

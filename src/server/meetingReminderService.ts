@@ -6,6 +6,7 @@ import type {
 import type { DatabaseState } from './database.ts';
 import { toSafeHref } from '../utils/safeUrl.ts';
 import { queueEmailNotification } from './cooperativeService.ts';
+import { EMAIL_BRAND_TAG } from './emailService.ts';
 import { getMemberCommitteeAccess } from './loanWorkflowService.ts';
 
 export const MEETING_REMINDER_WINDOW_MS = 30 * 60 * 1000;
@@ -284,7 +285,7 @@ export function applyMeetingRemindersToState(
         emails.push({
           to: member.email,
           recipientName: member.name,
-          subject: `[${fundName}] ${subject}`,
+          subject: `${EMAIL_BRAND_TAG} — ${subject}`,
           text,
           html: buildMeetingReminderHtml({
             fundName,

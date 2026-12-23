@@ -1196,7 +1196,7 @@ describe('ImageKit.io media storage, semantic naming & PDF/photo validation', ()
       state,
       {
         to: ['bilal@jirancoop.org'],
-        subject: '[Jiran] Temporary Password Reset (AC-002)',
+        subject: 'Jiran (জীরান) — Temporary Password Reset (AC-002)',
         text: 'Assalamu Alaikum Bilal,\nTemporary Password: Jrn-SECRET99\nSign in soon.',
         category: 'password_reset',
         attachments: [
