@@ -387,7 +387,7 @@ export function IdentityDocOptimizerModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.16 }}
           onClick={handleClose}
-          className="fixed inset-0 z-[90] flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pt-[max(1rem,env(safe-area-inset-top))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] bg-slate-950/65 backdrop-blur-xs"
+          className="fixed inset-0 z-[90] flex items-center justify-center overscroll-none pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pt-[max(1rem,env(safe-area-inset-top))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] bg-slate-950/65 backdrop-blur-xs"
         >
           <motion.div
             role="dialog"
@@ -398,7 +398,7 @@ export function IdentityDocOptimizerModal({
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto scrollbar-subtle rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white dark:bg-[#001E2B] shadow-2xl p-4 sm:p-6 space-y-4"
+            className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain scrollbar-subtle rounded-2xl border border-slate-200/90 dark:border-[#163948] bg-white dark:bg-[#001E2B] shadow-2xl p-4 sm:p-6 space-y-4"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-3">

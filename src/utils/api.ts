@@ -819,7 +819,7 @@ export const api = {
     const opts = typeof options === 'string' ? { name: options } : options || {};
     const DIRECT_IMAGEKIT_THRESHOLD_BYTES = 2.5 * 1024 * 1024;
 
-    const readFileAsDataUrlWithTimeout = (target: File, timeoutMs = 15_000) =>
+    const readFileAsDataUrlWithTimeout = (target: File, timeoutMs = 10_000) =>
       new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         let settled = false;
@@ -865,16 +865,21 @@ export const api = {
         expire?: number;
         signature?: string;
         category?: UploadDocumentCategory;
-      }>('/api/upload/imagekit-auth', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: opts.name || file.name,
-          category: opts.category,
-          subject: opts.subject,
-          folderOwner: opts.folderOwner,
-          mimeType: file.type || undefined,
-        }),
-      });
+      }>(
+        '/api/upload/imagekit-auth',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: opts.name || file.name,
+            category: opts.category,
+            subject: opts.subject,
+            folderOwner: opts.folderOwner,
+            mimeType: file.type || undefined,
+          }),
+        },
+        false,
+        8_000
+      );
 
       if (
         !auth.available ||
@@ -907,7 +912,7 @@ export const api = {
             method: 'POST',
             body: form,
           },
-          25_000
+          20_000
         );
         ikRes = await promise;
       } catch (err) {
@@ -995,7 +1000,7 @@ export const api = {
           }),
         },
         false,
-        30_000
+        25_000
       );
     } catch (err) {
       if ((err as { status?: number })?.status === 413) {

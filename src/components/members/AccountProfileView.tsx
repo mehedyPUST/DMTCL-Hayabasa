@@ -91,7 +91,7 @@ import {
   OTHER_RELATION_VALUE,
   type NomineeDraft,
 } from '../../utils/profileChanges.ts';
-import { MAX_IDENTITY_DOC_BYTES } from '../../utils/imageOptimize.ts';
+import { MAX_IDENTITY_DOC_BYTES, optimizePhotoForUpload } from '../../utils/imageOptimize.ts';
 import { ActionModal, type ActionModalDetailItem } from '../forms/ActionModal.tsx';
 import { JiranLogo } from '../layout/JiranLogo.tsx';
 import { useCoopSession } from '../layout/AppProviders.tsx';
@@ -269,6 +269,8 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
   editFormOpenRef.current = expandedTopics.contact;
   const mediaBusyRef = useRef(false);
   const nomineesRef = useRef<NomineeDraft[]>([]);
+  const activeUploadSlotsRef = useRef<Set<string>>(new Set());
+  const signatureSelectSeqRef = useRef(0);
 
   const toggleTopic = useCallback(
     (topic: 'credentials' | 'contact' | 'password' | 'mobilePin' | 'totp' | 'alerts') => {
@@ -739,6 +741,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (activeUploadSlotsRef.current.has('applicant-photo')) return;
     if (!isValidRasterImageFile(file)) {
       const msg = tSignUp('errInvalidImage');
       setSlotError('applicant-photo', msg);
@@ -752,13 +755,15 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       return;
     }
 
+    activeUploadSlotsRef.current.add('applicant-photo');
     setCredError(null);
     setSlotError('applicant-photo', null);
     setPhotoUploading(true);
 
     try {
-      const res = await api.uploadFile(file, {
-        name: file.name,
+      const fileToUpload = await optimizePhotoForUpload(file);
+      const res = await api.uploadFile(fileToUpload, {
+        name: fileToUpload.name,
         category: 'member-kyc-photo',
         subject: name.trim() || email.trim() || profile.memberCode,
       });
@@ -769,11 +774,14 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       setSlotError('applicant-photo', msg);
       setCredError(msg);
     } finally {
+      activeUploadSlotsRef.current.delete('applicant-photo');
       setPhotoUploading(false);
     }
   }
 
   async function uploadSignatureFile(file: File) {
+    if (activeUploadSlotsRef.current.has('signature')) return;
+    activeUploadSlotsRef.current.add('signature');
     setSignatureUploading(true);
     setCredError(null);
     setSlotError('signature', null);
@@ -790,6 +798,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       setSlotError('signature', msg);
       setCredError(msg);
     } finally {
+      activeUploadSlotsRef.current.delete('signature');
       setSignatureUploading(false);
     }
   }
@@ -812,6 +821,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       return;
     }
 
+    const seq = ++signatureSelectSeqRef.current;
     setCredError(null);
     setSlotError('signature', null);
     const previewUrl = URL.createObjectURL(file);
@@ -830,6 +840,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       settled = true;
       cleanup();
       URL.revokeObjectURL(previewUrl);
+      if (seq !== signatureSelectSeqRef.current) return;
       const msg = tSignUp('errInvalidSignature');
       setSlotError('signature', msg);
       setCredError(msg);
@@ -841,6 +852,10 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       if (settled) return;
       settled = true;
       cleanup();
+      if (seq !== signatureSelectSeqRef.current) {
+        URL.revokeObjectURL(previewUrl);
+        return;
+      }
       const width = img.naturalWidth;
       const height = img.naturalHeight;
       if (!width || !height) {
@@ -969,6 +984,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     e.target.value = '';
     if (!file) return;
     const slotKey = `nominee-${index}-photo`;
+    if (activeUploadSlotsRef.current.has(slotKey)) return;
     if (!isValidRasterImageFile(file)) {
       const msg = tSignUp('errNomineeImage');
       setSlotError(slotKey, msg);
@@ -982,6 +998,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       return;
     }
 
+    activeUploadSlotsRef.current.add(slotKey);
     setCredError(null);
     setSlotError(slotKey, null);
     setNominees((prev) =>
@@ -989,9 +1006,10 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
     );
 
     try {
+      const fileToUpload = await optimizePhotoForUpload(file);
       const nomineeName = nomineesRef.current[index]?.name.trim();
-      const res = await api.uploadFile(file, {
-        name: file.name,
+      const res = await api.uploadFile(fileToUpload, {
+        name: fileToUpload.name,
         category: 'nominee-kyc-photo',
         subject: nomineeName || name.trim() || `nominee-${index + 1}`,
       });
@@ -1007,6 +1025,8 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
       setNominees((prev) =>
         prev.map((item, i) => (i === index ? { ...item, photoUploading: false } : item))
       );
+    } finally {
+      activeUploadSlotsRef.current.delete(slotKey);
     }
   }
 
@@ -3778,7 +3798,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                     </div>
                                     <div className="flex flex-col gap-1 min-w-0">
                                       <label
-                                        className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                        className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                           nominee.photoUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                         }`}
                                       >
@@ -3821,7 +3841,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                   </div>
                                 ) : (
                                   <label
-                                    className={`flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                    className={`relative overflow-hidden flex flex-col items-center justify-center gap-1.5 py-3 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                       nominee.photoUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                                     }`}
                                   >
@@ -3964,7 +3984,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                       </div>
                                       <div className="flex flex-col gap-1 min-w-0">
                                         <label
-                                          className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                          className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                             nominee.identityFrontUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                           }`}
                                         >
@@ -4011,7 +4031,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                     </div>
                                   ) : (
                                     <label
-                                      className={`flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                      className={`relative overflow-hidden flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                         nominee.identityFrontUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                                       }`}
                                     >
@@ -4090,7 +4110,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                       </div>
                                       <div className="flex flex-col gap-1 min-w-0">
                                         <label
-                                          className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                          className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                             nominee.identityBackUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                           }`}
                                         >
@@ -4137,7 +4157,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                     </div>
                                   ) : (
                                     <label
-                                      className={`flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                      className={`relative overflow-hidden flex flex-col items-center justify-center gap-1 py-3 px-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                         nominee.identityBackUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                                       }`}
                                     >
@@ -4232,7 +4252,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                   </div>
                                   <div className="flex flex-col gap-1 min-w-0">
                                     <label
-                                      className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                      className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                         nidFrontUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                       }`}
                                     >
@@ -4275,7 +4295,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                 </div>
                               ) : (
                                 <label
-                                  className={`flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                  className={`relative overflow-hidden flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                     nidFrontUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                                   }`}
                                 >
@@ -4344,7 +4364,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                   </div>
                                   <div className="flex flex-col gap-1 min-w-0">
                                     <label
-                                      className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                      className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                         nidBackUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                       }`}
                                     >
@@ -4387,7 +4407,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                                 </div>
                               ) : (
                                 <label
-                                  className={`flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                                  className={`relative overflow-hidden flex flex-col items-center justify-center gap-1.5 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                     nidBackUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                                   }`}
                                 >
@@ -4469,7 +4489,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                               </div>
                               <div className="flex flex-col gap-1 min-w-0">
                                 <label
-                                  className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                  className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                     photoUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                   }`}
                                 >
@@ -4497,7 +4517,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                             </div>
                           ) : (
                             <label
-                              className={`flex flex-col items-center justify-center gap-1.5 py-4 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                              className={`relative overflow-hidden flex flex-col items-center justify-center gap-1.5 py-4 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                 photoUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                               }`}
                             >
@@ -4615,7 +4635,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                               </div>
                               <div className="flex items-center gap-3">
                                 <label
-                                  className={`text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
+                                  className={`relative overflow-hidden text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline ${
                                     signatureUploading ? 'pointer-events-none opacity-50' : 'cursor-pointer'
                                   }`}
                                 >
@@ -4643,7 +4663,7 @@ export function AccountProfileView({ user, onRefresh }: AccountProfileViewProps)
                             </div>
                           ) : (
                             <label
-                              className={`flex flex-col items-center justify-center gap-2 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
+                              className={`relative overflow-hidden flex flex-col items-center justify-center gap-2 py-3.5 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 text-center transition-colors ${
                                 signatureUploading ? 'pointer-events-none opacity-75' : 'cursor-pointer'
                               }`}
                             >

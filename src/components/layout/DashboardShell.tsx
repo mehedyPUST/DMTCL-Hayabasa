@@ -3479,7 +3479,7 @@ export function DashboardShell() {
       >
         <div
           ref={mainScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 pb-6 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pt-4 sm:pb-6 lg:px-0 lg:pr-1.5 lg:pt-4 lg:pb-5"
+          className="relative flex-1 min-h-0 overflow-y-auto overscroll-y-contain scrollbar-subtle pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-3 pb-6 sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] sm:pt-4 sm:pb-6 lg:px-0 lg:pr-1.5 lg:pt-4 lg:pb-5"
         >
           <PullToRefreshIndicator {...pullToRefresh} />
           <div className="w-full space-y-3 sm:space-y-4 overflow-x-clip">

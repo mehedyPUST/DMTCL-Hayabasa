@@ -49,9 +49,11 @@ export function buildOptimizedJpegName(originalName: string): string {
   return `${cleanBase}-optimized.jpg`;
 }
 
-const IMAGE_DECODE_TIMEOUT_MS = 15_000;
-const CANVAS_BLOB_TIMEOUT_MS = 12_000;
-const MAX_FIRST_PASS_DIMENSION = 3200;
+const IMAGE_DECODE_TIMEOUT_MS = 12_000;
+const CANVAS_BLOB_TIMEOUT_MS = 8_000;
+const AUTO_FIT_TOTAL_TIMEOUT_MS = 22_000;
+const MAX_FIRST_PASS_DIMENSION = 2400;
+export const PHOTO_AUTO_OPTIMIZE_THRESHOLD_BYTES = 1.8 * 1024 * 1024;
 
 function createAbortError(): Error {
   const err = new Error('Image optimization cancelled.');
@@ -171,25 +173,37 @@ function applySubtleDocumentClarity(ctx: CanvasRenderingContext2D, width: number
   ctx.putImageData(imageData, 0, 0);
 }
 
+function getSourceSize(src: HTMLImageElement | HTMLCanvasElement): { width: number; height: number } {
+  if (typeof HTMLImageElement !== 'undefined' && src instanceof HTMLImageElement) {
+    return {
+      width: src.naturalWidth || src.width,
+      height: src.naturalHeight || src.height,
+    };
+  }
+  return { width: src.width, height: src.height };
+}
+
 function drawProgressiveScaledCanvas(
-  img: HTMLImageElement,
+  source: HTMLImageElement | HTMLCanvasElement,
   targetWidth: number,
   targetHeight: number,
   enhanceClarity: boolean
 ): HTMLCanvasElement {
-  const srcW = img.naturalWidth || img.width;
-  const srcH = img.naturalHeight || img.height;
+  const { width: srcW, height: srcH } = getSourceSize(source);
 
   // Progressive 2x downsampling prevents blurry/aliased small text on high-res camera photos.
   // Release every intermediate canvas immediately to stay well within mobile GPU/RAM limits.
-  let currentSource: HTMLCanvasElement | HTMLImageElement = img;
+  let currentSource: HTMLCanvasElement | HTMLImageElement = source;
   let tempCanvasToRelease: HTMLCanvasElement | null = null;
   let currW = srcW;
   let currH = srcH;
 
   try {
     // Cap ultra-high-megapixel (e.g. 48MP/108MP) phone photos before progressive halving
-    if (Math.max(currW, currH) > MAX_FIRST_PASS_DIMENSION && Math.max(currW, currH) > Math.max(targetWidth, targetHeight) * 1.25) {
+    if (
+      Math.max(currW, currH) > MAX_FIRST_PASS_DIMENSION &&
+      Math.max(currW, currH) > Math.max(targetWidth, targetHeight) * 1.25
+    ) {
       const capped = computeScaledDimensions(currW, currH, MAX_FIRST_PASS_DIMENSION);
       const capCanvas = document.createElement('canvas');
       capCanvas.width = capped.width;
@@ -322,6 +336,33 @@ function canvasToJpegBlob(
   });
 }
 
+async function encodeCanvasAsOptimizedResult(params: {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  originalName: string;
+  quality: number;
+  signal?: AbortSignal;
+}): Promise<OptimizedImageResult> {
+  const blob = await canvasToJpegBlob(params.canvas, params.quality, { signal: params.signal });
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
+  const file = new File([blob], buildOptimizedJpegName(params.originalName), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  });
+  const previewUrl = URL.createObjectURL(blob);
+  return {
+    blob,
+    file,
+    width: params.width,
+    height: params.height,
+    sizeBytes: blob.size,
+    previewUrl,
+  };
+}
+
 export async function renderOptimizedIdentityImage(params: {
   img: HTMLImageElement;
   originalName: string;
@@ -342,28 +383,18 @@ export async function renderOptimizedIdentityImage(params: {
     height,
     Boolean(params.enhanceClarity)
   );
-  let blob: Blob;
   try {
-    blob = await canvasToJpegBlob(canvas, params.quality, { signal: params.signal });
+    return await encodeCanvasAsOptimizedResult({
+      canvas,
+      width,
+      height,
+      originalName: params.originalName,
+      quality: params.quality,
+      signal: params.signal,
+    });
   } finally {
     releaseCanvas(canvas);
   }
-  if (params.signal?.aborted) {
-    throw createAbortError();
-  }
-  const file = new File([blob], buildOptimizedJpegName(params.originalName), {
-    type: 'image/jpeg',
-    lastModified: Date.now(),
-  });
-  const previewUrl = URL.createObjectURL(blob);
-  return {
-    blob,
-    file,
-    width,
-    height,
-    sizeBytes: blob.size,
-    previewUrl,
-  };
 }
 
 export async function autoFitIdentityDocument(params: {
@@ -379,10 +410,9 @@ export async function autoFitIdentityDocument(params: {
 }> {
   const maxBytes = params.maxBytes ?? MAX_IDENTITY_DOC_BYTES;
   const safeTargetBytes = Math.floor(maxBytes * 0.95);
-  const srcLongest = Math.max(
-    params.img.naturalWidth || params.img.width,
-    params.img.naturalHeight || params.img.height
-  );
+  const srcW = params.img.naturalWidth || params.img.width;
+  const srcH = params.img.naturalHeight || params.img.height;
+  const srcLongest = Math.max(srcW, srcH);
 
   // Favor high resolution and crisp text clarity first, stepping down quickly only as needed.
   const rawDimensionSteps = [2200, 1800, 1440, 1120, 880, 720];
@@ -397,9 +427,10 @@ export async function autoFitIdentityDocument(params: {
     dimensionSteps.push(srcLongest);
   }
 
-  // Quality tiers from sharpest to smallest; probe high/low per dimension before checking middle
+  // Quality tiers from sharpest to smallest; reuse a single scaled canvas per dimension and binary-search quality.
   const qualitySteps = [0.9, 0.84, 0.78, 0.72, 0.65, 0.58];
-  const lowestQuality = qualitySteps[qualitySteps.length - 1];
+  const lowestIdx = qualitySteps.length - 1;
+  const deadline = Date.now() + AUTO_FIT_TOTAL_TIMEOUT_MS;
   const state: {
     fallback: { maxDimension: number; quality: number; result: OptimizedImageResult } | null;
   } = { fallback: null };
@@ -422,79 +453,126 @@ export async function autoFitIdentityDocument(params: {
     state.fallback = next;
   };
 
+  // Pre-scale the high-megapixel source once to the largest target dimension to keep mobile RAM & CPU low.
+  let baseCanvas: HTMLCanvasElement | null = null;
+
   try {
-    for (const dim of dimensionSteps) {
+    const baseDims = computeScaledDimensions(srcW, srcH, dimensionSteps[0]);
+    baseCanvas = drawProgressiveScaledCanvas(
+      params.img,
+      baseDims.width,
+      baseDims.height,
+      Boolean(params.enhanceClarity)
+    );
+
+    for (let dIdx = 0; dIdx < dimensionSteps.length; dIdx += 1) {
+      const dim = dimensionSteps[dIdx];
       if (params.signal?.aborted) {
         revokeFallback();
         throw createAbortError();
       }
-
-      const high = await renderOptimizedIdentityImage({
-        img: params.img,
-        originalName: params.originalName,
-        maxDimension: dim,
-        quality: qualitySteps[0],
-        enhanceClarity: params.enhanceClarity,
-        signal: params.signal,
-      });
-      if (high.sizeBytes <= safeTargetBytes) {
-        revokeFallback();
-        return { maxDimension: dim, quality: qualitySteps[0], result: high };
-      }
-      replaceFallback({ maxDimension: dim, quality: qualitySteps[0], result: high });
-      await yieldToMainThread();
-
-      if (params.signal?.aborted) {
-        revokeFallback();
-        throw createAbortError();
+      if (dIdx > 0 && Date.now() >= deadline && state.fallback) {
+        const chosen = state.fallback;
+        state.fallback = null;
+        return chosen;
       }
 
-      // Quickly test lowest quality for this dimension so oversized dimensions are skipped in 2 encodes
-      const low = await renderOptimizedIdentityImage({
-        img: params.img,
-        originalName: params.originalName,
-        maxDimension: dim,
-        quality: lowestQuality,
-        enhanceClarity: params.enhanceClarity,
-        signal: params.signal,
-      });
-      if (low.sizeBytes > safeTargetBytes) {
-        replaceFallback({ maxDimension: dim, quality: lowestQuality, result: low });
-        await yieldToMainThread();
-        continue;
-      }
+      const targetDims = computeScaledDimensions(srcW, srcH, dim);
+      const isBaseCanvas = dIdx === 0 && baseCanvas !== null;
+      const dimCanvas = isBaseCanvas
+        ? baseCanvas
+        : drawProgressiveScaledCanvas(
+            baseCanvas || params.img,
+            targetDims.width,
+            targetDims.height,
+            false
+          );
 
-      // This dimension fits: find the highest quality step that still stays under safeTargetBytes
-      const bestFit = { maxDimension: dim, quality: lowestQuality, result: low };
       try {
-        for (let i = 1; i < qualitySteps.length - 1; i += 1) {
-          if (params.signal?.aborted) {
-            throw createAbortError();
-          }
-          await yieldToMainThread();
-          const q = qualitySteps[i];
-          const candidate = await renderOptimizedIdentityImage({
-            img: params.img,
-            originalName: params.originalName,
-            maxDimension: dim,
-            quality: q,
-            enhanceClarity: params.enhanceClarity,
-            signal: params.signal,
-          });
-          if (candidate.sizeBytes <= safeTargetBytes) {
-            URL.revokeObjectURL(bestFit.result.previewUrl);
-            revokeFallback();
-            return { maxDimension: dim, quality: q, result: candidate };
-          }
-          URL.revokeObjectURL(candidate.previewUrl);
+        const high = await encodeCanvasAsOptimizedResult({
+          canvas: dimCanvas,
+          width: targetDims.width,
+          height: targetDims.height,
+          originalName: params.originalName,
+          quality: qualitySteps[0],
+          signal: params.signal,
+        });
+        if (high.sizeBytes <= safeTargetBytes) {
+          revokeFallback();
+          return { maxDimension: dim, quality: qualitySteps[0], result: high };
         }
-      } catch (err) {
-        URL.revokeObjectURL(bestFit.result.previewUrl);
-        throw err;
-      }
+        replaceFallback({ maxDimension: dim, quality: qualitySteps[0], result: high });
+        await yieldToMainThread();
 
-      revokeFallback();
-      return bestFit;
+        if (params.signal?.aborted) {
+          revokeFallback();
+          throw createAbortError();
+        }
+        if (Date.now() >= deadline && state.fallback) {
+          const chosen = state.fallback;
+          state.fallback = null;
+          return chosen;
+        }
+
+        // Quickly test lowest quality for this dimension so oversized dimensions are skipped in 2 encodes
+        const low = await encodeCanvasAsOptimizedResult({
+          canvas: dimCanvas,
+          width: targetDims.width,
+          height: targetDims.height,
+          originalName: params.originalName,
+          quality: qualitySteps[lowestIdx],
+          signal: params.signal,
+        });
+        if (low.sizeBytes > safeTargetBytes) {
+          replaceFallback({ maxDimension: dim, quality: qualitySteps[lowestIdx], result: low });
+          await yieldToMainThread();
+          continue;
+        }
+
+        // Binary-search between indices [1 .. lowestIdx - 1] for the highest quality under safeTargetBytes
+        let bestFit = { maxDimension: dim, quality: qualitySteps[lowestIdx], result: low };
+        let lo = 1;
+        let hi = lowestIdx - 1;
+        try {
+          while (lo <= hi) {
+            if (params.signal?.aborted) {
+              throw createAbortError();
+            }
+            if (Date.now() >= deadline) {
+              break;
+            }
+            await yieldToMainThread();
+            const mid = (lo + hi) >> 1;
+            const q = qualitySteps[mid];
+            const candidate = await encodeCanvasAsOptimizedResult({
+              canvas: dimCanvas,
+              width: targetDims.width,
+              height: targetDims.height,
+              originalName: params.originalName,
+              quality: q,
+              signal: params.signal,
+            });
+            if (candidate.sizeBytes <= safeTargetBytes) {
+              URL.revokeObjectURL(bestFit.result.previewUrl);
+              bestFit = { maxDimension: dim, quality: q, result: candidate };
+              hi = mid - 1; // try even higher quality (smaller index)
+            } else {
+              URL.revokeObjectURL(candidate.previewUrl);
+              lo = mid + 1; // need lower quality (larger index)
+            }
+          }
+        } catch (err) {
+          URL.revokeObjectURL(bestFit.result.previewUrl);
+          throw err;
+        }
+
+        revokeFallback();
+        return bestFit;
+      } finally {
+        if (!isBaseCanvas) {
+          releaseCanvas(dimCanvas);
+        }
+      }
     }
 
     if (state.fallback) {
@@ -506,5 +584,64 @@ export async function autoFitIdentityDocument(params: {
   } catch (err) {
     revokeFallback();
     throw err;
+  } finally {
+    if (baseCanvas) {
+      releaseCanvas(baseCanvas);
+      baseCanvas = null;
+    }
+  }
+}
+
+/**
+ * Safely downscales oversized raster photos (e.g., 4-10 MB phone camera images)
+ * before upload so mobile connections do not time out or stall.
+ * Returns the original file unchanged if already compact, animated (GIF), or if decoding fails.
+ */
+export async function optimizePhotoForUpload(
+  file: File,
+  options?: {
+    thresholdBytes?: number;
+    maxDimension?: number;
+    quality?: number;
+    signal?: AbortSignal;
+  }
+): Promise<File> {
+  const thresholdBytes = options?.thresholdBytes ?? PHOTO_AUTO_OPTIMIZE_THRESHOLD_BYTES;
+  if (file.size <= thresholdBytes) return file;
+
+  const mime = (file.type || '').toLowerCase();
+  if (mime === 'image/gif' || /\.gif$/i.test(file.name)) {
+    return file;
+  }
+
+  const maxDimension = options?.maxDimension ?? 1600;
+  const quality = options?.quality ?? 0.85;
+  let loadedObjectUrl: string | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+
+  try {
+    const loaded = await loadImageElementFromFile(file, {
+      timeoutMs: 10_000,
+      signal: options?.signal,
+    });
+    loadedObjectUrl = loaded.objectUrl;
+    const { width, height } = computeScaledDimensions(loaded.width, loaded.height, maxDimension);
+    canvas = drawProgressiveScaledCanvas(loaded.img, width, height, false);
+    const blob = await canvasToJpegBlob(canvas, quality, {
+      timeoutMs: 8_000,
+      signal: options?.signal,
+    });
+    if (blob.size > 0 && blob.size < file.size) {
+      return new File([blob], buildOptimizedJpegName(file.name), {
+        type: 'image/jpeg',
+        lastModified: Date.now(),
+      });
+    }
+    return file;
+  } catch {
+    return file;
+  } finally {
+    if (canvas) releaseCanvas(canvas);
+    if (loadedObjectUrl) URL.revokeObjectURL(loadedObjectUrl);
   }
 }
